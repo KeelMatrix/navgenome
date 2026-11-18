@@ -15,7 +15,7 @@
     "serve": "node scripts/serve-static.mjs",
     "verify:install": "node scripts/verify-install.mjs",
     "verify:headless": "node scripts/verify-headless.mjs",
-    "verify:browser": "npm run build -- --base=/navgenome/ && playwright test"
+    "verify:browser": "node scripts/verify-browser.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

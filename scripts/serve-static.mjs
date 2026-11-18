@@ -12,7 +12,7 @@ const { values } = parseArgs({ options: {
 } });
 const { host, base, directory } = values;
 const port = Number(values.port);
-if (!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(base) || !Number.isInteger(port) || port < 1 || port > 65535) {
+if (!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(base) || !Number.isInteger(port) || port < 0 || port > 65535) {
   throw new Error('Use a slash-delimited URL base and a valid port.');
 }
 const root = resolve(directory);
@@ -25,7 +25,7 @@ const types = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-createServer(async (request, response) => {
+const server = createServer(async (request, response) => {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, { Allow: 'GET, HEAD' }).end();
     return;
@@ -47,4 +47,9 @@ createServer(async (request, response) => {
   } catch {
     response.writeHead(404).end('Not found');
   }
-}).listen(port, host, () => console.log('NavGenome listening on http://' + host + ':' + port + base));
+});
+server.listen(port, host, () => {
+  const url = 'http://' + host + ':' + server.address().port + base;
+  console.log('NavGenome listening on ' + url);
+  process.send?.(url);
+});

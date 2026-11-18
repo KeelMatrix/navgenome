@@ -8,6 +8,7 @@ export default defineConfig({
   workers: 1,
   timeout: 35_000,
   reporter: 'line',
+  outputDir: process.env.NAVGENOME_BROWSER_OUTPUT,
   use: {
     baseURL: externalUrl ?? 'http://127.0.0.1:' + port + '/navgenome/',
     viewport: { width: 1024, height: 768 },
