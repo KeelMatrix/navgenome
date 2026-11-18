@@ -59,14 +59,17 @@ export class TransferSession {
   private readonly episodes: PolicyEpisode[];
   private logicalSteps = 0;
 
-  constructor(environment: EnvironmentInstance, controller: ControllerFile | null, fallbackRobot: RobotConfig = DEFAULT_ROBOT) {
+  constructor(environment: EnvironmentInstance, controller: ControllerFile | null, fallbackRobot: RobotConfig = DEFAULT_ROBOT, actionSeed?: number) {
     const reconstructed = instantiateEnvironment(environment.definition);
     if (!sameJsonValue(environment, reconstructed)) throw new Error('Transfer environment geometry or metadata does not match its reproducible definition.');
     this.environment = immutableCopy(reconstructed);
     this.controller = controller === null ? null : immutableCopy(parseController(controller));
     this.robotConfig = immutableCopy(validateRobot(this.controller?.robot ?? fallbackRobot));
     validateEvaluationSuite([this.environment], this.robotConfig);
-    this.randomSeed = (this.environment.definition.seed ^ RANDOM_SEED_DOMAIN) >>> 0;
+    if (actionSeed !== undefined && (!Number.isInteger(actionSeed) || actionSeed < 0 || actionSeed > 0xffffffff)) {
+      throw new Error('Random action seed must be an unsigned 32-bit integer.');
+    }
+    this.randomSeed = actionSeed ?? ((this.environment.definition.seed ^ RANDOM_SEED_DOMAIN) >>> 0);
     this.episodes = [];
     if (this.controller) {
       this.episodes.push({ id: 'champion', label: 'Champion', simulation: new Simulation(this.environment.world, this.robotConfig, new NeuralController(this.controller.genome, this.controller.architecture), 'champion') });
@@ -100,6 +103,14 @@ export class TransferSession {
     });
   }
 
+  outcomes(): TransferComparisonReport['results'] {
+    return this.episodes.map(({ id, label, simulation }) => {
+      const result = simulation.result();
+      result.fitness = calculateFitness(result);
+      return { id, label, complete: simulation.state.done, result, diagnosis: measuredDiagnosis(result, simulation.state.done) };
+    });
+  }
+
   /** Results describe the current observations; incomplete comparisons are explicit. */
   report(): TransferComparisonReport {
     return {
@@ -107,7 +118,7 @@ export class TransferSession {
       environment: structuredClone(this.environment), robotConfig: { ...this.robotConfig }, randomSeed: this.randomSeed,
       controller: this.controller ? structuredClone(this.controller) : null,
       complete: this.done, steps: this.steps,
-      results: this.snapshot().map(policy => ({ id: policy.id, label: policy.label, complete: policy.robot.state.done, result: policy.result, diagnosis: policy.diagnosis })),
+      results: this.outcomes(),
     };
   }
 }

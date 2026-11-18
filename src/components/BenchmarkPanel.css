@@ -1,0 +1,14 @@
+.benchmark-panel{padding:20px;border:1px solid #2c404e;border-radius:10px;background:#101a24;color:#c5d9e3}
+.benchmark-panel h2{margin:0 0 8px;font-size:22px}.benchmark-panel p{margin:10px 0;font-size:13px;line-height:1.55}
+.benchmark-fields,.benchmark-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px;margin:14px 0}
+.benchmark-fields label,.benchmark-fields>div,.benchmark-summary article{display:grid;gap:6px;font-size:13px}
+.benchmark-fields input,.benchmark-fields select{width:100%;min-height:36px;padding:6px 8px}
+.benchmark-actions,.benchmark-mode,.benchmark-progress{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.benchmark-mode{margin-bottom:16px}.benchmark-mode button[aria-pressed=true],.benchmark-table button[aria-pressed=true]{border-color:#51d3c2}
+.benchmark-progress{margin:16px 0}.benchmark-progress progress{width:140px;accent-color:#62d6c9}
+.benchmark-summary article{padding:12px;background:#152532;border-radius:6px}
+.benchmark-table{overflow-x:auto;margin:12px 0}.benchmark-table table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}
+.benchmark-table th,.benchmark-table td{padding:8px;border-bottom:1px solid #2c404e;vertical-align:top;min-width:102px}
+.benchmark-table small{display:block;line-height:1.5;font-weight:normal}.benchmark-table button{white-space:nowrap}
+.benchmark-mode :focus-visible,.benchmark-panel :focus-visible{outline:2px solid #62d6c9;outline-offset:2px}
+.transfer-replay-evidence{padding:10px 14px;border:1px solid #2c404e;border-radius:6px;margin-bottom:14px;font-size:13px}

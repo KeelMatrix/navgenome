@@ -8,6 +8,8 @@ import { TransferSession } from '../transfer/TransferSession';
 import { createReferenceRoute } from '../transfer/ReferenceRoute';
 import { SimulationViewport } from './SimulationViewport';
 import { RobotInspector } from './RobotInspector';
+import { BenchmarkPanel, type ReplaySelection } from './BenchmarkPanel';
+import { finishedRow, sameBenchmarkRows, scenarioSession } from '../benchmark/Benchmark';
 import './TransferLab.css';
 
 interface Props { initialController: ControllerFile | null }
@@ -20,14 +22,18 @@ const POLICIES = [
   { id: 'random', name: 'Random baseline', description: 'Seeded wheel commands', color: COLORS.random, number: '03' },
 ] as const;
 const PRESETS = [
-  { seed: 582326639, name: 'Unseen · solved', detail: 'Recorded sample', type: 'solved' },
-  { seed: 1681882769, name: 'Unseen · blocked', detail: 'Recorded sample', type: 'blocked' },
+  { seed: 582326639, name: 'Recorded solved', detail: 'Recorded sample', type: 'solved' },
+  { seed: 1681882769, name: 'Recorded blocked', detail: 'Recorded sample', type: 'blocked' },
   { seed: 42, name: 'Fresh layout', detail: 'Seed 42', type: 'fresh' },
 ] as const;
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'An unexpected error occurred.';
 const progress = (trial: Trial) => trial.result.goalReached ? 100 : Math.max(0, Math.min(100, (1 - trial.result.finalDistance / Math.max(1, trial.result.startDistance)) * 100));
 
 export function TransferLab({ initialController }: Props) {
+  const [view, setView] = useState<'comparison' | 'benchmark'>('comparison');
+  const [benchmarkBusy, setBenchmarkBusy] = useState(false);
+  const [exactReplay, setExactReplay] = useState<ReplaySelection | null>(null);
+  const replayHeading = useRef<HTMLHeadingElement>(null);
   const [controller, setController] = useState<ControllerFile | null>(initialController);
   const [source, setSource] = useState<ControllerSource>({ kind: initialController ? 'current' : 'none', label: initialController ? 'Champion from Evolution workspace' : 'No neural controller loaded' });
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
@@ -54,15 +60,17 @@ export function TransferLab({ initialController }: Props) {
     try {
       const robot = controller?.robot ?? DEFAULT_ROBOT;
       const definition = createProceduralDefinition(seed, difficulty, { robotRadius: robot.radius });
-      const next = new TransferSession(instantiateEnvironment(definition), controller, DEFAULT_ROBOT);
+      const next = exactReplay ? scenarioSession(exactReplay.plan, exactReplay.index)
+        : new TransferSession(instantiateEnvironment(definition), controller, DEFAULT_ROBOT);
       setSession(next); setTrials(next.snapshot()); setError(null);
       return next;
     } catch (cause) {
       setSession(null); setTrials([]); setError(`Could not construct this comparison: ${errorMessage(cause)}`);
       return null;
     }
-  }, [controller, difficulty, seed]);
+  }, [controller, difficulty, seed, exactReplay]);
   useEffect(() => { resetSession(); }, [resetSession]);
+  useEffect(() => { if (exactReplay && view === 'comparison') replayHeading.current?.focus(); }, [exactReplay, view]);
 
   const loadRecorded = useCallback(async () => {
     const version = ++requestVersion.current;
@@ -78,7 +86,7 @@ export function TransferLab({ initialController }: Props) {
       const next = imported.format === 'navgenome-controller' ? imported : imported.champion;
       if (!next) throw new Error('The recorded file contains no champion.');
       if (version !== requestVersion.current || abort.signal.aborted) return;
-      setController(next); setSource({ kind: 'recorded', label: 'Recorded generalist' }); setSelectedId('champion');
+      setExactReplay(null); setController(next); setSource({ kind: 'recorded', label: 'Recorded generalist' }); setSelectedId('champion');
     } catch (cause) {
       if (version === requestVersion.current && !abort.signal.aborted) setError(errorMessage(cause));
     } finally {
@@ -101,7 +109,7 @@ export function TransferLab({ initialController }: Props) {
       const next = imported.format === 'navgenome-controller' ? imported : imported.champion;
       if (!next) throw new Error('This experiment contains no champion. Export a controller after training.');
       if (version !== requestVersion.current) return;
-      setController(next); setSource({ kind: 'imported', label: file.name }); setSelectedId('champion');
+      setExactReplay(null); setController(next); setSource({ kind: 'imported', label: file.name }); setSelectedId('champion');
     } catch (cause) {
       if (version === requestVersion.current) setError(`Import failed. ${errorMessage(cause)}`);
     } finally {
@@ -110,7 +118,7 @@ export function TransferLab({ initialController }: Props) {
   };
 
   useEffect(() => {
-    if (!playing || !session) return;
+    if (!playing || !session || view !== 'comparison' || benchmarkBusy) return;
     let frame = 0, previous = performance.now(), accumulator = 0;
     const advance = (now: number) => {
       accumulator = Math.min(120 * session.robotConfig.fixedDt, accumulator + Math.min(.1, (now - previous) / 1000) * speed);
@@ -127,18 +135,28 @@ export function TransferLab({ initialController }: Props) {
     };
     frame = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(frame);
-  }, [playing, session, speed]);
+  }, [playing, session, speed, view, benchmarkBusy]);
+
+  const openReplay = (selection: ReplaySelection) => {
+    ++requestVersion.current;
+    fetchAbort.current?.abort();
+    setLoading(null);
+    setPlaying(false);
+    setSelectedId('champion');
+    setExactReplay({ ...selection });
+    setView('comparison');
+  };
 
   const applySeed = () => {
     const value = Number(seedInput);
     setPlaying(false);
     if (!seedInput.trim() || !Number.isInteger(value) || value < 0 || value > 0xffffffff) { setError('Enter an integer seed from 0 to 4294967295. The current layout has not changed.'); return; }
-    setError(null); setSeed(value); setSeedInput(String(value));
-    if (value === seed) resetSession();
+    setError(null); setExactReplay(null); setSeed(value); setSeedInput(String(value));
+    if (value === seed && !exactReplay) resetSession();
   };
   const chooseLayout = (nextSeed: number, nextDifficulty = difficulty) => {
-    setPlaying(false); setSeed(nextSeed); setSeedInput(String(nextSeed)); setDifficulty(nextDifficulty);
-    if (nextSeed === seed && nextDifficulty === difficulty) resetSession();
+    setPlaying(false); setExactReplay(null); setSeed(nextSeed); setSeedInput(String(nextSeed)); setDifficulty(nextDifficulty);
+    if (nextSeed === seed && nextDifficulty === difficulty && !exactReplay) resetSession();
   };
   const run = () => {
     if (playing) { setPlaying(false); return; }
@@ -154,7 +172,7 @@ export function TransferLab({ initialController }: Props) {
   const exportComparison = () => {
     if (!session) return;
     const complete = session.done;
-    downloadJson(session.report(), `navgenome-transfer-${seed}-${complete ? 'complete' : 'partial'}.json`);
+    downloadJson(session.report(), `navgenome-transfer-${session.environment.definition.seed}-${complete ? 'complete' : 'partial'}.json`);
     setMessage(complete ? 'Complete comparison exported with all controller results and the exact environment.' : 'Partial comparison exported. Results describe the current step; unfinished episodes are marked incomplete.');
   };
 
@@ -165,19 +183,46 @@ export function TransferLab({ initialController }: Props) {
   const complete = session?.done ?? false;
   const layoutInTraining = session && controller?.training.provenance?.environmentIds.includes(session.environment.definition.id);
   const knownTraining = !!controller?.training.provenance;
-  const sample = difficulty === 'medium' ? PRESETS.find(preset => preset.seed === seed && preset.type !== 'fresh') : undefined;
-  const pendingSeed = seedInput !== String(seed);
+  const sample = !exactReplay && difficulty === 'medium' ? PRESETS.find(preset => preset.seed === seed && preset.type !== 'fresh') : undefined;
+  const pendingSeed = !exactReplay && seedInput !== String(seed);
   const referenceRoute = useMemo(() => session && showRoute ? createReferenceRoute(session.environment) : null, [session, showRoute]);
+  const replayEvidence = exactReplay && session?.done && trials.length === 3
+    && session.environment.definition.id === exactReplay.row.environmentId
+    && session.randomSeed === exactReplay.plan.scenarios[exactReplay.index].randomSeed
+    ? sameBenchmarkRows([finishedRow(session)], [exactReplay.row]) : null;
 
   return <section className="transfer-lab">
     <div className="transfer-intro">
-      <div><div className="eyebrow"><span/> GENERALIZATION WORKSPACE</div><h1>The transfer test<span>.</span></h1><p>One new world. Three controllers. The same sensors, physics, and time to find a way through.</p></div>
-      <div className="transfer-header-actions"><button className="button button-ghost" onClick={() => fileInput.current?.click()}><Upload size={14}/> Import controller</button><button className="button" disabled={!session || pendingSeed} onClick={exportComparison}><Download size={14}/> Export comparison</button></div>
+      <div><h1>Transfer lab</h1><p>Compare one layout, or benchmark the same controller across a seeded suite.</p></div>
+      <div className="transfer-header-actions"><button className="button button-ghost" onClick={() => fileInput.current?.click()}><Upload size={14}/> Import controller</button>{view === 'comparison'
+        ? <button className="button" disabled={!session || pendingSeed} onClick={exportComparison}><Download size={14}/> Export comparison</button>
+        : <button className="button" onClick={() => void loadRecorded()} disabled={!!loading}>Load recorded generalist</button>}</div>
     </div>
     {error && <div className="transfer-alert" role="alert"><CircleHelp size={16}/><span>{error}</span><button className="button-icon" aria-label="Dismiss error" onClick={() => setError(null)}><X size={15}/></button></div>}
     {message && <div className="transfer-message" role="status"><Check size={15}/><span>{message}</span><button className="button-icon" aria-label="Dismiss export message" onClick={() => setMessage(null)}><X size={15}/></button></div>}
+    <nav className="benchmark-mode" aria-label="Transfer workflow">
+      <button className="button" aria-pressed={view === 'comparison'} disabled={benchmarkBusy}
+        onClick={() => setView('comparison')}>Single-layout comparison</button>
+      <button className="button" aria-pressed={view === 'benchmark'} onClick={() => { setPlaying(false); setView('benchmark'); }}>Benchmark</button>
+    </nav>
+    <BenchmarkPanel active={view === 'benchmark'} controller={controller} source={source.label} onBusy={setBenchmarkBusy} onReplay={openReplay}/>
+    {view === 'comparison' && <>
+    {exactReplay && <div className="transfer-replay-evidence">
+      <h2 ref={replayHeading} tabIndex={-1}>Replay benchmark layout {exactReplay.index + 1}</h2>
+      <p>Frozen geometry · random action seed {exactReplay.plan.scenarios[exactReplay.index].randomSeed} · {exactReplay.imported ? 'Imported measurement' : 'Local benchmark measurement'}</p>
+      <p role="status">{replayEvidence === null ? 'Run the comparison to verify the recorded outcomes.'
+        : replayEvidence ? 'Recomputed and verified. All three outcomes match exactly.' : 'Recomputed outcomes differ from the recorded measurement.'}</p>
+      <button className="button" onClick={() => { setExactReplay(null); setPlaying(false); }}>Exit benchmark replay</button>
+    </div>}
     <div className="transfer-layout">
-      <aside className="transfer-settings panel">
+      {exactReplay ? <aside className="transfer-settings panel">
+        <div className="panel-heading">Frozen benchmark setup</div>
+        <div className="transfer-setting-section">
+          <p>Neural controller · generation {exactReplay.plan.controller.training.generation}</p>
+          <p>{exactReplay.plan.difficulty} · {exactReplay.plan.controller.robot.maxSteps} steps per policy</p>
+          <p>Each policy uses the recorded geometry and robot settings.</p>
+        </div>
+      </aside> : <aside className="transfer-settings panel">
         <div className="panel-heading"><span><FlaskConical size={15}/> Test conditions</span><span className="transfer-micro">01 / SETUP</span></div>
         <div className="transfer-setting-section transfer-controller-section">
           <div className="transfer-section-label">CONTROLLER UNDER TEST</div>
@@ -200,13 +245,13 @@ export function TransferLab({ initialController }: Props) {
           <p className="transfer-hint">Sample outcomes describe the recorded generalist on medium difficulty. An imported controller may behave differently.</p>
         </div>
         <div className="transfer-fairness"><span><Check size={13}/> A fair comparison</span><p>Each robot runs independently. No shared learning, map access, or collisions between robots.</p></div>
-      </aside>
+      </aside>}
 
       <div className="transfer-workspace">
         <div className="transfer-arena-row">
           <div className="transfer-arena panel">
             <div className="transfer-arena-toolbar"><span><span className={`transfer-status-dot ${playing ? 'running' : ''}`}/>{complete ? 'Comparison complete' : playing ? 'Comparison running' : session?.steps ? 'Comparison paused' : 'Ready to compare'}</span><span className="transfer-layout-badge">{sample ? 'RECORDED SAMPLE' : 'GENERATED LAYOUT'}</span></div>
-            <div className="transfer-map-meta"><span>SLALOM / {difficulty.toUpperCase()} <i/> SEED {seed}</span><span className={layoutInTraining ? 'transfer-trained' : ''} title="Compared by exact environment identity. A different identity does not prove the geometry was unseen.">{!controller ? 'Baselines only' : knownTraining ? layoutInTraining ? 'Recorded training ID' : 'ID absent from training record' : 'Training layouts unavailable'}</span></div>
+            <div className="transfer-map-meta"><span>SLALOM / {(exactReplay?.plan.difficulty ?? difficulty).toUpperCase()} <i/> SEED {session?.environment.definition.seed ?? seed}</span><span className={layoutInTraining ? 'transfer-trained' : ''}>{exactReplay ? 'Frozen benchmark layout' : !controller ? 'Baselines only' : knownTraining ? layoutInTraining ? 'Recorded training ID' : 'ID absent from training record' : 'Training layouts unavailable'}</span></div>
             {session ? <SimulationViewport world={session.environment.world} robots={trials.map(trial => trial.robot)} robotConfig={robotConfig} selectedId={selected?.robot.state.id ?? null} onSelect={setSelectedId} showSensors={sensors} showTrails showLabels={false} robotColors={COLORS} referenceRoute={referenceRoute?.reachable ? referenceRoute : undefined}/> : <div className="transfer-unavailable"><Map size={30}/><strong>No valid layout available</strong><p>Review the error above or choose different environment settings.</p></div>}
             <div className="transfer-race-legend">{POLICIES.map(policy => <button key={policy.id} className={selected?.id === policy.id ? 'selected' : ''} disabled={!trials.some(trial => trial.id === policy.id)} onClick={() => setSelectedId(policy.id)}><i style={{ background: policy.color }}/>{policy.id === 'champion' ? 'Champion' : policy.id === 'reactive' ? 'Reactive' : 'Random'}</button>)}<div className="transfer-overlays"><label><input type="checkbox" checked={showRoute} onChange={event => setShowRoute(event.target.checked)} aria-label="Show safe reference route" disabled={!session}/><Map size={12}/> Safe route</label><label><input type="checkbox" checked={sensors} onChange={event => setSensors(event.target.checked)}/><Radio size={12}/> Sensors</label></div></div>
             {referenceRoute && <div className="transfer-reference-note" role="status"><span><i/>{referenceRoute.reachable ? `Reference route · ${referenceRoute.length.toFixed(0)} units` : 'No reference route found'}</span><p>{referenceRoute.reachable ? `Robot radius ${referenceRoute.robotRadius} + safety margin ${referenceRoute.safetyMargin}. One feasible route to the target center; controllers cannot see it.` : referenceRoute.reason}</p></div>}
@@ -230,6 +275,7 @@ export function TransferLab({ initialController }: Props) {
         {session && <details className="transfer-reproducibility"><summary>Reproduce this comparison <ChevronRight size={12}/></summary><div><span>Environment</span><code>{session.environment.definition.id}</code><span>Random baseline seed</span><code>{session.randomSeed}</code><span>Export</span><p>Comparison JSON includes the exact generated world, controller, shared robot settings, and {complete ? 'completed' : 'explicitly incomplete'} results.</p></div></details>}
       </div>
     </div>
-    <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={event => { void importFile(event.target.files?.[0]); event.target.value = ''; }}/>
+    </>}
+    <input ref={fileInput} aria-label="Transfer controller file" type="file" accept=".json,application/json" hidden onChange={event => { void importFile(event.target.files?.[0]); event.target.value = ''; }}/>
   </section>;
 }

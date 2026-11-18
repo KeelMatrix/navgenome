@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import bundled from '../../public/examples/generalist-controller.json';
+import { BenchmarkRunner, MAX_REPORT_BYTES, createBenchmarkPlan, createBenchmarkReport, finishedRow, geometryKey, parseBenchmarkReport, scenarioSession, summarizeBenchmark } from '../benchmark/Benchmark';
+import { RandomController } from '../controllers/RandomController';
+import { Simulation } from '../core/Simulation';
+import { createBuiltinDefinition, instantiateEnvironment } from '../environments/ProceduralCourse';
+import { calculateFitness } from '../evolution/Fitness';
+import { parseController } from '../experiments/ExperimentStorage';
+
+function fixture() {
+  const controller = parseController(bundled);
+  controller.robot.maxSteps = 120;
+  return controller;
+}
+
+function finish(runner: BenchmarkRunner, chunk: number) {
+  while (!runner.done) runner.advance(chunk);
+  return runner.rows();
+}
+
+describe('frozen benchmark evidence', () => {
+  it('keeps original inputs detached and produces exactly the same results at different chunk sizes', () => {
+    const controller = fixture();
+    const plan = createBenchmarkPlan(controller, 42, 'easy', 2);
+    const runner = new BenchmarkRunner(plan);
+    controller.genome[0]++;
+    controller.robot.maxSteps++;
+    expect(Object.isFrozen(plan.controller.robot)).toBe(true);
+    expect(Object.isFrozen(plan.scenarios[0].environment.world.obstacles)).toBe(true);
+    expect(plan.controller.robot.maxSteps).toBe(120);
+    const rows = finish(runner, 1);
+    expect(finish(new BenchmarkRunner(plan), 257)).toEqual(rows);
+    rows[0].results.random.collisions = -1;
+    expect(runner.rows()[0].results.random.collisions).toBeGreaterThanOrEqual(0);
+  });
+
+  it('replays an explicit non-default action seed against an independent random simulation', async () => {
+    const plan = structuredClone(createBenchmarkPlan(fixture(), 42, 'medium', 1));
+    plan.scenarios[0].randomSeed = 0;
+    const runner = new BenchmarkRunner(plan);
+    const report = await parseBenchmarkReport(JSON.stringify(await createBenchmarkReport(runner.plan, finish(runner, 64), 'complete')));
+    const replay = scenarioSession(report.plan, 0);
+    expect(replay.randomSeed).toBe(0);
+    replay.step(120);
+    const random = new Simulation(replay.environment.world, replay.robotConfig, new RandomController(0));
+    while (!random.state.done) random.step();
+    const result = random.result();
+    result.fitness = calculateFitness(result);
+    expect(report.rows[0].results.random).toEqual(result);
+    expect(finishedRow(replay)).toEqual(report.rows[0]);
+  });
+
+  it('checks obstacle geometry independently of seed and refuses duplicate layouts', () => {
+    const [a, b] = [1, 2].map(seed => instantiateEnvironment(createBuiltinDefinition('slalom', seed)));
+    expect(a.definition.id).not.toBe(b.definition.id);
+    expect(geometryKey(a.world)).toBe(geometryKey(b.world));
+    const plan = structuredClone(createBenchmarkPlan(fixture(), 42, 'medium', 2));
+    plan.scenarios[1] = { ...plan.scenarios[0], randomSeed: 12 };
+    expect(() => new BenchmarkRunner(plan)).toThrow(/duplicate obstacle geometry/);
+  });
+
+  it('labels training overlap and makes no novelty claim with insufficient provenance', () => {
+    const controller = fixture();
+    const plan = createBenchmarkPlan(controller, 42, 'easy', 2);
+    expect(plan.scenarios.every(row => row.novelty === 'outside-recorded-training-geometry')).toBe(true);
+    controller.training.provenance!.environmentIds[0] = plan.scenarios[0].environment.definition.id;
+    expect(createBenchmarkPlan(controller, 42, 'easy', 2).scenarios[0].novelty).toBe('recorded-training-geometry');
+    controller.training.provenance!.environmentIds[0] = 'unreconstructable';
+    expect(createBenchmarkPlan(controller, 42, 'easy', 2).scenarios[0].novelty).toBe('unknown');
+    delete controller.training.provenance;
+    expect(createBenchmarkPlan(controller, 42, 'easy', 2).scenarios[0].novelty).toBe('unknown');
+  });
+
+  it('exports a cancelled completed prefix and excludes unfinished policies from denominators', async () => {
+    const runner = new BenchmarkRunner(createBenchmarkPlan(fixture(), 42, 'easy', 3));
+    runner.advance(119);
+    expect(runner.rows()).toHaveLength(0);
+    expect(summarizeBenchmark(runner.rows()).reactive).toBeNull();
+    runner.advance(1);
+    runner.advance(15);
+    const report = await parseBenchmarkReport(JSON.stringify(await createBenchmarkReport(runner.plan, runner.rows(), 'cancelled')));
+    expect(report.purpose).toBe('exploratory');
+    expect(report.plan.scenarios).toHaveLength(3);
+    expect(report.rows).toHaveLength(1);
+    const replay = new BenchmarkRunner(report.plan, report.rows.length);
+    expect(finish(replay, 1000)).toEqual(report.rows);
+    expect(report.summary.champion).toMatchObject({ environmentCount: 1, meanCompletionTime: null });
+  });
+
+  it('calculates time only among successes and distance only among failures', () => {
+    const runner = new BenchmarkRunner(createBenchmarkPlan(fixture(), 42, 'easy', 2));
+    const rows = finish(runner, 120);
+    Object.assign(rows[0].results.champion, { goalReached: true, timeToGoal: 2, collisions: 4 });
+    Object.assign(rows[1].results.champion, { goalReached: false, timeToGoal: null, finalDistance: 80, minDistance: 78, collisions: 10 });
+    expect(summarizeBenchmark(rows).champion).toMatchObject({
+      environmentCount: 2, successes: 1, successRate: 0.5, meanCompletionTime: 2,
+      meanFailureDistance: 80, meanCollisions: 7,
+    });
+  });
+
+  it('rejects malformed, oversized, inconsistent, and tampered reports', async () => {
+    const runner = new BenchmarkRunner(createBenchmarkPlan(fixture(), 42, 'easy', 1));
+    const valid = await createBenchmarkReport(runner.plan, finish(runner, 64), 'complete');
+    await expect(parseBenchmarkReport('{')).rejects.toThrow();
+    await expect(parseBenchmarkReport(' '.repeat(MAX_REPORT_BYTES + 1))).rejects.toThrow(/1 MB/);
+    await expect(parseBenchmarkReport('['.repeat(20) + 'null' + ']'.repeat(20))).rejects.toThrow(/depth/);
+    const mutations: Array<[(report: typeof valid) => void, RegExp]> = [
+      [report => { report.plan.scenarios[0].environment.world.spawn.x++; }, /geometry/],
+      [report => { report.plan.controller.architecture.inputs++; }, /architecture/],
+      [report => { report.summary.champion!.successes++; }, /summary/],
+      [report => { report.rows[0].results.random.steps--; }, /episode/],
+      [report => { report.rows[0].results.random.fitness++; }, /fitness/],
+      [report => { report.plan.scenarios[0].randomSeed++; }, /integrity/],
+      [report => { report.status = 'cancelled'; }, /completed layout count/],
+    ];
+    for (const [edit, error] of mutations) {
+      const malformed = structuredClone(valid);
+      edit(malformed);
+      await expect(parseBenchmarkReport(JSON.stringify(malformed))).rejects.toThrow(error);
+    }
+  });
+});
