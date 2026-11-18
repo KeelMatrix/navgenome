@@ -1,15 +1,16 @@
 import { mkdir, open, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { BenchmarkRunner, MAX_REPORT_BYTES, createBenchmarkPlan, createBenchmarkReport, parseBenchmarkReport, sameBenchmarkRows } from '../src/benchmark/Benchmark';
+import { BENCHMARK_ROUNDOFF_LIMIT, BenchmarkRunner, MAX_REPORT_BYTES, benchmarkRoundoff, createBenchmarkPlan, createBenchmarkReport, parseBenchmarkReport, sameBenchmarkRows } from '../src/benchmark/Benchmark';
 import { parseImport } from '../src/experiments/ExperimentStorage';
 
 const help = 'NavGenome controller benchmark\n\n'
   + 'npm run benchmark -- [--controller FILE] [--seed 42] [--difficulty medium] [--layouts 3] [--output FILE]\n'
-  + 'npm run benchmark -- --verify REPORT\n\n'
+  + 'npm run benchmark -- --verify REPORT [--allow-roundoff]\n\n'
   + 'Evaluates three policies on 1–8 procedural layouts. Defaults to the bundled controller.\n'
   + 'Writes JSON to stdout, or to --output. --verify reruns the completed prefix with recorded action seeds\n'
-  + 'and exits nonzero on any numerical difference. Generated suites are exploratory.\n';
+  + 'and exits nonzero on any difference by default. --allow-roundoff allows up to 1e-7 in continuous metrics\n'
+  + 'when all discrete outcomes match. Generated suites are exploratory.\n';
 
 async function readBounded(path: string, limit: number): Promise<string> {
   const handle = await open(path, 'r');
@@ -32,19 +33,29 @@ async function main() {
   const { values } = parseArgs({ options: {
     help: { type: 'boolean', short: 'h' }, controller: { type: 'string' }, seed: { type: 'string' },
     difficulty: { type: 'string' }, layouts: { type: 'string' }, output: { type: 'string' }, verify: { type: 'string' },
+    'allow-roundoff': { type: 'boolean' },
   } });
   if (values.help) { process.stdout.write(help); return; }
   if (values.verify !== undefined) {
-    if (Object.keys(values).length !== 1) throw new Error('--verify uses only the frozen report settings.');
+    if (Object.keys(values).some(key => key !== 'verify' && key !== 'allow-roundoff')) {
+      throw new Error('--verify uses only the frozen report settings.');
+    }
     const report = await parseBenchmarkReport(await readBounded(values.verify, MAX_REPORT_BYTES));
     if (!report.rows.length) throw new Error('Report contains no completed layouts to verify.');
     const runner = new BenchmarkRunner(report.plan, report.rows.length);
     while (!runner.done) runner.advance(256);
-    if (!sameBenchmarkRows(runner.rows(), report.rows)) throw new Error('Recomputed outcomes differ from imported measurements.');
-    console.log(JSON.stringify({ verified: true, completedLayouts: report.rows.length, status: report.status, integrity: report.integrity, node: process.version, v8: process.versions.v8 }));
+    const measured = runner.rows();
+    const exact = sameBenchmarkRows(measured, report.rows);
+    const maxDrift = exact ? 0 : benchmarkRoundoff(measured, report.rows);
+    if (!exact && (!values['allow-roundoff'] || maxDrift === null || maxDrift > BENCHMARK_ROUNDOFF_LIMIT)) {
+      throw new Error('Recomputed outcomes differ from imported measurements. Maximum continuous drift: ' + (maxDrift ?? 'discrete outcomes differ'));
+    }
+    console.log(JSON.stringify({ verified: exact, comparison: exact ? 'exact' : 'within-roundoff', maxDrift,
+      completedLayouts: report.rows.length, status: report.status, integrity: report.integrity, node: process.version, v8: process.versions.v8 }));
     return;
   }
 
+  if (values['allow-roundoff']) throw new Error('--allow-roundoff requires --verify.');
   const difficulty = values.difficulty ?? 'medium';
   if (difficulty !== 'easy' && difficulty !== 'medium' && difficulty !== 'hard') throw new Error('Difficulty must be easy, medium, or hard.');
   const seed = values.seed ?? '42';
