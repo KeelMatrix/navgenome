@@ -7,7 +7,8 @@ import {
   parseBenchmarkReport, summarizeBenchmark,
   type BenchmarkPlan, type BenchmarkRow,
 } from '../benchmark/Benchmark';
-import type { BenchmarkWorkspace } from '../benchmark/useBenchmark';
+import type { BenchmarkWorkspace, EvidenceOrigin } from '../benchmark/useBenchmark';
+import { BenchmarkNotebook } from './BenchmarkNotebook';
 import './BenchmarkPanel.css';
 
 const names = { champion: 'Neural champion', reactive: 'Reactive baseline', random: 'Random baseline' };
@@ -25,7 +26,8 @@ export interface ReplaySelection {
   plan: BenchmarkPlan;
   index: number;
   row: BenchmarkRow;
-  imported: boolean;
+  origin: EvidenceOrigin;
+  savedName?: string;
 }
 
 interface Props {
@@ -90,7 +92,7 @@ export function BenchmarkPanel({ controller, source, active, workspace, onReplay
       if (file.size > MAX_REPORT_BYTES) throw new Error('Benchmark report exceeds 1 MB.');
       const report = await parseBenchmarkReport(await file.text());
       if (id !== readId.current) return;
-      workspace.open(report, 'imported');
+      if (!workspace.open(report, 'imported')) throw new Error('Finish or cancel the active benchmark before opening imported evidence.');
     } catch (cause) {
       if (id === readId.current) setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -101,7 +103,7 @@ export function BenchmarkPanel({ controller, source, active, workspace, onReplay
   function replay(index: number) {
     if (!results || running || !results.rows[index]) return;
     setSelected(index);
-    onReplay({ plan: results.plan, index, row: results.rows[index], imported: results.origin === 'imported' || !!results.savedName });
+    onReplay({ plan: results.plan, index, row: results.rows[index], origin: results.origin, savedName: results.savedName });
   }
 
   return <section hidden={!active} className="benchmark-panel" aria-labelledby="benchmark-heading">
@@ -144,7 +146,9 @@ export function BenchmarkPanel({ controller, source, active, workspace, onReplay
         <strong>{statusNames[results.status]}</strong>
         <span>{results.rows.length} / {results.plan.scenarios.length} layouts complete</span>
         <progress aria-label="Completed benchmark layouts" value={results.rows.length} max={results.plan.scenarios.length}/>
-        {results.origin === 'imported' && <span>Imported measurements · replay a layout to verify it.</span>}
+        {results.savedName
+          ? <span>Opened {results.savedName} · {results.origin === 'imported' ? 'originally imported' : 'originally measured locally'} · replay to verify in this session.</span>
+          : results.origin === 'imported' && <span>Imported measurements · replay a layout to verify it.</span>}
       </div>
       <p>Frozen seed {results.plan.masterSeed} · {results.plan.difficulty} · {results.plan.controller.robot.maxSteps} steps per episode</p>
       <div className="benchmark-summary">
@@ -172,5 +176,6 @@ export function BenchmarkPanel({ controller, source, active, workspace, onReplay
       </div>
       <p>All summaries use the same completed layouts. Unfinished layouts are excluded.</p>
     </>}
+    <BenchmarkNotebook workspace={workspace}/>
   </section>;
 }

@@ -68,10 +68,11 @@ export function useBenchmark() {
   }
 
   function open(report: BenchmarkReport, origin: EvidenceOrigin, savedName?: string) {
-    if (worker.current) return;
+    if (worker.current) return false;
     setSelected(null);
     setError(null);
     setEvidence({ plan: report.plan, rows: report.rows, status: report.status, origin, savedName });
+    return true;
   }
 
   return { evidence, selected, setSelected, error, running: evidence?.status === 'running', start, cancel, open };

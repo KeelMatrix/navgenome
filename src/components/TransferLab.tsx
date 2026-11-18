@@ -221,7 +221,8 @@ export function TransferLab({ initialController, benchmark }: Props) {
     {view === 'comparison' && <>
     {exactReplay && <div className="transfer-replay-evidence">
       <h2 ref={replayHeading} tabIndex={-1}>Replay benchmark layout {exactReplay.index + 1}</h2>
-      <p>Frozen geometry · random action seed {exactReplay.plan.scenarios[exactReplay.index].randomSeed} · {exactReplay.imported ? 'Imported measurement' : 'Local benchmark measurement'}</p>
+      <p>Frozen geometry · random action seed {exactReplay.plan.scenarios[exactReplay.index].randomSeed} · {exactReplay.savedName
+        ? 'Saved report: ' + exactReplay.savedName : exactReplay.origin === 'imported' ? 'Imported measurement' : 'Local benchmark measurement'}</p>
       <p role="status" data-replay-comparison={replayDiagnostic?.comparison}>{replayDiagnostic?.reason}</p>
       {!!replayDiagnostic?.differences.length && <details open>
         <summary>{replayDiagnostic.differences.length} of {replayDiagnostic.differenceCount} differences shown</summary>

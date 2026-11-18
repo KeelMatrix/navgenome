@@ -17,3 +17,10 @@
 .benchmark-leave::backdrop { background: #071019c9; }
 .benchmark-leave h2 { margin: 0 0 10px; font-size: 20px; }
 .benchmark-leave p { margin: 0 0 16px; line-height: 1.5; }
+.benchmark-notebook { border-top: 1px solid #2c404e; margin-top: 20px; padding-top: 16px; }
+.benchmark-notebook h3 { margin: 0; font-size: 17px; }
+.benchmark-notebook input { max-width: 100%; margin: 4px; padding: 5px 7px; }
+.benchmark-notebook ul { padding: 0; list-style: none; }
+.benchmark-notebook li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 9px 0; border-bottom: 1px solid #2c404e; }
+.benchmark-notebook li > div { min-width: 0; overflow-wrap: anywhere; }
+.benchmark-notebook small { display: block; margin-top: 3px; }
