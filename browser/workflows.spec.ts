@@ -32,16 +32,34 @@ async function exportJson(page: Page, label: string) {
 }
 
 test('production worker supports training lifecycle and preserves a paused run across workspaces', async ({ page }) => {
+  await page.evaluate(() => {
+    const RealWorker = window.Worker;
+    window.Worker = class extends RealWorker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        if (!String(url).includes('TrainingWorker-')) return;
+        this.addEventListener('message', ({ data }) => {
+          if (data.type !== 'snapshot') return;
+          const state = document.documentElement.dataset;
+          state.trainingSnapshot = data.running ? 'running' : 'paused';
+          state.trainingStep = String(data.snapshot.episodeStep);
+        });
+      }
+    };
+  });
+  await page.getByLabel('Training speed').selectOption('1');
   const started = page.waitForEvent('worker');
   await page.getByRole('button', { name: 'Start Evolution' }).click();
   const worker = await started;
   expect(worker.url()).toMatch(/\/navgenome\/assets\/TrainingWorker-/);
   await expect(status(page, 'running')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-training-snapshot', 'running');
   await expect.poll(async () => Number((await trainingStep(page).textContent())!.split('/')[0])).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Pause evolution' }).click();
   await expect(status(page, 'paused')).toBeVisible();
-  await expect.poll(async () => Number((await trainingStep(page).textContent())!.split('/')[0])).toBeGreaterThan(0);
-  const before = Number((await trainingStep(page).textContent())!.split('/')[0]);
+  await expect(page.locator('html')).toHaveAttribute('data-training-snapshot', 'paused');
+  const before = Number(await page.locator('html').getAttribute('data-training-step'));
+  await expect.poll(async () => Number((await trainingStep(page).textContent())!.split('/')[0])).toBe(before);
   await page.getByRole('button', { name: 'Single training step' }).click();
   await expect.poll(async () => Number((await trainingStep(page).textContent())!.split('/')[0])).toBe(before + 1);
   await page.getByRole('button', { name: 'Resume evolution' }).click();
