@@ -1,7 +1,8 @@
 import { mkdir, open, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { BENCHMARK_ROUNDOFF_LIMIT, BenchmarkRunner, MAX_REPORT_BYTES, benchmarkRoundoff, createBenchmarkPlan, createBenchmarkReport, parseBenchmarkReport, sameBenchmarkRows } from '../src/benchmark/Benchmark';
+import { BenchmarkRunner, MAX_REPORT_BYTES, createBenchmarkPlan, createBenchmarkReport, parseBenchmarkReport, type BenchmarkReport } from '../src/benchmark/Benchmark';
+import { diagnoseReplay } from '../src/benchmark/ReplayDiagnostic';
 import { parseImport } from '../src/experiments/ExperimentStorage';
 
 const help = 'NavGenome controller benchmark\n\n'
@@ -40,18 +41,23 @@ async function main() {
     if (Object.keys(values).some(key => key !== 'verify' && key !== 'allow-roundoff')) {
       throw new Error('--verify uses only the frozen report settings.');
     }
-    const report = await parseBenchmarkReport(await readBounded(values.verify, MAX_REPORT_BYTES));
-    if (!report.rows.length) throw new Error('Report contains no completed layouts to verify.');
+    let report: BenchmarkReport;
+    try {
+      report = await parseBenchmarkReport(await readBounded(values.verify, MAX_REPORT_BYTES));
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      console.log(JSON.stringify({ comparison: 'incompatible', reason, verified: false, accepted: false }));
+      process.exitCode = 1;
+      return;
+    }
     const runner = new BenchmarkRunner(report.plan, report.rows.length);
     while (!runner.done) runner.advance(256);
-    const measured = runner.rows();
-    const exact = sameBenchmarkRows(measured, report.rows);
-    const maxDrift = exact ? 0 : benchmarkRoundoff(measured, report.rows);
-    if (!exact && (!values['allow-roundoff'] || maxDrift === null || maxDrift > BENCHMARK_ROUNDOFF_LIMIT)) {
-      throw new Error('Recomputed outcomes differ from imported measurements. Maximum continuous drift: ' + (maxDrift ?? 'discrete outcomes differ'));
-    }
-    console.log(JSON.stringify({ verified: exact, comparison: exact ? 'exact' : 'within-roundoff', maxDrift,
+    const diagnosis = diagnoseReplay(report, { plan: runner.plan, rows: runner.rows() });
+    const exact = diagnosis.comparison === 'exact';
+    const accepted = exact || (values['allow-roundoff'] === true && diagnosis.comparison === 'within-roundoff');
+    console.log(JSON.stringify({ ...diagnosis, verified: exact, accepted,
       completedLayouts: report.rows.length, status: report.status, integrity: report.integrity, node: process.version, v8: process.versions.v8 }));
+    if (!accepted) process.exitCode = 1;
     return;
   }
 

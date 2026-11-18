@@ -9,10 +9,12 @@ import { createReferenceRoute } from '../transfer/ReferenceRoute';
 import { SimulationViewport } from './SimulationViewport';
 import { RobotInspector } from './RobotInspector';
 import { BenchmarkPanel, type ReplaySelection } from './BenchmarkPanel';
-import { finishedRow, sameBenchmarkRows, scenarioSession } from '../benchmark/Benchmark';
+import type { BenchmarkWorkspace } from '../benchmark/useBenchmark';
+import { finishedRow, scenarioSession } from '../benchmark/Benchmark';
+import { diagnoseReplay } from '../benchmark/ReplayDiagnostic';
 import './TransferLab.css';
 
-interface Props { initialController: ControllerFile | null }
+interface Props { initialController: ControllerFile | null; benchmark: BenchmarkWorkspace }
 type Trial = ReturnType<TransferSession['snapshot']>[number];
 type ControllerSource = { kind: 'current' | 'recorded' | 'imported' | 'none'; label: string };
 const COLORS = { champion: '#3ddbd0', reactive: '#f4b860', random: '#b49aff' };
@@ -29,11 +31,12 @@ const PRESETS = [
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'An unexpected error occurred.';
 const progress = (trial: Trial) => trial.result.goalReached ? 100 : Math.max(0, Math.min(100, (1 - trial.result.finalDistance / Math.max(1, trial.result.startDistance)) * 100));
 
-export function TransferLab({ initialController }: Props) {
-  const [view, setView] = useState<'comparison' | 'benchmark'>('comparison');
-  const [benchmarkBusy, setBenchmarkBusy] = useState(false);
+export function TransferLab({ initialController, benchmark }: Props) {
+  const [view, setView] = useState<'comparison' | 'benchmark'>(benchmark.evidence ? 'benchmark' : 'comparison');
+  const benchmarkBusy = benchmark.running;
   const [exactReplay, setExactReplay] = useState<ReplaySelection | null>(null);
   const replayHeading = useRef<HTMLHeadingElement>(null);
+  const replayInstance = useRef<{ selection: ReplaySelection; session: TransferSession } | null>(null);
   const [controller, setController] = useState<ControllerFile | null>(initialController);
   const [source, setSource] = useState<ControllerSource>({ kind: initialController ? 'current' : 'none', label: initialController ? 'Champion from Evolution workspace' : 'No neural controller loaded' });
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
@@ -62,6 +65,7 @@ export function TransferLab({ initialController }: Props) {
       const definition = createProceduralDefinition(seed, difficulty, { robotRadius: robot.radius });
       const next = exactReplay ? scenarioSession(exactReplay.plan, exactReplay.index)
         : new TransferSession(instantiateEnvironment(definition), controller, DEFAULT_ROBOT);
+      replayInstance.current = exactReplay ? { selection: exactReplay, session: next } : null;
       setSession(next); setTrials(next.snapshot()); setError(null);
       return next;
     } catch (cause) {
@@ -186,10 +190,18 @@ export function TransferLab({ initialController }: Props) {
   const sample = !exactReplay && difficulty === 'medium' ? PRESETS.find(preset => preset.seed === seed && preset.type !== 'fresh') : undefined;
   const pendingSeed = !exactReplay && seedInput !== String(seed);
   const referenceRoute = useMemo(() => session && showRoute ? createReferenceRoute(session.environment) : null, [session, showRoute]);
-  const replayEvidence = exactReplay && session?.done && trials.length === 3
-    && session.environment.definition.id === exactReplay.row.environmentId
-    && session.randomSeed === exactReplay.plan.scenarios[exactReplay.index].randomSeed
-    ? sameBenchmarkRows([finishedRow(session)], [exactReplay.row]) : null;
+  const replayDiagnostic = useMemo(() => {
+    if (!exactReplay) return null;
+    const recorded = { plan: exactReplay.plan, rows: [exactReplay.row] };
+    if (!complete || !session || replayInstance.current?.selection !== exactReplay || replayInstance.current.session !== session) {
+      return diagnoseReplay(recorded);
+    }
+    const measured = session.report();
+    const scenarios = exactReplay.plan.scenarios.map((item, i) => i === exactReplay.index
+      ? { ...item, environment: measured.environment, randomSeed: measured.randomSeed } : item);
+    const plan = { ...exactReplay.plan, scenarios, controller: { ...measured.controller!, robot: measured.robotConfig } };
+    return diagnoseReplay(recorded, { plan, rows: [finishedRow(session)] });
+  }, [exactReplay, session, complete]);
 
   return <section className="transfer-lab">
     <div className="transfer-intro">
@@ -205,13 +217,25 @@ export function TransferLab({ initialController }: Props) {
         onClick={() => setView('comparison')}>Single-layout comparison</button>
       <button className="button" aria-pressed={view === 'benchmark'} onClick={() => { setPlaying(false); setView('benchmark'); }}>Benchmark</button>
     </nav>
-    <BenchmarkPanel active={view === 'benchmark'} controller={controller} source={source.label} onBusy={setBenchmarkBusy} onReplay={openReplay}/>
+    <BenchmarkPanel active={view === 'benchmark'} controller={controller} source={source.label} workspace={benchmark} onReplay={openReplay}/>
     {view === 'comparison' && <>
     {exactReplay && <div className="transfer-replay-evidence">
       <h2 ref={replayHeading} tabIndex={-1}>Replay benchmark layout {exactReplay.index + 1}</h2>
       <p>Frozen geometry · random action seed {exactReplay.plan.scenarios[exactReplay.index].randomSeed} · {exactReplay.imported ? 'Imported measurement' : 'Local benchmark measurement'}</p>
-      <p role="status">{replayEvidence === null ? 'Run the comparison to verify the recorded outcomes.'
-        : replayEvidence ? 'Recomputed and verified. All three outcomes match exactly.' : 'Recomputed outcomes differ from the recorded measurement.'}</p>
+      <p role="status" data-replay-comparison={replayDiagnostic?.comparison}>{replayDiagnostic?.reason}</p>
+      {!!replayDiagnostic?.differences.length && <details open>
+        <summary>{replayDiagnostic.differences.length} of {replayDiagnostic.differenceCount} differences shown</summary>
+        <div className="benchmark-table" role="region" aria-label="Replay differences" tabIndex={0}>
+          <table>
+            <thead><tr><th>Policy</th><th>Field</th><th>Recorded</th><th>Recomputed</th><th>Absolute difference</th><th>Allowance</th></tr></thead>
+            <tbody>{replayDiagnostic.differences.map(difference => <tr key={difference.policy + difference.field}>
+              <th scope="row">{difference.policy}</th><td>{difference.field}</td>
+              <td>{String(difference.recorded)}</td><td>{String(difference.recomputed)}</td>
+              <td>{difference.absoluteDifference ?? '—'}</td><td>{difference.allowance}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </details>}
       <button className="button" onClick={() => { setExactReplay(null); setPlaying(false); }}>Exit benchmark replay</button>
     </div>}
     <div className="transfer-layout">

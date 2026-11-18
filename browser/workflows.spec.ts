@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import bundled from '../public/examples/generalist-controller.json' with { type: 'json' };
-import { BENCHMARK_ROUNDOFF_LIMIT, benchmarkRoundoff, type BenchmarkReport } from '../src/benchmark/Benchmark';
+import type { BenchmarkReport } from '../src/benchmark/Benchmark';
+import { BENCHMARK_ROUNDOFF_LIMIT, diagnoseReplay } from '../src/benchmark/ReplayDiagnostic';
 
 const errors = new WeakMap<Page, string[]>();
 test.beforeEach(async ({ page }) => {
@@ -132,7 +133,8 @@ test('production examples, benchmark export/import, and exact failure replay agr
   execFileSync(process.execPath, ['--import', 'tsx', 'scripts/benchmark-controller.ts', '--layouts', '1', '--output', cli], { stdio: 'pipe' });
   const headless = JSON.parse(await readFile(cli, 'utf8'));
   expect(report.plan).toEqual(headless.plan);
-  const drift = benchmarkRoundoff(report.rows, headless.rows);
+  const diagnostic = diagnoseReplay(report, headless);
+  const drift = diagnostic.maxDrift;
   expect(drift).not.toBeNull();
   expect(drift!).toBeLessThanOrEqual(BENCHMARK_ROUNDOFF_LIMIT);
   console.log('Browser–CLI maximum continuous drift: ' + drift);

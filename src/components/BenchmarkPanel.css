@@ -12,3 +12,8 @@
 .benchmark-table small{display:block;line-height:1.5;font-weight:normal}.benchmark-table button{white-space:nowrap}
 .benchmark-mode :focus-visible,.benchmark-panel :focus-visible{outline:2px solid #62d6c9;outline-offset:2px}
 .transfer-replay-evidence{padding:10px 14px;border:1px solid #2c404e;border-radius:6px;margin-bottom:14px;font-size:13px}
+
+.benchmark-leave { width: min(420px, calc(100% - 32px)); padding: 22px; background: #101a24; color: #d5e6ec; border: 1px solid #496471; border-radius: 10px; }
+.benchmark-leave::backdrop { background: #071019c9; }
+.benchmark-leave h2 { margin: 0 0 10px; font-size: 20px; }
+.benchmark-leave p { margin: 0 0 16px; line-height: 1.5; }

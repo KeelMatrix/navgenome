@@ -279,25 +279,3 @@ export async function parseBenchmarkReport(text: string): Promise<BenchmarkRepor
   }
   return immutableCopy(report);
 }
-
-export function sameBenchmarkRows(left: readonly BenchmarkRow[], right: readonly BenchmarkRow[]): boolean {
-  return canonical(left) === canonical(right);
-}
-
-/** Cross-runtime diagnostic. All outcomes and discrete counters still have to match. */
-export function benchmarkRoundoff(left: readonly BenchmarkRow[], right: readonly BenchmarkRow[]): number | null {
-  if (left.length !== right.length) return null;
-  let drift = 0;
-  for (const [index, row] of left.entries()) {
-    if (row.environmentId !== right[index].environmentId) return null;
-    for (const id of POLICY_IDS) {
-      const { startDistance: sx, minDistance: mx, finalDistance: fx, distanceTraveled: dx, fitness: px, ...x } = row.results[id];
-      const { startDistance: sy, minDistance: my, finalDistance: fy, distanceTraveled: dy, fitness: py, ...y } = right[index].results[id];
-      if (canonical(x) !== canonical(y)) return null;
-      drift = Math.max(drift, Math.abs(sx - sy), Math.abs(mx - my), Math.abs(fx - fy), Math.abs(dx - dy), Math.abs(px - py));
-    }
-  }
-  return drift;
-}
-
-export const BENCHMARK_ROUNDOFF_LIMIT = 1e-7;

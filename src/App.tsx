@@ -18,6 +18,7 @@ import { RobotInspector } from './components/RobotInspector';
 import { MetricsDashboard } from './components/MetricsDashboard';
 import { EvolutionCharts } from './components/EvolutionCharts';
 import { TransferLab } from './components/TransferLab';
+import { useBenchmark } from './benchmark/useBenchmark';
 import './workspace.css';
 
 type Status = 'ready' | 'running' | 'paused' | 'stopped' | 'failed';
@@ -29,6 +30,8 @@ function copyRobot(sim: Simulation): RobotSnapshot {
 }
 export default function App() {
   const [workspace, setWorkspace] = useState<'evolution' | 'transfer'>('evolution');
+  const benchmark = useBenchmark();
+  const leaveBenchmark = useRef<HTMLDialogElement>(null);
   const [transferController, setTransferController] = useState<ControllerFile | null>(null);
   const [config, setConfig] = useState<ExperimentConfig>(() => cloneConfig(DEFAULT_CONFIG));
   const [runConfig, setRunConfig] = useState<ExperimentConfig>(() => cloneConfig(DEFAULT_CONFIG));
@@ -169,6 +172,10 @@ export default function App() {
   };
   const openWorkspace = (next: 'evolution' | 'transfer') => {
     if (next === workspace) return;
+    if (next === 'evolution' && benchmark.running) {
+      leaveBenchmark.current?.showModal();
+      return;
+    }
     setHelpOpen(false);
     if (next === 'transfer') {
       importVersion.current++;
@@ -275,7 +282,7 @@ export default function App() {
           <button aria-pressed={workspace === 'transfer'} onClick={() => openWorkspace('transfer')}><FlaskConical size={15}/> Transfer lab <span>PROCEDURAL</span></button>
           <small>Train in Evolution. Compare recorded examples in Transfer lab.</small>
         </nav>
-        {workspace === 'transfer' ? <TransferLab initialController={transferController}/> : <>
+        {workspace === 'transfer' ? <TransferLab initialController={transferController} benchmark={benchmark}/> : <>
         <section className="workspace-intro"><div><div className="eyebrow"><span/> NEUROEVOLUTION LABORATORY</div><h1>Evolve a navigation controller</h1><p>Compare simulated robots as selection and mutation change their network weights between generations.</p></div><div className="run-controls"><span className={`status-chip ${status}`}><i/>{status === 'ready' ? 'Ready to evolve' : status === 'running' ? 'Evolution running' : status === 'paused' ? 'Evolution paused' : status === 'failed' ? 'Training failed' : 'Run stopped'}</span><button className="button button-icon" title="Reset training with current settings" aria-label="Reset training" onClick={reset}><RotateCcw size={16}/></button>{status === 'running' ? <button className="button button-primary" onClick={pause}><Pause size={16}/> Pause evolution</button> : <button className="button button-primary" onClick={start}><Play size={16} fill="currentColor"/> {status === 'paused' ? 'Resume evolution' : 'Start Evolution'}</button>}</div></section>
         <MetricsDashboard snapshot={snapshot} status={status}/>
         <section className="workspace-grid">
@@ -294,6 +301,18 @@ export default function App() {
         <footer className="app-footer"><span><span className="footer-dot"/> Deterministic physics · Seed {isReplay ? testSeed : runConfig.seed} · {viewRobotConfig.lidarCount} LiDAR rays · {mode === 'reactive' ? 'Reactive baseline' : mode === 'random' ? 'Random baseline' : `${network?.inputs} → ${network?.hidden} → 2 network`}</span><span>{latest ? `${snapshot.totalEvaluations.toLocaleString()} evaluations completed` : 'Sensor → neural network → action → selection'}<ArrowUpRight size={12}/></span></footer>
         </>}
       </main>
+      <dialog ref={leaveBenchmark} className="benchmark-leave" aria-labelledby="leave-benchmark-title" aria-describedby="leave-benchmark-detail">
+        <h2 id="leave-benchmark-title">Leave the running benchmark?</h2>
+        <p id="leave-benchmark-detail">Stay to let it finish, or stop the benchmark and keep its completed layouts in Transfer lab.</p>
+        <div className="benchmark-actions">
+          <button autoFocus className="button" onClick={() => leaveBenchmark.current?.close()}>Stay in Transfer lab</button>
+          <button className="button button-primary" onClick={() => {
+            leaveBenchmark.current?.close();
+            benchmark.cancel();
+            setWorkspace('evolution');
+          }}>Cancel benchmark and leave</button>
+        </div>
+      </dialog>
       {notice && <div className={`toast ${notice.error ? 'error' : ''}`} role={notice.error ? 'alert' : 'status'}>{notice.error ? <Info size={16}/> : <Check size={16}/>}<span>{notice.text}</span><button aria-label="Dismiss notification" onClick={() => setNotice(null)}><X size={15}/></button></div>}
       {helpOpen && <div className="modal-backdrop" onClick={() => setHelpOpen(false)}><section ref={helpDialog} className="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={e => e.stopPropagation()}><button className="modal-close button button-icon" aria-label="Close explanation" onClick={() => setHelpOpen(false)}><X size={18}/></button><span className="eyebrow">INSIDE THE EXPERIMENT</span><h2 id="help-title">How neuroevolution works</h2><ol><li><b>Sense.</b> Each robot sees normalized ray distances, relative goal bearing and distance, and its own velocities. It cannot read the map.</li><li><b>Act.</b> A tanh neural network turns those observations into left and right wheel commands. Physics, sensors, and collisions run at fixed steps.</li><li><b>Evaluate.</b> Fitness rewards reaching the goal, then progress and checkpoints. Collisions, wasteful travel, and inactivity reduce the score.</li><li><b>Evolve.</b> Tournament selection favors effective controllers. Elites survive; offspring inherit mixed weights and Gaussian mutations.</li></ol><p>Each robot uses fixed weights during its episode. Weights evolve between generations, and every robot faces the same course and budget. Charts show completed evaluations only. Evolution can plateau or regress. A successful training course does not establish performance on unseen courses.</p><p>Use <b>Controller bench</b> to replay a champion or baseline. Training settings unlock after Stop; starting then creates a new run. JSON stores the champion and history, not an exact population checkpoint.</p><button className="button button-primary" onClick={() => setHelpOpen(false)}>Back to the lab <ChevronRight size={15}/></button></section></div>}
     </div>
