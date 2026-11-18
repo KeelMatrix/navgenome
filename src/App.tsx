@@ -20,7 +20,7 @@ import { EvolutionCharts } from './components/EvolutionCharts';
 import { TransferLab } from './components/TransferLab';
 import './workspace.css';
 
-type Status = 'ready' | 'running' | 'paused' | 'stopped';
+type Status = 'ready' | 'running' | 'paused' | 'stopped' | 'failed';
 type Mode = 'population' | 'champion' | 'reactive' | 'random';
 const courseNames: Record<string, string> = { 'open-field': 'Open Field', slalom: 'Slalom', 'narrow-passages': 'Narrow Passages', maze: 'Maze' };
 function copyRobot(sim: Simulation): RobotSnapshot {
@@ -53,29 +53,50 @@ export default function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const worker = useRef<Worker | null>(null);
   const activeRunId = useRef(0);
+  const importVersion = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const helpDialog = useRef<HTMLElement>(null);
   const snapshotRef = useRef(snapshot);
   const runConfigRef = useRef(runConfig);
   const replay = useRef<Simulation | null>(null);
   const replayControllerRef = useRef<ControllerFile | null>(null);
-  const replayPlayingRef = useRef(replayPlaying);
-  snapshotRef.current = snapshot; runConfigRef.current = runConfig; replayPlayingRef.current = replayPlaying;
+  snapshotRef.current = snapshot;
+  runConfigRef.current = runConfig;
 
   const notify = useCallback((text: string, error = false) => setNotice({ text, error }), []);
-  const send = (command: TrainingCommand) => worker.current?.postMessage(command);
-  useEffect(() => {
+  const disposeWorker = useCallback(() => {
+    const current = worker.current;
+    worker.current = null;
+    activeRunId.current++;
+    current?.terminate();
+  }, []);
+  const ensureWorker = () => {
+    if (worker.current) return worker.current;
     const w = new Worker(new URL('./workers/TrainingWorker.ts', import.meta.url), { type: 'module' });
     worker.current = w;
+    const fail = (message: string) => {
+      if (worker.current !== w) return;
+      disposeWorker();
+      setStatus('failed');
+      notify(`Training stopped: ${message} Start Evolution to create a new run.`, true);
+    };
     w.onmessage = (event: MessageEvent<TrainingMessage>) => {
       if (worker.current !== w || event.data.runId !== activeRunId.current) return;
       if (event.data.type === 'snapshot') setSnapshot(event.data.snapshot);
-      else { setStatus('paused'); notify(event.data.message, true); }
+      else fail(event.data.message);
     };
-    w.onerror = (event) => { setStatus('paused'); notify(`Training worker failed: ${event.message}`, true); };
-    w.postMessage({ type: 'init', config: DEFAULT_CONFIG, runId: activeRunId.current } satisfies TrainingCommand);
-    return () => { w.terminate(); worker.current = null; };
-  }, [notify]);
+    w.onerror = event => {
+      event.preventDefault();
+      fail(event.message || 'The training worker could not run.');
+    };
+    w.onmessageerror = () => fail('The training worker sent an unreadable message.');
+    return w;
+  };
+  const send = (command: TrainingCommand) => worker.current?.postMessage(command);
+  useEffect(() => () => {
+    importVersion.current++;
+    disposeWorker();
+  }, [disposeWorker]);
 
   // Snapshot every completed generation; playback remains explicit after a page reload.
   const completedGeneration = snapshot.history.at(-1)?.generation ?? 0;
@@ -101,13 +122,13 @@ export default function App() {
     return () => { document.removeEventListener('keydown', keydown); previous?.focus(); };
   }, [helpOpen]);
 
-  const initializeRun = (valid: ExperimentConfig) => {
-    activeRunId.current += 1;
+  const initializeRun = (valid: ExperimentConfig, activate = false) => {
+    disposeWorker();
     setRunConfig(valid); runConfigRef.current = valid;
     const initial = new EvolutionRunner(valid).snapshot();
     setSnapshot(initial); snapshotRef.current = initial;
     setSelectedId(null); setSavedGeneration(0);
-    send({ type: 'init', config: valid, runId: activeRunId.current });
+    if (activate) ensureWorker().postMessage({ type: 'init', config: valid, runId: activeRunId.current } satisfies TrainingCommand);
   };
   const changeConfig = (next: ExperimentConfig) => {
     setConfig(next);
@@ -117,21 +138,27 @@ export default function App() {
   };
   const start = () => {
     try {
-      if (status !== 'paused') {
+      if (status !== 'paused' || !worker.current) {
         const valid = validateConfig(config);
-        initializeRun(valid); setMode('population'); setLoadedController(null);
+        importVersion.current++;
+        initializeRun(valid, true); setMode('population'); setLoadedController(null);
       }
+      setNotice(null);
       send({ type: 'run', speed }); setStatus('running');
-    } catch (error) { notify(error instanceof Error ? error.message : 'Invalid configuration.', true); }
+    } catch (error) {
+      if (!worker.current && status === 'paused') setStatus('failed');
+      notify(error instanceof Error ? error.message : 'Could not start training.', true);
+    }
   };
   const pause = () => { send({ type: 'pause' }); setStatus('paused'); };
   const reset = () => {
+    importVersion.current++;
     try { initializeRun(validateConfig(config)); setStatus('ready'); setMode('population'); setLoadedController(null); }
     catch (error) { notify(error instanceof Error ? error.message : 'Invalid configuration.', true); }
   };
   const step = () => {
     try {
-      if (status === 'ready' || status === 'stopped') initializeRun(validateConfig(config));
+      if (!worker.current) initializeRun(validateConfig(config), true);
       send({ type: 'step' }); setStatus('paused');
     } catch (error) { notify(error instanceof Error ? error.message : 'Invalid configuration.', true); }
   };
@@ -144,6 +171,7 @@ export default function App() {
     if (next === workspace) return;
     setHelpOpen(false);
     if (next === 'transfer') {
+      importVersion.current++;
       send({ type: 'pause' });
       setStatus(previous => previous === 'running' ? 'paused' : previous);
       setReplayPlaying(false);
@@ -153,7 +181,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (workspace !== 'evolution' || mode === 'population') { replay.current = null; return; }
+    if (mode === 'population') { replay.current = null; return; }
     const current = snapshotRef.current;
     const trained = loadedController ?? (current.champion ? controllerFile(current.champion, runConfigRef.current) : null);
     replayControllerRef.current = mode === 'champion' ? trained : null;
@@ -164,19 +192,38 @@ export default function App() {
     replay.current = sim;
     setReplayRobot(copyRobot(sim));
     setReplayInfo(mode === 'champion' && trained ? trained.training.provenance ? `Generalist · generation ${trained.training.generation} · ${trained.training.provenance.environmentIds.length} training environments` : `Champion · generation ${trained.training.generation} · trained on ${courseNames[trained.training.courseId]}` : `${mode === 'reactive' ? 'Reactive' : 'Random'} baseline · same physics and episode budget`);
-    let frame = 0; let last = performance.now(); let accumulator = 0; let lastRender = 0;
+  }, [mode, testCourse, testSeed, replayRevision, loadedController]);
+
+  useEffect(() => {
+    const sim = replay.current;
+    if (workspace !== 'evolution' || !replayPlaying || !sim || sim.state.done) return;
+    let frame = 0;
+    let last = performance.now();
+    let accumulator = 0;
+    let lastRender = 0;
+    let dirty = false;
     const animate = (now: number) => {
-      const dt = Math.min((now - last) / 1000, 0.1); last = now;
-      if (replayPlayingRef.current && !sim.state.done) {
-        accumulator += dt;
-        while (accumulator >= robotConfig.fixedDt && !sim.state.done) { sim.step(); accumulator -= robotConfig.fixedDt; }
+      accumulator += Math.min((now - last) / 1000, 0.1);
+      last = now;
+      while (accumulator >= sim.config.fixedDt && !sim.state.done) {
+        sim.step();
+        dirty = true;
+        accumulator -= sim.config.fixedDt;
       }
-      if (now - lastRender > 32) { setReplayRobot(copyRobot(sim)); lastRender = now; }
+      if (dirty && (sim.state.done || now - lastRender >= 32)) {
+        setReplayRobot(copyRobot(sim));
+        dirty = false;
+        lastRender = now;
+      }
+      if (sim.state.done) {
+        setReplayPlaying(false);
+        return;
+      }
       frame = requestAnimationFrame(animate);
     };
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
-  }, [workspace, mode, testCourse, testSeed, replayRevision, loadedController]);
+  }, [workspace, replayPlaying, mode, testCourse, testSeed, replayRevision, loadedController]);
 
   const exportController = () => {
     const c = (mode === 'champion' ? replayControllerRef.current : null) ?? loadedController ?? (snapshot.champion ? controllerFile(snapshot.champion, runConfig) : null);
@@ -186,11 +233,25 @@ export default function App() {
   const load = (data: ReturnType<typeof parseImport>) => {
     const c = data.format === 'navgenome-controller' ? data : data.champion;
     if (!c) { notify('This experiment has no champion to replay. Train at least one generation first.', true); return; }
-    send({ type: 'pause' }); setStatus('paused'); setLoadedController(c); setMode('champion'); setTestCourse(c.training.courseId); setTestSeed(c.training.seed); setReplayPlaying(true); setSelectedId(null);
+    if (worker.current) {
+      send({ type: 'pause' });
+      setStatus(previous => previous === 'running' ? 'paused' : previous);
+    }
+    setLoadedController(c); setMode('champion'); setTestCourse(c.training.courseId); setTestSeed(c.training.seed); setReplayPlaying(true); setSelectedId(null);
     notify('Champion loaded for independent playback. Training history and population remain in the current run.');
   };
-  const restore = () => { try { const saved = loadLocal(); if (saved) load(saved); else notify('No saved experiment yet. Completed generations are saved automatically.'); } catch (error) { notify(error instanceof Error ? error.message : 'Could not read local experiment.', true); } };
-  const importFile = async (file: File | undefined) => { if (!file) return; try { if (file.size > 5_000_000) throw new Error('File exceeds 5 MB limit.'); load(parseImport(await file.text())); } catch (error) { notify(error instanceof Error ? error.message : 'Could not import file.', true); } };
+  const restore = () => { importVersion.current++; try { const saved = loadLocal(); if (saved) load(saved); else notify('No saved experiment yet. Completed generations are saved automatically.'); } catch (error) { notify(error instanceof Error ? error.message : 'Could not read local experiment.', true); } };
+  const importFile = async (file: File | undefined) => {
+    if (!file) return;
+    const version = ++importVersion.current;
+    try {
+      if (file.size > 5_000_000) throw new Error('File exceeds 5 MB limit.');
+      const text = await file.text();
+      if (version === importVersion.current) load(parseImport(text));
+    } catch (error) {
+      if (version === importVersion.current) notify(error instanceof Error ? error.message : 'Could not import file.', true);
+    }
+  };
 
   const isReplay = mode !== 'population';
   const robots = isReplay ? replayRobot ? [replayRobot] : [] : snapshot.robots;
@@ -215,7 +276,7 @@ export default function App() {
           <small>Train a policy. Test its limits.</small>
         </nav>
         {workspace === 'transfer' ? <TransferLab initialController={transferController}/> : <>
-        <section className="workspace-intro"><div><div className="eyebrow"><span/> NEUROEVOLUTION LABORATORY</div><h1>Intelligence, evolved.</h1><p>Watch neural controllers learn to navigate. One generation at a time.</p></div><div className="run-controls"><span className={`status-chip ${status}`}><i/>{status === 'ready' ? 'Ready to evolve' : status === 'running' ? 'Evolution running' : status === 'paused' ? 'Evolution paused' : 'Run stopped'}</span><button className="button button-icon" title="Reset training with current settings" aria-label="Reset training" onClick={reset}><RotateCcw size={16}/></button>{status === 'running' ? <button className="button button-primary" onClick={pause}><Pause size={16}/> Pause evolution</button> : <button className="button button-primary" onClick={start}><Play size={16} fill="currentColor"/> {status === 'paused' ? 'Resume evolution' : 'Start Evolution'}</button>}</div></section>
+        <section className="workspace-intro"><div><div className="eyebrow"><span/> NEUROEVOLUTION LABORATORY</div><h1>Evolve a navigation controller</h1><p>Compare simulated robots as selection and mutation change their network weights between generations.</p></div><div className="run-controls"><span className={`status-chip ${status}`}><i/>{status === 'ready' ? 'Ready to evolve' : status === 'running' ? 'Evolution running' : status === 'paused' ? 'Evolution paused' : status === 'failed' ? 'Training failed' : 'Run stopped'}</span><button className="button button-icon" title="Reset training with current settings" aria-label="Reset training" onClick={reset}><RotateCcw size={16}/></button>{status === 'running' ? <button className="button button-primary" onClick={pause}><Pause size={16}/> Pause evolution</button> : <button className="button button-primary" onClick={start}><Play size={16} fill="currentColor"/> {status === 'paused' ? 'Resume evolution' : 'Start Evolution'}</button>}</div></section>
         <MetricsDashboard snapshot={snapshot} status={status}/>
         <section className="workspace-grid">
           <TrainingControls config={config} onChange={changeConfig} locked={locked}/>
@@ -223,7 +284,7 @@ export default function App() {
             <div className="simulation-toolbar"><div className="mode-tabs" role="tablist" aria-label="Simulation mode"><button role="tab" aria-selected={mode === 'population'} className={`mode-tab ${mode === 'population' ? 'active' : ''}`} onClick={() => chooseMode('population')}><Cpu size={14}/> Population</button><button role="tab" aria-selected={mode === 'champion'} className={`mode-tab ${mode === 'champion' ? 'active' : ''}`} disabled={!canChampion} onClick={() => chooseMode('champion')}><Zap size={14}/> Champion</button></div><label className="speed-control"><span>Speed</span><select aria-label="Training speed" value={speed} onChange={e => changeSpeed(e.target.value)}><option value={1}>1×</option><option value={4}>4×</option><option value={16}>16×</option><option value={64}>64×</option><option value="turbo">Turbo</option></select></label></div>
             <div className="canvas-meta"><span><i className={status === 'running' && !isReplay ? 'live-dot' : ''}/>{isReplay ? 'CONTROLLER EVALUATION' : `GENERATION ${String(snapshot.generation).padStart(3, '0')}`}<b>{world.name}</b></span><small>{isReplay ? `REAL-TIME REPLAY · ${Math.round(1 / viewRobotConfig.fixedDt)} Hz` : `${snapshot.populationSize} independent robots · fixed timestep`}</small></div>
             <SimulationViewport world={world} robots={robots} robotConfig={viewRobotConfig} selectedId={inspected?.state.id ?? null} onSelect={setSelectedId} showSensors={showSensors} showTrails={showTrails} showLabels={showLabels}/>
-            <div className="viewport-footer"><div className="view-toggles"><label><input type="checkbox" checked={showTrails} onChange={e => setShowTrails(e.target.checked)}/> Trails</label><label><input type="checkbox" checked={showSensors} onChange={e => setShowSensors(e.target.checked)}/> Sensors</label><label><input type="checkbox" checked={showLabels} onChange={e => setShowLabels(e.target.checked)}/> IDs</label></div><div className="step-controls">{isReplay ? <><button className="button button-icon" aria-label={replayPlaying ? 'Pause playback' : 'Resume playback'} onClick={() => setReplayPlaying(v => !v)}>{replayPlaying ? <Pause size={14}/> : <Play size={14}/>}</button><button className="button button-icon" title="Single playback step" aria-label="Single playback step" onClick={() => { setReplayPlaying(false); replay.current?.step(); if (replay.current) setReplayRobot(copyRobot(replay.current)); }}><SkipForward size={14}/></button><button className="button button-icon" aria-label="Restart playback" onClick={() => { setReplayRevision(n => n + 1); setReplayPlaying(true); }}><RotateCcw size={14}/></button></> : <><button className="button button-icon" title="Pause and advance one fixed physics step" aria-label="Single training step" onClick={step}><SkipForward size={14}/></button><button className="button button-icon" aria-label="Stop evolution" title="Stop; next Start Evolution begins a new population" disabled={status === 'ready' || status === 'stopped'} onClick={() => { send({ type: 'pause' }); setStatus('stopped'); }}><Square size={13}/></button></>}</div></div>
+            <div className="viewport-footer"><div className="view-toggles"><label><input type="checkbox" checked={showTrails} onChange={e => setShowTrails(e.target.checked)}/> Trails</label><label><input type="checkbox" checked={showSensors} onChange={e => setShowSensors(e.target.checked)}/> Sensors</label><label><input type="checkbox" checked={showLabels} onChange={e => setShowLabels(e.target.checked)}/> IDs</label></div><div className="step-controls">{isReplay ? <><button className="button button-icon" disabled={replayRobot?.state.done} aria-label={replayPlaying ? 'Pause playback' : 'Resume playback'} onClick={() => setReplayPlaying(v => !v)}>{replayPlaying ? <Pause size={14}/> : <Play size={14}/>}</button><button className="button button-icon" title="Single playback step" aria-label="Single playback step" disabled={replayRobot?.state.done} onClick={() => { setReplayPlaying(false); const sim = replay.current; if (sim && !sim.state.done) { sim.step(); setReplayRobot(copyRobot(sim)); } }}><SkipForward size={14}/></button><button className="button button-icon" aria-label="Restart playback" onClick={() => { setReplayRevision(n => n + 1); setReplayPlaying(true); }}><RotateCcw size={14}/></button></> : <><button className="button button-icon" title="Pause and advance one fixed physics step" aria-label="Single training step" onClick={step}><SkipForward size={14}/></button><button className="button button-icon" aria-label="Stop evolution" title="Stop; next Start Evolution begins a new population" disabled={status === 'ready' || status === 'stopped' || status === 'failed'} onClick={() => { disposeWorker(); setStatus('stopped'); }}><Square size={13}/></button></>}</div></div>
             <div className="episode-progress"><div style={{ width: `${Math.min(100, (isReplay ? replayRobot?.state.steps ?? 0 : snapshot.episodeStep) / viewRobotConfig.maxSteps * 100)}%` }}/></div>
             {isReplay ? <div className={`replay-result ${replayRobot?.state.goalReached ? 'success' : ''}`}><span>{replayRobot?.state.done ? replayRobot.state.goalReached ? '✓ Destination reached' : 'Episode complete · destination not reached' : 'Evaluating controller…'}</span><small>{replayInfo}</small></div> : <div className="simulation-note"><span><Activity size={12}/> All trajectories come from live neural controller outputs.</span><span>{snapshot.evaluated}/{snapshot.populationSize} evaluated</span></div>}
           </div>
@@ -234,7 +295,7 @@ export default function App() {
         </>}
       </main>
       {notice && <div className={`toast ${notice.error ? 'error' : ''}`} role={notice.error ? 'alert' : 'status'}>{notice.error ? <Info size={16}/> : <Check size={16}/>}<span>{notice.text}</span><button aria-label="Dismiss notification" onClick={() => setNotice(null)}><X size={15}/></button></div>}
-      {helpOpen && <div className="modal-backdrop" onClick={() => setHelpOpen(false)}><section ref={helpDialog} className="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={e => e.stopPropagation()}><button className="modal-close button button-icon" aria-label="Close explanation" onClick={() => setHelpOpen(false)}><X size={18}/></button><span className="eyebrow">INSIDE THE EXPERIMENT</span><h2 id="help-title">Small networks. Real learning.</h2><ol><li><b>Sense.</b> Each robot sees normalized ray distances, relative goal bearing and distance, and its own velocities. It cannot read the map.</li><li><b>Act.</b> A tanh neural network turns those observations into left and right wheel commands. Physics, sensors, and collisions run at fixed steps.</li><li><b>Evaluate.</b> Fitness rewards reaching the goal, then progress and checkpoints. Collisions, wasteful travel, and inactivity reduce the score.</li><li><b>Evolve.</b> Tournament selection favors effective controllers. Elites survive; offspring inherit mixed weights and Gaussian mutations.</li></ol><p>Every robot faces the same course and budget. Charts show completed evaluations only. Evolution can plateau or regress. A successful training course does not establish performance on unseen courses.</p><p>Use <b>Controller bench</b> to replay a champion or baseline. Training settings unlock after Stop; starting then creates a new run. JSON stores the champion and history, not an exact population checkpoint.</p><button className="button button-primary" onClick={() => setHelpOpen(false)}>Back to the lab <ChevronRight size={15}/></button></section></div>}
+      {helpOpen && <div className="modal-backdrop" onClick={() => setHelpOpen(false)}><section ref={helpDialog} className="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={e => e.stopPropagation()}><button className="modal-close button button-icon" aria-label="Close explanation" onClick={() => setHelpOpen(false)}><X size={18}/></button><span className="eyebrow">INSIDE THE EXPERIMENT</span><h2 id="help-title">How neuroevolution works</h2><ol><li><b>Sense.</b> Each robot sees normalized ray distances, relative goal bearing and distance, and its own velocities. It cannot read the map.</li><li><b>Act.</b> A tanh neural network turns those observations into left and right wheel commands. Physics, sensors, and collisions run at fixed steps.</li><li><b>Evaluate.</b> Fitness rewards reaching the goal, then progress and checkpoints. Collisions, wasteful travel, and inactivity reduce the score.</li><li><b>Evolve.</b> Tournament selection favors effective controllers. Elites survive; offspring inherit mixed weights and Gaussian mutations.</li></ol><p>Each robot uses fixed weights during its episode. Weights evolve between generations, and every robot faces the same course and budget. Charts show completed evaluations only. Evolution can plateau or regress. A successful training course does not establish performance on unseen courses.</p><p>Use <b>Controller bench</b> to replay a champion or baseline. Training settings unlock after Stop; starting then creates a new run. JSON stores the champion and history, not an exact population checkpoint.</p><button className="button button-primary" onClick={() => setHelpOpen(false)}>Back to the lab <ChevronRight size={15}/></button></section></div>}
     </div>
   );
 }
