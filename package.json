@@ -10,7 +10,12 @@
     "test": "vitest run --maxWorkers=2",
     "test:watch": "vitest",
     "experiment": "tsx scripts/experiment.ts",
-    "robust-train": "tsx scripts/robust-train.ts"
+    "robust-train": "tsx scripts/robust-train.ts",
+    "benchmark": "tsx scripts/benchmark-controller.ts",
+    "serve": "node scripts/serve-static.mjs",
+    "verify:install": "node scripts/verify-install.mjs",
+    "verify:headless": "node scripts/verify-headless.mjs",
+    "verify:browser": "npm run build -- --base=/navgenome/ && playwright test"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

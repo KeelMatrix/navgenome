@@ -4,26 +4,42 @@ NavGenome is an experimental simulation laboratory for exploring evolved robot n
 
 A local robotics laboratory where neural controllers evolve through actual navigation attempts. Every trajectory, fitness value, and chart point comes from the same deterministic simulation used by the browser and headless runner.
 
-## Run on Windows
+## Run locally
 
-Use Node.js 22 or newer and npm. No API keys, accounts, Docker, cloud services, or backend are needed. Dependencies need an internet connection during installation; the app then works locally without remote fonts or assets.
+Use Node.js 22.12 or later in the 22.x series, Node.js 24.x, or Node.js 26.x with npm. Windows, Linux, and macOS have locked dependencies for x64 and ARM64. See [platform verification](docs/VALIDATION.md) for platforms actually exercised. Dependencies need an internet connection during installation. The app then runs locally without remote services or assets.
 
-```powershell
+```sh
 git clone https://github.com/KeelMatrix/navgenome.git
 cd navgenome
-npm.cmd ci
-npm.cmd run dev
+npm ci
+npm run dev
 ```
 
-Open the Local URL printed by Vite. The default port is 5173; Vite picks another if it is busy. Use `npm.cmd` in PowerShell so arguments after `--` reach the application correctly.
+Open the local URL printed by Vite. Use `npm.cmd` in Windows shells if PowerShell execution policy blocks the npm wrapper. The setup commands are the same with that substitution.
 
 ```powershell
 npm.cmd test
 npm.cmd run build
-npm.cmd run preview
+npm.cmd run serve
 ```
 
-The production build is written to `dist/`. Serve it over HTTP using `preview` or a static server; opening `index.html` as a `file://` URL does not support the module worker.
+The production build is written to `dist/`. Serve it on loopback with `npm run serve` or deploy the directory to an HTTPS static host. For a path prefix, build with `npm run build -- --base=/navgenome/` and serve with `npm run serve -- --base /navgenome/`. Benchmark report integrity checks use Web Crypto, available on HTTPS or loopback.
+
+## Try a benchmark and replay
+
+1. Open **Transfer lab** and run **Recorded solved** and **Recorded blocked**. Compare the champion, reactive baseline, and random baseline on each layout.
+2. Open **Benchmark**, keep the recorded controller selected, choose two layouts, and start. Watch the completed counts and inspect the results by policy.
+3. Select **Replay layout** on a row with an unsuccessful policy. Run the comparison to recompute the recorded outcomes. Enable **Safe route** to inspect the geometry while the controllers run from their sensors.
+4. Export the benchmark report to share the evidence. Import it under **Benchmark** to replay completed layouts, or verify it with the CLI.
+
+**Evolution** changes network weights between generations. Individual robots use fixed weights during their episodes. **Single-layout comparison** shows paths, sensors, and provisional scores as policies run. **Benchmark** reports finished rows across a frozen set of layouts. Exploratory scores and training scores describe different experiments.
+
+```sh
+npm run benchmark -- --seed 42 --difficulty medium --layouts 2 --output results/benchmark.json
+npm run benchmark -- --verify results/benchmark.json
+```
+
+See [the benchmark and replay guide](docs/TRANSFER_LAB.md#benchmark-frozen-controller) for seed handling, import limits, and verification.
 
 ## First experiment
 

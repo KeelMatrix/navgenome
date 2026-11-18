@@ -1,51 +1,66 @@
-# Validation and reproducibility
+# Local alpha verification
 
-NavGenome is experimental simulation software. These checks establish behavior for the tested configurations, not reliability on physical robots or arbitrary environments.
+Verified November 18, 2026 against the alpha benchmark and replay implementation. Runs used a small seeded fixture, two Vitest workers, and one Playwright worker. GitHub Actions stayed disabled.
 
-## Automated checks
+## Native Windows
 
-The November 18, 2026 verification used Windows 10 and Node.js 26.7.0. All **134 tests across 10 files** pass. Coverage includes physics, collision handling, sensors, controllers, genetic operators, persistence, procedural reachability, multi-environment evolution, report validation, Transfer lab, and the bundled controller. Strict TypeScript checking and the Vite production build pass.
-
-Run checks from the repository root:
+Windows x64, Node.js 26.7.0, npm 11.4.1, and Playwright Chromium 159.0.8154.6.
 
 ```powershell
-npm.cmd ci
-npm.cmd test
-npm.cmd run build
+npm.cmd run verify:install
+npm.cmd run verify:headless
+npm.cmd run benchmark -- --layouts 2 --output results/alpha-smoke.json
+npm.cmd run benchmark -- --verify results/alpha-smoke.json
+npx.cmd playwright install chromium
+npm.cmd run verify:browser
 ```
 
-For environments that restrict configuration-loader subprocesses, run `node node_modules/vitest/vitest.mjs run --configLoader runner --maxWorkers=2`.
+- The clean frozen install preserved the lockfile. Running npm in a clean isolated Linux dependency directory repaired its platform entries without changing the versions of existing locked packages.
+- The headless gate passed 141 tests across 11 files, strict TypeScript checking, and the production build. The two repeated headless benchmarks exported identical bytes, and exact CLI verification passed. The two-layout report SHA-256 was 46c1a121511e2d4edb6f834e802752b5368866e75522a81a16096debc37b710d.
+- The five production browser tests passed under /navgenome/. They covered training controls, worker recovery, switching workspaces, malformed and racing imports, the solved and blocked examples, cancellation and restart, report export/import, exact failure replay, keyboard activation and focus, and 1024 px and 390 px layouts. The suite found no unexpected page errors.
+- In Chromium, a 250 ms sample of the reviewed baseline requested 16 animation frames when paused and 15 when complete. The alpha build requested zero frames in each state. Both measurements used the same 60-step controller and browser.
+- Cross-runtime fixture comparison matched geometry, random action seeds, success flags, step counts, checkpoints, and collision counts. Chromium and Node.js differed by up to 3.3491005524410866e-9 in continuous metrics. The browser's worker and interactive replay matched exactly. The small cross-runtime discrepancy is consistent with floating-point differences in native math and does not establish a universal tolerance for other fixtures.
 
-## Recorded experiments
+## Linux Docker
 
-The default 30-generation single-course Slalom experiment evaluated 1,800 candidates and 2,537,899 physics steps. Best fitness rose from 295.146 to 1202.858; final-generation success was 45%. Its champion reached the goal in 695 steps (11.583 simulated seconds), without collisions. Repeated training and champion replay matched exactly, excluding runtime measurements.
+Docker Desktop Linux x64, Node.js 24.21.0. A clean isolated npm ci on baseline 33d805d953c20b6acd5cc8c7a695838a0aeea0e4 failed with EUSAGE and missing esbuild and Rollup records. The repaired lockfile installed in the dependency stage and passed its SHA-256 check before and after installation.
 
-The multi-environment benchmark was rerun with the NavGenome engine and serialization identifiers: evolution seed 42, population 40, 12 generations, medium difficulty, four training worlds, four held-out worlds, and 1,500-step episodes. It completed 1,932 evaluations and 2,859,248 physics steps. The selected champion succeeded on all training worlds and one of four holdouts; reactive and random baselines succeeded on two and zero holdouts respectively.
-
-Scientific-results SHA-256:
-
-```text
-fe348abb22f63f00de99ee004a1e7ea7076cbb51f15f60745e23964e52d21a29
+```powershell
+docker system df
+docker build --label org.navgenome.verification=navgenome-alpha-1118 --target verification -t navgenome-alpha-1118-verify .
+docker run --rm --name navgenome-alpha-1118-headless --label org.navgenome.verification=navgenome-alpha-1118 --cpus 2 --memory 1g --pids-limit 128 navgenome-alpha-1118-verify npm run verify:headless
+docker build --label org.navgenome.verification=navgenome-alpha-1118 --target runtime --build-arg BASE=/navgenome/ -t navgenome-alpha-1118-runtime .
+docker run -d --name navgenome-alpha-1118-runtime --label org.navgenome.verification=navgenome-alpha-1118 --read-only --cap-drop ALL --security-opt no-new-privileges=true --cpus 1 --memory 192m --pids-limit 64 -p 127.0.0.1::4173 navgenome-alpha-1118-runtime
+docker port navgenome-alpha-1118-runtime 4173/tcp
+$env:NAVGENOME_BROWSER_URL = 'http://127.0.0.1:53465/navgenome/'
+npx.cmd playwright test
 ```
 
-Two independent smoke runs each completed 36 episodes and 4,320 steps with identical scientific-results hashes:
+The verification target and capped container each passed 141 tests, type checking, the production build, repeated benchmarks, and exact report replay. The report bytes also matched the Windows headless fixture. The runtime served the production build as user node at 127.0.0.1:53465/navgenome/. All five browser tests passed against it from Windows, including module worker startup, fetching the bundled example, report import, and exact replay. Chromium ran on Windows for this check.
 
-```text
-cc5da4876ea28dad753854d067801bb2b9f40201c2dccb2e230276b49834ad5e
-```
+The runtime image contains the static build and its small HTTP server, with no application dependencies installed in the final layer. For local use, the server listens on loopback by default. For Docker, bind the published port to loopback as shown above.
 
-See [ROBUST_TRAINING.md](ROBUST_TRAINING.md) for commands, full measurements, and hash semantics. Generated reports belong in the ignored `results/` directory. The bundled controller is distributed in `public/examples/` and reproduces its recorded solved and blocked Transfer lab outcomes in automated tests.
+## macOS and other supported architectures
 
-## Browser behavior
+macOS native execution **not run**. The headless gate checked that the lockfile contains esbuild and Rollup native entries for macOS x64 and ARM64, Linux x64 and ARM64, and Windows x64 and ARM64. Native results cover Windows x64 and Linux x64 only. Node.js 22.12+ within 22.x, 24.x, and 26.x are declared based on package engine requirements. The executed platform/runtime pairs were Windows 26.x and Linux 24.x.
 
-Browser verification covers training start/pause/resume/stop/reset, speed controls, fixed stepping, champion replay, imports, exports, autosave, camera controls, and keyboard operation of the help dialog. Controller imports preserve sensor settings and episode budgets. Invalid imports display errors without replacing the active controller.
+The same local commands can be run on macOS or Linux with npm in place of npm.cmd. On Linux, Playwright may require system packages for Chromium. The Linux container gate covers headless verification. Native macOS and Linux Chromium checks remain release verification gaps.
 
-Transfer lab pauses Evolution training and compares independent controllers under the same physics, sensors, and budget. Changing the environment rebuilds the comparison; unapplied seed edits disable Run, Step, and Export. Partial exports explicitly identify unfinished episodes. Switching back to Evolution retains its paused population.
+## Interpretation
 
-Desktop (1600 × 1000) and mobile (390 × 844) layouts have been inspected without horizontal overflow. Safe route shows a distinct dashed reference and clearance band, recomputed when the environment changes. Comparison exports at fixed step 1 are byte-for-byte identical before and after toggling this observer-only overlay.
+Benchmarks use separate layout and random-action seed sequences derived from an unsigned 32-bit master seed. Rows become eligible for comparison only when all three policies finish. Reports preserve exact settings and action seeds. An imported hash checks document integrity. Replay checks whether the recorded measurements reproduce.
 
-## Interpretation limits
+NavGenome is an experimental simulator. Training scores, exploratory benchmark outcomes, and held-out evaluation each answer different questions. The recorded blocked example remains available, and results do not establish performance on physical robots.
 
-Geometric reachability and controller success are separate measurements. The tested champion fails on some solvable layouts. A single seed or a few held-out worlds do not establish statistical significance or general navigation ability.
+## Docker cleanup
 
-Persistence saves champions, settings, and measurements; it does not save complete populations or exact resumable training state. Browser storage is local to its origin. Runtime and throughput depend on machine load.
+The verification resources used label `org.navgenome.verification=navgenome-alpha-1118`. Disposable baseline containers `b99835e7fb87` and `2d48fdd64444`, lock repair container `8f7ad68aa463`, and capped headless container `d399cf3663f0` used `--rm`. After checking IDs, tags, and labels, the runtime container `17e46d503424` and the runtime and verification images `887c8759d4aa`, `9f7c9c6e91d2`, and `8a6779c2b517` were removed. The final label queries returned no containers or images. Shared images, volumes, and the default builder cache were left in place.
+
+Docker system df snapshots are daemon-wide and can include concurrent activity.
+
+| Resource | Before | After cleanup |
+| --- | ---: | ---: |
+| Images | 14.57 GB | 15.28 GB |
+| Containers | 319.3 MB | 484.7 MB |
+| Volumes | 0 B | 3.588 MB |
+| Build cache | 26.70 GB | 27.22 GB |

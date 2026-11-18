@@ -49,3 +49,44 @@ Example outcomes are demonstration observations. Repeatedly inspecting layouts a
 One layout, one random action seed, or one controller comparison does not establish statistical significance or general navigation ability. Geometric solvability, training success, and successful transfer are distinct. Failures remain useful measured results.
 
 Implementation: `src/transfer/TransferSession.ts`, `src/components/TransferLab.tsx`. Headless research workflow: [ROBUST_TRAINING.md](ROBUST_TRAINING.md).
+
+## Benchmark frozen controller
+
+Use **Import controller** or **Load recorded generalist** to pick a controller. A champion from Evolution is selected when available. Open **Benchmark**, select difficulty, master seed, and one to eight layouts, and check the planned work before starting. The hard maximum is 24 episodes and 432,000 physics steps. Actual work can end sooner when a policy reaches the goal.
+
+The benchmark freezes the selected genome, architecture, sensors, robot settings, episode budget, layouts, and action seeds. A single worker runs the three policies on each layout. Changing inputs prepares the next run. Evolution stays paused in Transfer lab, and single-layout playback pauses while the batch runs.
+
+The table publishes a layout once all three policies finish. Success denominators count these same completed layouts for every policy. Mean completion time uses only successes. Collision steps count blocked physics steps. Mean failure distance uses final distances from unsuccessful episodes. Cancelling stops the worker and preserves its last published completed rows. An export during execution marks the report incomplete.
+
+Seed roles:
+
+| Seed | Purpose |
+| --- | --- |
+| Master seed | Produces the suite's layout seeds and a separate action seed sequence. |
+| Layout seed | Reconstructs procedural geometry under the recorded generator version. |
+| Random action seed | Initializes the random policy for one episode. A report replay always uses the stored value. |
+
+A default single-layout comparison derives its action seed by XORing the layout seed with its own constant. Robust training assessment uses a separate SHA-256-derived seed domain. Neither derivation is substituted for a recorded benchmark seed.
+
+### Inspect failure and export evidence
+
+Select **Replay layout** on any completed row. Transfer lab opens the frozen scenario, including its controller, geometry, and random action seed. Run the comparison to verify all three outcomes, or pause and step through a failure. **Safe route** remains a geometric overlay for the viewer. Use **Export comparison** for that layout or return to **Benchmark** to export the full evidence.
+
+Benchmark JSON version 1 includes engine and generator versions, complete environment definitions and generated geometry, frozen controller and robot settings, per-layout random action seeds, raw completed outcomes, completion status, and a summary derived from those outcomes. The import limit is 1 MB. The importer bounds JSON depth, collection sizes, geometry generation, numerical values, and replay work. It reconstructs each environment and checks the supplied summary against the raw data.
+
+Imported measurements stay labeled **Imported** until a replay recomputes that layout's outcomes. The SHA-256 integrity field detects changes to the canonical report. A fabricated report can have a valid hash, so use replay to verify its claims. The browser and CLI compare outcome values exactly. Numerical differences across JavaScript engines or versions can affect floating-point math and policy decisions. Rerun in the original runtime when exact equality is required.
+
+### Headless benchmark and verification
+
+Run from the repository root. Use npm.cmd for these commands on Windows if needed.
+
+~~~sh
+npm run benchmark -- --help
+npm run benchmark -- --controller public/examples/generalist-controller.json --difficulty medium --seed 42 --layouts 2 --output results/benchmark.json
+npm run benchmark -- --verify results/benchmark.json
+npm run benchmark -- --verify results/benchmark.json --allow-roundoff
+~~~
+
+The CLI prints JSON to standard output when no output file is specified. Verification reruns the report's completed layouts using their frozen settings and recorded seeds. It exits nonzero when outcomes differ or when the report has no completed layouts. For cross-runtime comparisons, `--allow-roundoff` checks all discrete outcomes exactly and allows an absolute difference of at most `1e-7` in distances and fitness. The output distinguishes exact verification from a match within rounding tolerance and reports the maximum observed difference.
+
+These reports are exploratory. The suite rejects duplicate obstacle geometry regardless of ID, obstacle ordering, or starting-pose jitter. Training overlap checks reconstruct the controller's recorded training environments when sufficient provenance is available. **Outside recorded training geometry** describes that comparison only. **Training geometry unknown** means novelty cannot be established. A held-out evaluation requires a suite isolated from controller selection and tuning. Use the independent assessment in [Robust training](ROBUST_TRAINING.md) for that workflow.
