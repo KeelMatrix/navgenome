@@ -1,0 +1,42 @@
+# Dependencies and generated output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+results/
+.local/
+.vite/
+
+# Local credentials and environment overrides
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Browser automation artifacts
+.playwright-mcp/
+playwright-report/
+test-results/
+
+# Logs, caches, and editor/OS files
+*.log
+*.log.*
+.npm/
+.cache/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+
+# Local coding-assistant configuration
+.codex/
+.agents/
+.claude/

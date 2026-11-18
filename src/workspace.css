@@ -1,0 +1,7 @@
+.workspace-switch { display: flex; align-items: center; gap: 8px; margin: -5px 0 25px; padding-bottom: 15px; border-bottom: 1px solid var(--line); }
+.workspace-switch button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: #8c9dac; font-size: 12px; }
+.workspace-switch button:hover { color: #e2ecef; background: #16232d; }
+.workspace-switch button[aria-pressed="true"] { border-color: #396967; color: #a2e8df; background: #18302f; }
+.workspace-switch button span { font: 8px var(--mono); letter-spacing: .6px; color: #8cb9b5; background: #243d3a; border-radius: 3px; padding: 4px; }
+.workspace-switch > small { margin-left: auto; color: #6f8393; font: 10px var(--mono); }
+@media (max-width: 650px) { .workspace-switch { gap: 3px; margin-bottom: 20px; } .workspace-switch button { padding: 9px 10px; } .workspace-switch > small { display: none; } }
