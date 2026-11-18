@@ -30,7 +30,7 @@ The production build is written to `dist/`. Serve it on loopback with `npm run s
 1. Open **Transfer lab** and run **Recorded solved** and **Recorded blocked**. Compare the champion, reactive baseline, and random baseline on each layout.
 2. Open **Benchmark**, keep the recorded controller selected, choose two layouts, and start. Watch the completed counts and inspect the results by policy.
 3. Select **Replay layout** on a row with an unsuccessful policy. Run the comparison to recompute the recorded outcomes. Enable **Safe route** to inspect the geometry while the controllers run from their sensors.
-4. Export the benchmark report to share the evidence. Import it under **Benchmark** to replay completed layouts, or verify it with the CLI.
+4. Name and save the report in **Benchmark notebook**, or export JSON to share it. Open a saved report or import JSON under **Benchmark** to replay completed layouts. The active report stays available when switching workspaces.
 
 **Evolution** changes network weights between generations. Individual robots use fixed weights during their episodes. **Single-layout comparison** shows paths, sensors, and provisional scores as policies run. **Benchmark** reports finished rows across a frozen set of layouts. Exploratory scores and training scores describe different experiments.
 

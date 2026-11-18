@@ -1,5 +1,7 @@
 # Local alpha verification
 
+This historical record covers the initial alpha. See [Benchmark notebook verification](NOTEBOOK_VALIDATION.md) for current platform results and dependency findings.
+
 Verified November 18, 2026 against the alpha benchmark and replay implementation. Runs used a small seeded fixture, two Vitest workers, and one Playwright worker. GitHub Actions stayed disabled.
 
 ## Native Windows

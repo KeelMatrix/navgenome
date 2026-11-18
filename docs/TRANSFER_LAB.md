@@ -90,3 +90,21 @@ npm run benchmark -- --verify results/benchmark.json --allow-roundoff
 The CLI prints JSON to standard output when no output file is specified. Verification reruns the report's completed layouts using their frozen settings and recorded seeds. It exits nonzero when outcomes differ or when the report has no completed layouts. For cross-runtime comparisons, `--allow-roundoff` checks all discrete outcomes exactly and allows an absolute difference of at most `1e-7` in distances and fitness. The output distinguishes exact verification from a match within rounding tolerance and reports the maximum observed difference.
 
 These reports are exploratory. The suite rejects duplicate obstacle geometry regardless of ID, obstacle ordering, or starting-pose jitter. Training overlap checks reconstruct the controller's recorded training environments when sufficient provenance is available. **Outside recorded training geometry** describes that comparison only. **Training geometry unknown** means novelty cannot be established. A held-out evaluation requires a suite isolated from controller selection and tuning. Use the independent assessment in [Robust training](ROBUST_TRAINING.md) for that workflow.
+
+### Keep and reopen evidence
+
+Transfer lab keeps the current report, completed rows, and selected layout when you switch to Evolution and back. If a benchmark is running, choose **Stay in Transfer lab** or **Cancel benchmark and leave**. Cancelling stops the worker and retains its completed prefix. This workspace state lasts until the page reloads or a new benchmark or report replaces it.
+
+Use **Benchmark notebook** to name and **Save current report** after a benchmark finishes or stops. You can also import a report and save it under a name. The notebook holds up to six reports and 512 KiB of serialized data per browser profile and site origin. The **Open** button loads the frozen controller and scenarios without starting a worker. **Export** downloads portable JSON, and **Remove** deletes just that saved entry. Your active report remains available if browser storage is unavailable, full, or corrupt. Use JSON export to move evidence across origins or devices and to back it up.
+
+A saved or imported report carries the original evidence and its provenance. Opening it does not establish a replay match. Select **Replay layout** and run the comparison to recompute that layout. Report values remain intact even when replay differs.
+
+### Read replay diagnostics
+
+The browser and CLI share the same diagnostic rules. Exact means that all reported outcomes match. A rounding difference is shown separately when discrete outcomes agree and each continuous difference is at most 1e-7. Larger differences and changes to discrete counts are mismatches. Each diagnosis can show up to eight differences, with the policy, field, recorded and recomputed values, absolute difference, and allowance.
+
+A replay requires the same frozen suite and layout order, robot and sensor settings, episode budgets, controller weights and architecture, and random action seeds. The master seed alone establishes none of these. A saved suite's explicit action seeds are authoritative, including seeds that differ from the generator's usual defaults. Incompatible evidence and reports without completed rows cannot be exactly verified.
+
+The CLI exits successfully by default only for exact verification. Use --allow-roundoff to accept the separate rounding classification. The output reports both whether the run was accepted and whether it verified exactly.
+
+The notebook stores evidence for individual replay. A fair paired controller comparison would additionally require identical complete environments, robot settings, episode budgets and baseline seeds. Completion times are comparable for a pair only when both controllers reached the goal. Repeated tuning against an exploratory suite does not make it held out.
