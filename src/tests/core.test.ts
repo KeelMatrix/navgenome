@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { collides } from '../core/Collision';
+import { energyRate } from '../core/Energy';
 import { normalizeAngle } from '../core/Physics';
 import { SeededRandom } from '../core/Random';
 import { Simulation } from '../core/Simulation';
@@ -10,7 +11,8 @@ import { RandomController } from '../controllers/RandomController';
 import { ReactiveController } from '../controllers/ReactiveController';
 import { COURSES, getCourse } from '../environments/Course';
 import { DEFAULT_ROBOT } from '../experiments/ExperimentConfig';
-import { raycast, senseLidar } from '../sensors/LidarSensor';
+import { lidarRayAngles, raycast, senseLidar } from '../sensors/LidarSensor';
+import { drawWorld } from '../rendering/drawWorld';
 
 const emptyWorld = (): World => ({ id: 'test', name: 'Test', description: 'Deterministic fixture', width: 1000, height: 600, spawn: { x: 100, y: 300, heading: 0 }, goal: { x: 900, y: 300, radius: 20 }, obstacles: [], checkpoints: [] });
 const constant = (action: RobotAction): RobotController => ({ reset() {}, act: () => action });
@@ -174,7 +176,96 @@ describe('differential drive and episodes', () => {
   });
 });
 
+describe('finite simulated energy', () => {
+  const robot = { ...DEFAULT_ROBOT, lidarCount: 4, lidarRange: 100, lidarFov: Math.PI, maxWheelSpeed: 50, fixedDt: .05 };
+  it('charges the hand-computed electronics, scanner and absolute motor effort per simulated second', () => {
+    // 0.4 + 0.012 * 4 * 1 * 1.5 = 0.472 EU/s; half average effort adds 0.5.
+    expect(energyRate(robot, 0, 0)).toBeCloseTo(.472, 12);
+    expect(energyRate(robot, -.25, .75)).toBeCloseTo(.972, 12);
+    const sim = new Simulation(emptyWorld(), robot, constant({ leftWheel: -.25, rightWheel: .75 }));
+    for (let i = 0; i < 20; i++) sim.step();
+    const result = sim.result();
+    expect(result.energyUsed).toBeCloseTo(.972, 10);
+    expect(result.energyRemaining).toBeCloseTo(99.028, 10);
+    expect(result.terminationReason).toBeNull();
+    for (let render = 0; render < 100; render++) expect(sim.result()).toEqual(result);
+  });
+
+  it('charges the clamped command on a blocked step and freezes the configuration', () => {
+    const world = emptyWorld();
+    world.obstacles = [{ kind: 'rect', x: 109.1, y: 260, width: 10, height: 80 }];
+    const draft = { ...robot };
+    const blocked = new Simulation(world, draft, constant({ leftWheel: 2, rightWheel: 2 }));
+    draft.maxWheelSpeed = 500;
+    draft.batteryCapacity = 999;
+    blocked.step();
+    expect(blocked.state.collisions).toBe(1);
+    expect(blocked.state.distanceTraveled).toBe(0);
+    expect(blocked.result().energyUsed).toBeCloseTo(1.472 * .05, 12);
+    expect(blocked.config.batteryCapacity).toBe(100);
+  });
+
+  it('clamps to empty on the last step and honors goal, battery, then budget ordering', () => {
+    const config = { ...robot, batteryCapacity: .1, maxSteps: 2 };
+    const world = emptyWorld();
+    const run = () => {
+      const sim = new Simulation(world, config, straight());
+      for (let i = 0; i < 6; i++) sim.step();
+      return sim.result();
+    };
+    expect(run()).toMatchObject({ terminationReason: 'battery', energyUsed: .1, energyRemaining: 0, steps: 2, timeToGoal: null });
+    world.goal = { x: 105, y: 300, radius: .1 };
+    expect(run()).toMatchObject({ terminationReason: 'goal', energyRemaining: 0, steps: 2, timeToGoal: .1 });
+    world.goal.x = 100;
+    expect(run()).toMatchObject({ terminationReason: 'goal', energyUsed: 0, steps: 0 });
+    world.goal.x = 900;
+    config.batteryCapacity = 10;
+    expect(run()).toMatchObject({ terminationReason: 'step-budget', steps: 2 });
+    config.batteryCapacity = NaN;
+    expect(run).toThrow(/battery/i);
+  });
+
+  it('changes angular velocity with wheel separation at the same wheel effort', () => {
+    const turn = (wheelbase: number) => {
+      const sim = new Simulation(emptyWorld(), { ...robot, wheelbase }, constant({ leftWheel: 0, rightWheel: .5 }));
+      sim.step();
+      return sim.state;
+    };
+    expect(turn(20).angularVelocity).toBe(1.25);
+    expect(turn(10).angularVelocity).toBe(2.5);
+    expect(turn(20).energyUsed).toBe(turn(10).energyUsed);
+  });
+});
+
 describe('LiDAR geometry', () => {
+  it.each([
+    [1, 360, [0]], [2, 90, [-45, 45]], [3, 60, [-30, 0, 30]],
+    [4, 270, [-135, -45, 45, 135]], [4, 360, [-180, -90, 0, 90]],
+    [3, 360, [-120, 0, 120]],
+  ] as const)('samples %i rays over %i° at their physical bearings', (count, degrees, expected) => {
+    const angles = lidarRayAngles(0.25, count, degrees * Math.PI / 180);
+    angles.forEach((angle, i) => expect(angle).toBeCloseTo(0.25 + expected[i] * Math.PI / 180, 12));
+  });
+
+  it('draws full-circle returns at the measured world-space intersections', () => {
+    const world = emptyWorld();
+    const config = { ...DEFAULT_ROBOT, lidarCount: 4, lidarRange: 1200, lidarFov: 2 * Math.PI, goalSensing: false };
+    const sim = new Simulation(world, config, straight());
+    const points: number[][] = [];
+    const ctx = new Proxy({ strokeStyle: '', createRadialGradient: () => ({ addColorStop() {} }),
+      lineTo(x: number, y: number) {
+        if (this.strokeStyle === '#f8866a7a' || this.strokeStyle === '#e5b9694d') points.push([x, y]);
+      },
+    }, { get: (target, name) => Reflect.get(target, name) ?? (() => {}) }) as unknown as CanvasRenderingContext2D;
+    drawWorld(ctx, 1000, 600, world, [{ state: sim.state, observation: sim.observation, fitness: 0, trail: [] }], config,
+      { x: 0, y: 0, scale: 1 }, { selectedId: sim.state.id, showSensors: true, showTrails: false, showLabels: false });
+    expect(points).toHaveLength(4);
+    [[0, 300], [100, 0], [1000, 300], [100, 600]].forEach(([x, y], index) => {
+      expect(points[index][0]).toBeCloseTo(x, 10);
+      expect(points[index][1]).toBeCloseTo(y, 10);
+    });
+  });
+
   it('finds nearest rectangle, circle, and world boundaries', () => {
     const world = emptyWorld();
     world.obstacles = [{ kind: 'rect', x: 220, y: 250, width: 20, height: 100 }, { kind: 'circle', x: 180, y: 300, radius: 20 }];
@@ -216,6 +307,14 @@ describe('LiDAR geometry', () => {
 });
 
 describe('neural and baseline controllers', () => {
+  it('interprets the same sample differently when forward and rear bearings change', () => {
+    const policy = new ReactiveController();
+    const observation = { lidar: [.1, 1, 1, 1], goalDistance: .5, goalBearing: 0, linearVelocity: .5, angularVelocity: 0 };
+    policy.reset({ lidarCount: 4, lidarFov: 2 * Math.PI });
+    expect(policy.act(observation)).toEqual({ leftWheel: .8, rightWheel: .8 });
+    policy.reset({ lidarCount: 4, lidarFov: Math.PI / 6 });
+    expect(policy.act(observation).rightWheel).toBeGreaterThan(policy.act(observation).leftWheel);
+  });
   it('uses the documented genome layout and dimensions', () => {
     expect(genomeSize(architecture)).toBe(226);
     const genome = createGenome(architecture, new SeededRandom(42));

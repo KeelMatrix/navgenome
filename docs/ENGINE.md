@@ -24,13 +24,27 @@ For a turn, the position follows the exact constant-velocity arc during the time
 
 Physics advances at a fixed default timestep of 1/60 second. Increasing training speed executes more of these fixed steps; it does not increase the timestep. Each motion step is subdivided to limit travel to 0.4 robot radii per subdivision and heading change to 0.12 radians. Circle-versus-circle, circle-versus-rectangle, and world-boundary checks block colliding translation. Rotation remains possible while blocked, so a circular robot can turn away from a wall. A physics step with one or more blocked subdivisions adds one collision to the episode count.
 
-Episodes stop when the robot center enters the destination region or the configured step budget is exhausted. `stationarySteps` is the cumulative number of physics steps with less than 0.01 world units of movement. It is not an immobilization streak; a spinning robot accrues stationary steps. No separate immobilization timeout is implemented. This cumulative value supports the fitness function's idle-time penalty.
+Episodes stop when the center enters the goal, the battery empties, or the step budget expires, in that priority order. `stationarySteps` is the cumulative number of physics steps with less than 0.01 world units of movement. It is not an immobilization streak; a spinning robot accrues stationary steps. No separate immobilization timeout is implemented. This cumulative value supports the fitness function's idle-time penalty.
+
+## Battery and episode results
+
+Every robot has a finite battery measured in simulation energy units (EU). The default Lab robot starts with 100 EU. The model uses three rates per simulated second.
+
+| Contributor | EU per simulated second |
+| --- | --- |
+| Idle electronics | 0.4 |
+| Center scanner | 0.012 × rays × (range / 100) × (1 + field of view in radians / (2π)) |
+| Motor effort | 0.02 × maximum wheel speed × average of the two absolute normalized wheel commands |
+
+At full forward command the default robot uses 2.243 EU/s. The wheels draw the same commanded energy when blocked. A larger battery supplies more energy without changing speed, inertia, or the collision radius. Pausing advances zero simulation time and consumes zero energy.
+
+Each fixed step executes its full motion, deducts the charge for that step down to a floor of zero, then resolves the endpoint. Reaching the goal takes priority over simultaneous depletion. An empty battery takes priority over simultaneous budget expiry. Spawning inside the goal finishes at step zero with full charge. State and evaluation results record `energyRemaining`, `energyUsed` and `terminationReason` (`goal`, `battery`, `step-budget`, or `null` during an unfinished episode). An interrupted benchmark records its completed prefix. The fitness formula still uses navigation measurements. Energy constrains how many steps a policy can take.
 
 ## Sensors
 
 The default LiDAR-like sensor emits nine rays over a forward field of view of π radians, with maximum range 150 world units. Rays originate at the robot center. Readings therefore include the distance from the center to the robot's outer surface. Each ray reports the closest rectangle, circle, or world boundary. Slab intersections handle rectangles and quadratic intersections handle circles. A missed ray returns maximum range.
 
-LiDAR readings are normalized to [0, 1]. The ordered fan runs from the robot's left side through straight ahead to its right side. A single-ray configuration points straight ahead.
+LiDAR readings are normalized to [0, 1]. For partial fans, the first and last rays lie on the edges. Odd counts have a forward ray, and even counts straddle the heading. A single ray always faces forward. A full circle uses unique directions separated by 2π / count and includes forward. The renderer uses the same bearings as the scanner. The reactive controller uses the forward hemisphere for side clearance and rays within ±30° for frontal proximity.
 
 The goal sensor reports distance divided by the world's diagonal, and relative bearing divided by π. Bearing lies in [-1, 1]. Goal sensing can be disabled, in which case both goal values are zero. Forward velocity is divided by maximum wheel speed and angular velocity by maximum angular speed. Forward velocity reflects actual displacement, including collision blocking.
 
@@ -48,7 +62,7 @@ All policies implement this interface:
 
 ```ts
 interface RobotController {
-  reset(): void;
+  reset(scanner: ScannerGeometry): void;
   act(observation: RobotObservation): RobotAction;
 }
 
@@ -60,7 +74,7 @@ interface RobotAction {
 
 `reset` clears policy state at the start of each evaluation. Actions are normalized motor commands. Nonfinite commands are treated as zero, and finite commands outside [-1, 1] are clamped by the simulator.
 
-The random baseline holds seeded random wheel commands for twenty physics steps. This allows coherent random exploration. Resetting it reconstructs the same command sequence. The reactive baseline steers toward the sensed goal bearing, turns toward clearer LiDAR sectors when an obstacle is near, and attempts a brief reversing turn after a stall. It has no map access. It can solve the default open field and slalom, but is not a complete maze planner.
+The random baseline holds seeded random wheel commands for twenty physics steps. This allows coherent random exploration. Resetting it reconstructs the same command sequence. The reactive baseline steers toward the sensed goal bearing, turns toward clearer LiDAR sectors when an obstacle is near, and attempts a brief reversing turn after a stall. It has no map access. A visible safe route can still exceed the capabilities of this local policy.
 
 The evolvable policy is a dense feedforward network with one hidden layer and two outputs. All hidden and output activations use `tanh`. The default architecture has 13 inputs, 14 hidden neurons, and two outputs, for 226 parameters. Initialization uses seeded Gaussian weights with layer-dependent variance and small Gaussian biases. No precomputed path or rule-based steering is embedded in the neural policy.
 

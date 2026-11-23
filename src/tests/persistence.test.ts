@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG, cloneConfig } from '../experiments/ExperimentConfig';
-import { controllerFile, experimentFile, parseController, parseExperiment, parseImport, validateConfig } from '../experiments/ExperimentStorage';
+import { controllerFile, experimentFile, loadLocal, parseController, parseExperiment, parseImport, saveLocal, validateConfig } from '../experiments/ExperimentStorage';
 import { EvolutionRunner } from '../evolution/EvolutionRunner';
 import { NeuralController } from '../controllers/NeuralController';
 import { Simulation } from '../core/Simulation';
@@ -12,6 +12,20 @@ function completedRun() {
   return runner;
 }
 describe('portable controller and experiment storage', () => {
+  it('preserves an older local experiment when the new engine autosaves', () => {
+    const oldKey = 'navgenome.experiment.v1';
+    const entries = new Map([[oldKey, '{"version":1}']]);
+    vi.stubGlobal('localStorage', { getItem: (key: string) => entries.get(key) ?? null, setItem: (key: string, value: string) => entries.set(key, value) });
+    try {
+      expect(loadLocal).toThrow(/version 1/);
+      const run = completedRun();
+      const current = experimentFile(run.config, run.generation, run.history, run.champion);
+      saveLocal(current);
+      expect(loadLocal()).toEqual(current);
+      expect(entries.get(oldKey)).toBe('{"version":1}');
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('round-trips champion weights, architecture, robot settings, and replay behavior', () => {
     const runner = completedRun();
     const file = controllerFile(runner.champion!, runner.config);
@@ -39,7 +53,7 @@ describe('portable controller and experiment storage', () => {
   });
   it('rejects mismatched sensor dimensions and unsupported versions', () => {
     const runner = completedRun(); const file = controllerFile(runner.champion!, runner.config);
-    expect(() => parseController({ ...file, version: 2 })).toThrow(/version/);
+    expect(() => parseController({ ...file, version: 1 })).toThrow(/version/);
     expect(() => parseController({ ...file, architecture: { ...file.architecture, inputs: 8 } })).toThrow(/sensors/);
     expect(() => parseImport('null')).toThrow();
     expect(() => parseImport('not json')).toThrow();

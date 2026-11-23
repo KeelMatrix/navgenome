@@ -4,6 +4,7 @@ import { Simulation } from '../core/Simulation';
 import { NeuralController } from '../controllers/NeuralController';
 import { createGenome } from '../controllers/NeuralNetwork';
 import { getCourse } from '../environments/Course';
+import { validateReachability } from '../environments/Reachability';
 import { cloneConfig } from '../experiments/ExperimentConfig';
 import { generationMetrics } from '../analytics/Metrics';
 import { calculateFitness } from './Fitness';
@@ -45,6 +46,8 @@ export class EvolutionRunner {
     if (!Number.isFinite(config.mutationSigma) || config.mutationSigma < 0) throw new RangeError('Mutation sigma must be nonnegative.');
     this.rng = new SeededRandom(config.seed);
     this.world = getCourse(config.courseId, config.seed);
+    const clearance = validateReachability(this.world, { robotRadius: this.config.robot.radius, safetyMargin: 0, gridSize: 10 });
+    if (!clearance.reachable) throw new Error(`Course clearance for radius ${this.config.robot.radius}: ${clearance.reason}.`);
     this.architecture = { inputs: config.robot.lidarCount + 4, hidden: config.hiddenSize, outputs: 2 };
     this.population = Array.from({ length: config.populationSize }, (_, index) => ({
       id: `g1-r${index + 1}`, genome: createGenome(this.architecture, this.rng), result: null,

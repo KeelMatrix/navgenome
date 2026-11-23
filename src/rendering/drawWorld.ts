@@ -1,7 +1,8 @@
+import { lidarRayAngle } from '../sensors/LidarSensor';
 import type { RobotConfig, RobotSnapshot, Vec2, World } from '../core/types';
 
 export interface Camera { x: number; y: number; scale: number }
-export interface RenderOptions { selectedId: string | null; showSensors: boolean; showTrails: boolean; showLabels: boolean; robotColors?: Readonly<Record<string, string>>; referenceRoute?: { path: readonly Vec2[]; clearanceRadius: number } }
+export interface RenderOptions { selectedId: string | null; showSensors: boolean; showFootprint?: boolean; showTrails: boolean; showLabels: boolean; robotColors?: Readonly<Record<string, string>>; referenceRoute?: { path: readonly Vec2[]; clearanceRadius: number } }
 
 export function drawWorld(ctx: CanvasRenderingContext2D, width: number, height: number, world: World, robots: RobotSnapshot[], config: RobotConfig, camera: Camera, options: RenderOptions): void {
   ctx.clearRect(0, 0, width, height);
@@ -73,7 +74,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, width: number, height: 
   const selected = robots.find(robot => robot.state.id === options.selectedId);
   if (options.showSensors && selected) {
     selected.observation.lidar.forEach((distance, index, readings) => {
-      const angle = selected.state.heading + (readings.length > 1 ? -config.lidarFov / 2 + index * config.lidarFov / (readings.length - 1) : 0);
+      const angle = lidarRayAngle(selected.state.heading, readings.length, config.lidarFov, index);
       const length = distance * config.lidarRange;
       const x = selected.state.x + Math.cos(angle) * length, y = selected.state.y + Math.sin(angle) * length;
       ctx.strokeStyle = distance < .18 ? '#f8866a7a' : '#e5b9694d'; ctx.lineWidth = .9 / camera.scale;
@@ -95,12 +96,21 @@ export function drawWorld(ctx: CanvasRenderingContext2D, width: number, height: 
     const policyColor = options.robotColors?.[robot.state.id];
     const color = policyColor ?? (active ? '#ffc776' : robot.state.goalReached ? '#5fdfb8' : '#79d7e9');
     ctx.save(); ctx.translate(robot.state.x, robot.state.y); ctx.rotate(robot.state.heading);
-    if (active) { ctx.strokeStyle = policyColor ?? '#ffc77675'; ctx.lineWidth = 1 / camera.scale; ctx.beginPath(); ctx.arc(0, 0, config.radius + 6, 0, Math.PI * 2); ctx.stroke(); }
+    if (active && options.showFootprint === undefined) { ctx.strokeStyle = policyColor ?? '#ffc77675'; ctx.lineWidth = 1 / camera.scale; ctx.beginPath(); ctx.arc(0, 0, config.radius + 6, 0, Math.PI * 2); ctx.stroke(); }
     ctx.globalAlpha = active ? 1 : robot.state.done && !robot.state.goalReached ? .4 : .72;
     ctx.fillStyle = '#132a36'; ctx.strokeStyle = color; ctx.lineWidth = (active ? 1.8 : 1.1) / camera.scale;
     ctx.beginPath(); ctx.arc(0, 0, config.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = color; ctx.fillRect(-4, -config.radius - 2, 8, 3); ctx.fillRect(-4, config.radius - 1, 8, 3);
-    ctx.beginPath(); ctx.moveTo(config.radius - 1, 0); ctx.lineTo(1, -3); ctx.lineTo(1, 3); ctx.closePath(); ctx.fill();
+    const r = config.radius;
+    ctx.fillStyle = color;
+    ctx.fillRect(-r * .38, -r * .88, r * .76, r * .2); ctx.fillRect(-r * .38, r * .68, r * .76, r * .2);
+    ctx.fillRect(-r * .65, -r * .3, r * .32, r * .6);
+    ctx.beginPath(); ctx.arc(0, 0, r * .23, 0, 2 * Math.PI); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(r * .85, 0); ctx.lineTo(r * .35, -r * .23); ctx.lineTo(r * .35, r * .23); ctx.closePath(); ctx.fill();
+    if (active && options.showFootprint) {
+      ctx.strokeStyle = '#fff3b3'; ctx.lineWidth = 2 / camera.scale;
+      ctx.setLineDash([3 / camera.scale, 3 / camera.scale]);
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, 2 * Math.PI); ctx.stroke();
+    }
     ctx.restore();
     if (robot.state.collisions > 0) {
       ctx.fillStyle = '#ed9877'; ctx.strokeStyle = '#17202a'; ctx.lineWidth = 1 / camera.scale;

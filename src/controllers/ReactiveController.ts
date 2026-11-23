@@ -1,16 +1,20 @@
 import { clamp } from '../core/Physics';
-import type { RobotAction, RobotController, RobotObservation } from '../core/types';
+import type { RobotAction, RobotController, RobotObservation, ScannerGeometry } from '../core/types';
+import { lidarRayAngles } from '../sensors/LidarSensor';
 
 /** A goal-seeking, sensor-only baseline with proximity steering and stall escape. */
 export class ReactiveController implements RobotController {
   private stalled = 0;
   private escapeSteps = 0;
   private escapeDirection = 1;
-  reset(): void { this.stalled = 0; this.escapeSteps = 0; this.escapeDirection = 1; }
+  private bearings: number[] = [];
+  reset(scanner: ScannerGeometry): void {
+    this.stalled = 0; this.escapeSteps = 0; this.escapeDirection = 1;
+    this.bearings = lidarRayAngles(0, scanner.lidarCount, scanner.lidarFov);
+  }
 
   act(observation: RobotObservation): RobotAction {
     const rays = observation.lidar;
-    const midpoint = (rays.length - 1) / 2;
     let left = 0;
     let right = 0;
     let leftCount = 0;
@@ -18,9 +22,11 @@ export class ReactiveController implements RobotController {
     let front = 1;
     for (let index = 0; index < rays.length; index++) {
       const ray = rays[index]!;
-      if (index < midpoint) { left += ray; leftCount++; }
-      if (index > midpoint) { right += ray; rightCount++; }
-      if (Math.abs(index - midpoint) <= Math.max(1, rays.length / 6)) front = Math.min(front, ray);
+      const angle = this.bearings[index];
+      if (Math.abs(angle) > Math.PI / 2) continue;
+      if (angle < 0) { left += ray; leftCount++; }
+      if (angle > 0) { right += ray; rightCount++; }
+      if (Math.abs(angle) <= Math.PI / 6) front = Math.min(front, ray);
     }
     left = leftCount ? left / leftCount : front;
     right = rightCount ? right / rightCount : front;

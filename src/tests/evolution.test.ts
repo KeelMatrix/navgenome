@@ -10,7 +10,7 @@ import { EvolutionRunner, MAX_SNAPSHOT_TRAIL } from '../evolution/EvolutionRunne
 import { generationMetrics } from '../analytics/Metrics';
 
 const result = (changes: Partial<EvaluationResult> = {}): EvaluationResult => ({
-  goalReached: false, timeToGoal: null, finalDistance: 50, minDistance: 50, startDistance: 100,
+  terminationReason: 'step-budget', energyUsed: 10, energyRemaining: 90, goalReached: false, timeToGoal: null, finalDistance: 50, minDistance: 50, startDistance: 100,
   collisions: 0, distanceTraveled: 50, steps: 100, maxSteps: 200, stationarySteps: 0,
   checkpointsReached: 0, totalCheckpoints: 0, fitness: 0, ...changes,
 });
@@ -107,6 +107,16 @@ describe('generation metrics', () => {
 });
 
 describe('real multi-generation evolution', () => {
+  it('scores completed battery-limited episodes and starts the next generation with full charge', () => {
+    const config = shortConfig();
+    config.robot.batteryCapacity = .1;
+    const runner = new EvolutionRunner(config);
+    while (runner.generation === 1) runner.tick();
+    expect(runner.champion?.result).toMatchObject({ goalReached: false, terminationReason: 'battery', energyRemaining: 0, energyUsed: .1 });
+    expect(runner.totalSteps).toBeLessThan(config.robot.maxSteps * config.populationSize);
+    expect(runner.snapshot().robots.every(r => r.state.steps === 0 && r.state.energyUsed === 0 && r.state.energyRemaining === .1)).toBe(true);
+  });
+
   it('evaluates real independent robots, records finite statistics, and preserves the champion', () => {
     const runner = new EvolutionRunner(shortConfig());
     expect(new Set(runner.population.map(candidate => candidate.genome.join(','))).size).toBe(8);

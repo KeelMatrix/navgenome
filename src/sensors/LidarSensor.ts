@@ -47,8 +47,15 @@ export function raycast(world: World, origin: Vec2, angle: number, maxRange: num
   return Math.max(0, Math.min(maxRange, closest));
 }
 
+/** Partial fans include both edges. A full turn samples each direction once and includes forward. */
+export function lidarRayAngle(heading: number, count: number, fov: number, index: number): number {
+  if (count === 1) return heading;
+  if (fov === 2 * Math.PI) return heading + (index - Math.floor(count / 2)) * fov / count;
+  return heading + (index / (count - 1) - 0.5) * fov;
+}
+
 export function lidarRayAngles(heading: number, count: number, fov: number): number[] {
-  return Array.from({ length: count }, (_, index) => heading + (count === 1 ? 0 : (index / (count - 1) - 0.5) * fov));
+  return Array.from({ length: count }, (_, index) => lidarRayAngle(heading, count, fov, index));
 }
 
 export function senseLidar(world: World, state: Vec2 & { heading: number }, config: RobotConfig): number[] {

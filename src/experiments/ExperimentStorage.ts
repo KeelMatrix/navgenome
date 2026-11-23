@@ -2,16 +2,16 @@ import type { Champion, ExperimentConfig, GenerationStats, NetworkArchitecture, 
 import { DEFAULT_CONFIG, cloneConfig } from './ExperimentConfig';
 
 export interface ControllerFile {
-  format: 'navgenome-controller'; version: 1; architecture: NetworkArchitecture; robot: RobotConfig;
+  format: 'navgenome-controller'; version: 2; architecture: NetworkArchitecture; robot: RobotConfig;
   genome: number[]; training: { courseId: string; seed: number; generation: number; fitness: number;
     provenance?: { kind: 'multi-environment'; environmentIds: string[]; aggregateFitness: number; reportHash: string; primaryCourseRole: 'replay-default' } };
 }
 export interface ExperimentFile {
-  format: 'navgenome-experiment'; version: 1; configuration: ExperimentConfig; generation: number;
+  format: 'navgenome-experiment'; version: 2; configuration: ExperimentConfig; generation: number;
   history: GenerationStats[]; champion: ControllerFile | null;
   continuation: 'champion-only';
 }
-const STORAGE_KEY = 'navgenome.experiment.v1';
+const STORAGE_KEY = 'navgenome.experiment.v2';
 const COURSE_IDS = ['open-field', 'slalom', 'narrow-passages', 'maze'];
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected a JSON object.');
@@ -29,6 +29,7 @@ export function validateRobot(value: unknown): RobotConfig {
     maxWheelSpeed: numeric(r.maxWheelSpeed, 'wheel speed', 1, 500), maxAngularSpeed: numeric(r.maxAngularSpeed, 'angular speed', 0.1, 20),
     lidarCount: numeric(r.lidarCount, 'ray count', 1, 31, true), lidarRange: numeric(r.lidarRange, 'sensor range', 10, 1200),
     lidarFov: numeric(r.lidarFov, 'sensor field of view', 0.01, Math.PI * 2), goalSensing: r.goalSensing,
+    batteryCapacity: numeric(r.batteryCapacity, 'battery capacity', 0.1, 10000),
     fixedDt: numeric(r.fixedDt, 'physics timestep', 1 / 240, 1 / 15), maxSteps: numeric(r.maxSteps, 'episode steps', 60, 18000, true),
   };
 }
@@ -44,13 +45,13 @@ export function validateConfig(value: unknown): ExperimentConfig {
   };
 }
 export function controllerFile(champion: Champion, config: ExperimentConfig): ControllerFile {
-  return { format: 'navgenome-controller', version: 1,
+  return { format: 'navgenome-controller', version: 2,
     architecture: { inputs: config.robot.lidarCount + 4, hidden: config.hiddenSize, outputs: 2 }, robot: { ...config.robot },
     genome: [...champion.genome], training: { courseId: config.courseId, seed: config.seed, generation: champion.generation, fitness: champion.result.fitness } };
 }
 export function parseController(value: unknown): ControllerFile {
   const c = record(value);
-  if (c.format !== 'navgenome-controller' || c.version !== 1) throw new Error('Unsupported controller format or version.');
+  if (c.format !== 'navgenome-controller' || c.version !== 2) throw new Error('Unsupported controller format or version.');
   const a = record(c.architecture);
   const robot = validateRobot(c.robot);
   const architecture: NetworkArchitecture = { inputs: numeric(a.inputs, 'network inputs', 5, 35, true), hidden: numeric(a.hidden, 'hidden size', 2, 64, true), outputs: 2 };
@@ -67,7 +68,7 @@ export function parseController(value: unknown): ControllerFile {
     provenance = { kind: 'multi-environment', environmentIds: [...p.environmentIds] as string[], aggregateFitness: numeric(p.aggregateFitness, 'aggregate fitness', -1e9, 1e9), reportHash: p.reportHash, primaryCourseRole: 'replay-default' };
     if (provenance.aggregateFitness !== t.fitness) throw new Error('Aggregate fitness does not match controller provenance.');
   }
-  return { format: 'navgenome-controller', version: 1, architecture, robot, genome,
+  return { format: 'navgenome-controller', version: 2, architecture, robot, genome,
     training: { courseId: t.courseId, seed: numeric(t.seed, 'seed', 0, 4294967295, true), generation: numeric(t.generation, 'generation', 1, 1e9, true), fitness: numeric(t.fitness, 'fitness', -1e9, 1e9), ...(provenance ? { provenance } : {}) } };
 }
 function parseStats(value: unknown): GenerationStats {
@@ -80,12 +81,12 @@ function parseStats(value: unknown): GenerationStats {
 }
 export function parseExperiment(value: unknown): ExperimentFile {
   const e = record(value);
-  if (e.format !== 'navgenome-experiment' || e.version !== 1 || e.continuation !== 'champion-only') throw new Error('Unsupported experiment format or version.');
+  if (e.format !== 'navgenome-experiment' || e.version !== 2 || e.continuation !== 'champion-only') throw new Error('Unsupported experiment format or version.');
   if (!Array.isArray(e.history) || e.history.length > 1000) throw new Error('Invalid history: maximum 1,000 generations.');
   const configuration = validateConfig(e.configuration);
   const champion = e.champion === null ? null : parseController(e.champion);
   if (champion && (champion.training.courseId !== configuration.courseId || champion.training.seed !== configuration.seed || champion.architecture.hidden !== configuration.hiddenSize || JSON.stringify(champion.robot) !== JSON.stringify(configuration.robot))) throw new Error('Champion metadata does not match experiment configuration.');
-  return { format: 'navgenome-experiment', version: 1, configuration, generation: numeric(e.generation, 'generation', 1, 1e9, true), history: e.history.map(parseStats), champion, continuation: 'champion-only' };
+  return { format: 'navgenome-experiment', version: 2, configuration, generation: numeric(e.generation, 'generation', 1, 1e9, true), history: e.history.map(parseStats), champion, continuation: 'champion-only' };
 }
 export function parseImport(json: string): ControllerFile | ExperimentFile {
   if (json.length > 5_000_000) throw new Error('File exceeds 5 MB limit.');
@@ -93,10 +94,15 @@ export function parseImport(json: string): ControllerFile | ExperimentFile {
   return record(data).format === 'navgenome-controller' ? parseController(data) : parseExperiment(data);
 }
 export function experimentFile(config: ExperimentConfig, generation: number, history: GenerationStats[], champion: Champion | null): ExperimentFile {
-  return { format: 'navgenome-experiment', version: 1, configuration: cloneConfig(config), generation, history: history.slice(-1000), champion: champion ? controllerFile(champion, config) : null, continuation: 'champion-only' };
+  return { format: 'navgenome-experiment', version: 2, configuration: cloneConfig(config), generation, history: history.slice(-1000), champion: champion ? controllerFile(champion, config) : null, continuation: 'champion-only' };
 }
 export function saveLocal(experiment: ExperimentFile): void { localStorage.setItem(STORAGE_KEY, JSON.stringify(experiment)); }
-export function loadLocal(): ExperimentFile | null { const value = localStorage.getItem(STORAGE_KEY); return value ? parseExperiment(JSON.parse(value)) : null; }
+export function loadLocal(): ExperimentFile | null {
+  const value = localStorage.getItem(STORAGE_KEY);
+  if (value !== null) return parseExperiment(JSON.parse(value));
+  if (localStorage.getItem('navgenome.experiment.v1') !== null) throw new Error('The saved experiment uses version 1. This engine requires version 2 with a finite battery. The original save is still in this browser.');
+  return null;
+}
 export function safeInitialConfig(): ExperimentConfig { return cloneConfig(DEFAULT_CONFIG); }
 export function downloadJson(value: unknown, filename: string): void {
   const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
