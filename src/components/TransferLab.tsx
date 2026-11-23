@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowUpRight, Bot, Check, ChevronRight, CircleHelp, Download, FlaskConical, Gauge, LoaderCircle, Map, Pause, Play, Radio, RotateCcw, Shuffle, SkipForward, Target, Upload, X } from 'lucide-react';
 import { createProceduralDefinition, instantiateEnvironment } from '../environments/ProceduralCourse';
-import { DEFAULT_ROBOT } from '../experiments/ExperimentConfig';
+import type { RobotConfig } from '../core/types';
 import { downloadJson, parseImport, type ControllerFile } from '../experiments/ExperimentStorage';
 import type { Difficulty } from '../robust/types';
 import { TransferSession } from '../transfer/TransferSession';
@@ -14,7 +14,7 @@ import { finishedRow, scenarioSession } from '../benchmark/Benchmark';
 import { diagnoseReplay } from '../benchmark/ReplayDiagnostic';
 import './TransferLab.css';
 
-interface Props { initialController: ControllerFile | null; benchmark: BenchmarkWorkspace }
+interface Props { initialController: ControllerFile | null; labRobot: RobotConfig; designName: string | null; benchmark: BenchmarkWorkspace }
 type Trial = ReturnType<TransferSession['snapshot']>[number];
 type ControllerSource = { kind: 'current' | 'recorded' | 'imported' | 'none'; label: string };
 const COLORS = { champion: '#3ddbd0', reactive: '#f4b860', random: '#b49aff' };
@@ -31,14 +31,14 @@ const PRESETS = [
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'An unexpected error occurred.';
 const progress = (trial: Trial) => trial.result.goalReached ? 100 : Math.max(0, Math.min(100, (1 - trial.result.finalDistance / Math.max(1, trial.result.startDistance)) * 100));
 
-export function TransferLab({ initialController, benchmark }: Props) {
+export function TransferLab({ initialController, labRobot, designName, benchmark }: Props) {
   const [view, setView] = useState<'comparison' | 'benchmark'>(benchmark.evidence ? 'benchmark' : 'comparison');
   const benchmarkBusy = benchmark.running;
   const [exactReplay, setExactReplay] = useState<ReplaySelection | null>(null);
   const replayHeading = useRef<HTMLHeadingElement>(null);
   const replayInstance = useRef<{ selection: ReplaySelection; session: TransferSession } | null>(null);
   const [controller, setController] = useState<ControllerFile | null>(initialController);
-  const [source, setSource] = useState<ControllerSource>({ kind: initialController ? 'current' : 'none', label: initialController ? 'Champion from Evolution workspace' : 'No neural controller loaded' });
+  const [source, setSource] = useState<ControllerSource>({ kind: initialController ? 'current' : 'none', label: initialController ? 'Champion from Evolution workspace' : designName ?? 'No neural controller loaded' });
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [seed, setSeed] = useState(582326639);
   const [seedInput, setSeedInput] = useState('582326639');
@@ -53,7 +53,7 @@ export function TransferLab({ initialController, benchmark }: Props) {
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState<'recorded' | 'import' | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const initialProvided = useRef(!!initialController);
+  const initialProvided = useRef(!!initialController || !!designName);
   const requestVersion = useRef(0);
   const fetchAbort = useRef<AbortController | null>(null);
 
@@ -61,10 +61,9 @@ export function TransferLab({ initialController, benchmark }: Props) {
     setPlaying(false);
     setMessage(null);
     try {
-      const robot = controller?.robot ?? DEFAULT_ROBOT;
-      const definition = createProceduralDefinition(seed, difficulty, { robotRadius: robot.radius });
+      const robot = controller?.robot ?? labRobot;
       const next = exactReplay ? scenarioSession(exactReplay.plan, exactReplay.index)
-        : new TransferSession(instantiateEnvironment(definition), controller, DEFAULT_ROBOT);
+        : new TransferSession(instantiateEnvironment(createProceduralDefinition(seed, difficulty, { robotRadius: robot.radius })), controller, robot);
       replayInstance.current = exactReplay ? { selection: exactReplay, session: next } : null;
       setSession(next); setTrials(next.snapshot()); setError(null);
       return next;
@@ -72,7 +71,7 @@ export function TransferLab({ initialController, benchmark }: Props) {
       setSession(null); setTrials([]); setError(`Could not construct this comparison: ${errorMessage(cause)}`);
       return null;
     }
-  }, [controller, difficulty, seed, exactReplay]);
+  }, [controller, difficulty, seed, exactReplay, labRobot]);
   useEffect(() => { resetSession(); }, [resetSession]);
   useEffect(() => { if (exactReplay && view === 'comparison') replayHeading.current?.focus(); }, [exactReplay, view]);
 
@@ -181,7 +180,7 @@ export function TransferLab({ initialController, benchmark }: Props) {
   };
 
   const selected = trials.find(trial => trial.id === selectedId) ?? trials[0];
-  const robotConfig = session?.robotConfig ?? controller?.robot ?? DEFAULT_ROBOT;
+  const robotConfig = session?.robotConfig ?? controller?.robot ?? labRobot;
   const elapsed = (session?.steps ?? 0) * robotConfig.fixedDt;
   const episodeDuration = robotConfig.maxSteps * robotConfig.fixedDt;
   const complete = session?.done ?? false;
@@ -254,6 +253,10 @@ export function TransferLab({ initialController, benchmark }: Props) {
           <div className="transfer-controller-source"><span className="transfer-source-icon"><Bot size={22}/></span><div><strong>{loading ? 'Loading controller…' : source.kind === 'recorded' ? 'Recorded generalist' : controller ? 'Neural champion' : 'No champion loaded'}</strong><span>{controller ? `Generation ${controller.training.generation} · ${controller.architecture.inputs} → ${controller.architecture.hidden} → 2` : 'Baselines are available below'}</span></div>{loading && <LoaderCircle className="transfer-loading" size={15}/>}</div>
           <div className="transfer-source-label" title={source.label}>{source.label}</div>
           <p className="transfer-hint">{source.kind === 'recorded' ? 'These weights come from the original training run. Replay the solved and blocked examples to measure this robot with the current engine.' : controller ? `${controller.training.provenance?.environmentIds.length ?? 1} recorded training environments. Performance on this layout is measured live.` : 'Load a neural controller to compare its behavior against both baselines.'}</p>
+          {designName && controller && <button className="button" onClick={() => {
+            requestVersion.current++; fetchAbort.current?.abort(); setLoading(null); setPlaying(false);
+            setExactReplay(null); setController(null); setSource({ kind: 'none', label: designName }); setSelectedId('reactive');
+          }}>Use {designName} baselines</button>}
           <button className="button transfer-demo-button" onClick={() => void loadRecorded()} disabled={loading === 'recorded'}>{loading === 'recorded' ? <LoaderCircle className="transfer-loading" size={13}/> : <Download size={13}/>} Load recorded generalist</button>
         </div>
         <div className="transfer-setting-section">
@@ -262,7 +265,7 @@ export function TransferLab({ initialController, benchmark }: Props) {
           <div className="transfer-difficulty" aria-labelledby="transfer-difficulty-label">{(['easy', 'medium', 'hard'] as const).map(value => <button key={value} className={difficulty === value ? 'active' : ''} aria-pressed={difficulty === value} onClick={() => { setPlaying(false); setDifficulty(value); }}>{value}</button>)}</div>
           <form className="transfer-seed-form" noValidate onSubmit={event => { event.preventDefault(); applySeed(); }}><label className="transfer-label" htmlFor="transfer-seed">Environment seed</label><div><input id="transfer-seed" type="number" min="0" max="4294967295" step="1" value={seedInput} onChange={event => { setPlaying(false); setSeedInput(event.target.value); }}/><button type="submit" className="button" title="Apply environment seed">Apply</button></div>{pendingSeed && <p className="transfer-seed-pending">Apply the seed to update the layout.</p>}</form>
           <button className="button transfer-new-layout" onClick={() => chooseLayout((seed + 0x9e3779b9) >>> 0)}><Shuffle size={14}/> New layout <ArrowUpRight size={13}/></button>
-          <p className="transfer-hint">Same seed and difficulty reproduce the same geometry. Changing either resets the comparison.</p>
+          <p className="transfer-hint">The seed, difficulty, and robot clearance determine the geometry. Changing either resets the comparison.</p>
         </div>
         <div className="transfer-setting-section">
           <div className="transfer-section-label">START WITH A SAMPLE</div>

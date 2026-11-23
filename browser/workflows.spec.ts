@@ -15,6 +15,7 @@ test.beforeEach(async ({ page }) => {
   errors.set(page, unexpected);
   page.on('pageerror', error => unexpected.push(error.message));
   await page.goto('./');
+  await page.getByRole('button', { name: 'Evolution', exact: true }).click();
 });
 test.afterEach(({ page }) => expect(errors.get(page)).toEqual([]));
 
@@ -73,6 +74,41 @@ test('production worker supports training lifecycle and preserves a paused run a
   await page.getByRole('button', { name: 'Reset training' }).click();
   await expect(status(page, 'ready')).toBeVisible();
   await expect(trainingStep(page)).toHaveText(/^\s*0\s*\//);
+});
+
+test('Garage preserves a paused population until handoff and rejects a controller for a different robot', async ({ page }) => {
+  await page.getByRole('button', { name: 'Single training step' }).click();
+  await expect(trainingStep(page)).toHaveText(/^\s*1\s*\//);
+  await page.getByRole('button', { name: 'Garage', exact: true }).click();
+  await page.getByRole('button', { name: /Panorama Scout/ }).click();
+  await page.getByRole('button', { name: 'Use this design in Lab' }).click();
+  const review = page.getByRole('dialog', { name: 'Use this design in Evolution?' });
+  await expect(review).toContainText('replaces the current Evolution population');
+  await expect(review).toContainText('19 inputs');
+  await review.getByRole('button', { name: 'Keep working in Garage' }).click();
+  await page.getByRole('button', { name: 'Evolution', exact: true }).click();
+  await expect(status(page, 'paused')).toBeVisible();
+  await expect(trainingStep(page)).toHaveText(/^\s*1\s*\//);
+  await page.getByRole('button', { name: 'Garage', exact: true }).click();
+  await page.getByRole('button', { name: 'Use this design in Lab' }).click();
+  await review.getByRole('button', { name: 'Apply design to Evolution' }).click();
+  await expect(status(page, 'ready')).toBeVisible();
+  await expect(trainingStep(page)).toHaveText(/^\s*0\s*\//);
+  await page.locator('input[type=file]').setInputFiles(file('different-robot.json', JSON.stringify(bundled)));
+  await expect(page.getByRole('alert')).toContainText('different robot configuration');
+  await expect(page.getByRole('tab', { name: 'Population' })).toHaveAttribute('aria-selected', 'true');
+  const result = JSON.parse(await exportJson(page, 'Export run'));
+  expect(result.configuration.robot).toMatchObject({ radius: 13, lidarCount: 15, batteryCapacity: 18 });
+  expect(result.champion).toBeNull();
+  await transfer(page);
+  await expect(page.locator('.transfer-source-label')).toHaveText('Panorama Scout');
+  const comparison = JSON.parse(await exportJson(page, 'Export comparison'));
+  expect(comparison.controller).toBeNull();
+  expect(comparison.robotConfig).toEqual(result.configuration.robot);
+  await page.getByRole('button', { name: 'Load recorded generalist' }).click();
+  await expect(page.locator('.transfer-controller-source')).toContainText('Recorded generalist');
+  await page.getByRole('button', { name: 'Use Panorama Scout baselines' }).click();
+  expect(JSON.parse(await exportJson(page, 'Export comparison')).robotConfig).toEqual(result.configuration.robot);
 });
 
 test('fatal worker load failure can recover only through a new run', async ({ page }) => {
@@ -141,7 +177,7 @@ test('production examples, benchmark export/import, and exact failure replay agr
   await expect(page.locator('.transfer-result-card.selected')).toContainText('Target reached', { timeout: 10_000 });
   await page.getByRole('button', { name: /blocked/i }).first().click();
   await page.getByRole('button', { name: 'Run comparison' }).click();
-  await expect(page.locator('.transfer-result-card.selected')).toContainText('Budget exhausted', { timeout: 10_000 });
+  await expect(page.locator('.transfer-result-card.selected')).toContainText('Step budget exhausted', { timeout: 10_000 });
 
   await benchmark(page);
   await page.getByLabel('Layout count').selectOption('1');
@@ -246,10 +282,10 @@ test('retains a cancelled prefix across navigation and discards late worker deli
   await expect(dialog.getByRole('button', { name: 'Stay in Transfer lab' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
-  await page.getByRole('button', { name: 'Evolution', exact: true }).click();
+  await page.getByRole('button', { name: 'Garage', exact: true }).click();
   await dialog.getByRole('button', { name: 'Cancel benchmark and leave' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-benchmark-worker-active', 'false');
-  await expect(status(page, 'ready')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Garage', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await transfer(page);
   await expect(page.getByText('Benchmark cancelled', { exact: true })).toBeVisible();
   const report = JSON.parse(await exportJson(page, 'Export benchmark report'));

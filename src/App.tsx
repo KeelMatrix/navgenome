@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, ArrowUpRight, Box, Check, ChevronRight, Cpu, Download, FlaskConical, FolderOpen, Info, Pause, Play, RotateCcw, Save, SkipForward, Square, Upload, X, Zap } from 'lucide-react';
+import { Activity, ArrowUpRight, Box, Check, ChevronRight, Cpu, Download, FlaskConical, FolderOpen, Info, Pause, Play, RotateCcw, Save, SkipForward, Square, Upload, X, Zap, Wrench } from 'lucide-react';
 import type { EvolutionSnapshot, ExperimentConfig, RobotSnapshot } from './core/types';
 import { Simulation } from './core/Simulation';
 import { NeuralController } from './controllers/NeuralController';
@@ -19,7 +19,12 @@ import { MetricsDashboard } from './components/MetricsDashboard';
 import { EvolutionCharts } from './components/EvolutionCharts';
 import { TransferLab } from './components/TransferLab';
 import { useBenchmark } from './benchmark/useBenchmark';
+import { Garage } from './components/Garage';
+import { deriveDesign, STARTERS, validateBlueprint, type Blueprint } from './garage/Blueprint';
+import { validateReachability } from './environments/Reachability';
 import './workspace.css';
+
+type Workspace = 'garage' | 'evolution' | 'transfer';
 
 type Status = 'ready' | 'running' | 'paused' | 'stopped' | 'failed';
 type Mode = 'population' | 'champion' | 'reactive' | 'random';
@@ -29,7 +34,15 @@ function copyRobot(sim: Simulation): RobotSnapshot {
   return { state: { ...sim.state }, observation: { ...sim.observation, lidar: [...sim.observation.lidar] }, trail: sim.trail.map(p => ({ ...p })), fitness: calculateFitness(result) };
 }
 export default function App() {
-  const [workspace, setWorkspace] = useState<'evolution' | 'transfer'>('evolution');
+  const [workspace, setWorkspace] = useState<Workspace>('garage');
+  const [draft, setDraft] = useState<Blueprint>(STARTERS[0]!);
+  const [pendingDesign, setPendingDesign] = useState<Blueprint | null>(null);
+  const [appliedDesign, setAppliedDesign] = useState<string | null>(null);
+  const reviewDialog = useRef<HTMLDialogElement>(null);
+  const leaveDestination = useRef<Workspace>('evolution');
+  useEffect(() => {
+    if (pendingDesign) reviewDialog.current?.showModal();
+  }, [pendingDesign]);
   const benchmark = useBenchmark();
   const leaveBenchmark = useRef<HTMLDialogElement>(null);
   const [transferController, setTransferController] = useState<ControllerFile | null>(null);
@@ -126,14 +139,15 @@ export default function App() {
   }, [helpOpen]);
 
   const initializeRun = (valid: ExperimentConfig, activate = false) => {
+    const initial = new EvolutionRunner(valid).snapshot();
     disposeWorker();
     setRunConfig(valid); runConfigRef.current = valid;
-    const initial = new EvolutionRunner(valid).snapshot();
     setSnapshot(initial); snapshotRef.current = initial;
     setSelectedId(null); setSavedGeneration(0);
     if (activate) ensureWorker().postMessage({ type: 'init', config: valid, runId: activeRunId.current } satisfies TrainingCommand);
   };
   const changeConfig = (next: ExperimentConfig) => {
+    if (Object.entries(config.robot).some(([field, previous]) => next.robot[field as keyof typeof next.robot] !== previous)) setAppliedDesign(null);
     setConfig(next);
     if (status === 'ready') {
       try { initializeRun(validateConfig(next)); } catch { /* Keep incomplete edits until Start validates them. */ }
@@ -170,21 +184,53 @@ export default function App() {
     setMode(next); setSelectedId(null); setReplayPlaying(true);
     if (next !== 'population') { setTestCourse(loadedController?.training.courseId ?? runConfig.courseId); setTestSeed(loadedController?.training.seed ?? runConfig.seed); setReplayRevision(n => n + 1); }
   };
-  const openWorkspace = (next: 'evolution' | 'transfer') => {
+  const openWorkspace = (next: Workspace) => {
     if (next === workspace) return;
-    if (next === 'evolution' && benchmark.running) {
+    if (workspace === 'transfer' && benchmark.running) {
+      leaveDestination.current = next;
       leaveBenchmark.current?.showModal();
       return;
     }
     setHelpOpen(false);
-    if (next === 'transfer') {
+    if (next !== 'evolution') {
       importVersion.current++;
       send({ type: 'pause' });
       setStatus(previous => previous === 'running' ? 'paused' : previous);
       setReplayPlaying(false);
+    }
+    if (next === 'transfer') {
       setTransferController(loadedController ?? (snapshot.champion ? controllerFile(snapshot.champion, runConfig) : null));
     }
     setWorkspace(next);
+  };
+
+  const applyDesign = () => {
+    if (!pendingDesign) return;
+    try {
+      const { robot } = deriveDesign(pendingDesign);
+      const next = validateConfig({ ...config, robot });
+      const clearance = validateReachability(getCourse(next.courseId, next.seed), { robotRadius: robot.radius, safetyMargin: 0, gridSize: 10 });
+      if (!clearance.reachable) throw new Error('This design cannot clear the selected course. ' + clearance.reason);
+      initializeRun(next);
+      importVersion.current++;
+      setConfig(next);
+      setAppliedDesign(pendingDesign.name);
+      setStatus('ready');
+      setMode('population');
+      setLoadedController(null);
+      setTransferController(null);
+      setTestCourse(next.courseId);
+      setTestSeed(next.seed);
+      setReplayPlaying(false);
+      reviewDialog.current?.close();
+      setPendingDesign(null);
+      setWorkspace('evolution');
+      notify(pendingDesign.name + ' is ready in Evolution. Start when you want to train.');
+    } catch (error) {
+      reviewDialog.current?.close();
+      setPendingDesign(null);
+      notify(error instanceof Error ? error.message : 'Could not apply the design.', true);
+    }
   };
 
   useEffect(() => {
@@ -240,6 +286,10 @@ export default function App() {
   const load = (data: ReturnType<typeof parseImport>) => {
     const c = data.format === 'navgenome-controller' ? data : data.champion;
     if (!c) { notify('This experiment has no champion to replay. Train at least one generation first.', true); return; }
+    if (appliedDesign && Object.entries(runConfig.robot).some(([field, expected]) => c.robot[field as keyof typeof c.robot] !== expected)) {
+      notify('This controller belongs to a different robot configuration. Open it in Transfer lab to replay its recorded design.', true);
+      return;
+    }
     if (worker.current) {
       send({ type: 'pause' });
       setStatus(previous => previous === 'running' ? 'paused' : previous);
@@ -260,6 +310,7 @@ export default function App() {
     }
   };
 
+  const reviewedRobot = pendingDesign && deriveDesign(pendingDesign).robot;
   const isReplay = mode !== 'population';
   const robots = isReplay ? replayRobot ? [replayRobot] : [] : snapshot.robots;
   const inspected = robots.find(r => r.state.id === selectedId) ?? robots.reduce<RobotSnapshot | undefined>((best, r) => !best || r.fitness > best.fitness ? r : best, undefined);
@@ -273,17 +324,18 @@ export default function App() {
     <div className="app-shell">
       <header className="app-header">
         <a className="brand" href="#" aria-label="NavGenome home"><span className="brand-mark"><Box size={24} strokeWidth={1.6}/></span><span className="brand-copy">NAV<span>GENOME</span><small>AUTONOMOUS ROBOTICS LAB</small></span></a>
-        <span className="header-divider"/><span className="header-context"><FlaskConical size={15}/> {workspace === 'transfer' ? 'Transfer workspace' : 'Evolution workspace'} <ChevronRight size={13}/> <b>{workspace === 'transfer' ? 'Policy comparison' : 'Experiment 01'}</b></span>
+        <span className="header-divider"/><span className="header-context"><FlaskConical size={15}/> {workspace === 'garage' ? 'Garage' : workspace === 'transfer' ? 'Transfer workspace' : 'Evolution workspace'} <ChevronRight size={13}/> <b>{workspace === 'garage' ? 'Robot workshop' : workspace === 'transfer' ? 'Policy comparison' : 'Experiment setup'}</b></span>
         <div className="header-right"><span className="local-badge"><i/> Local engine</span>{workspace === 'evolution' && <><button className="button button-ghost" onClick={() => setHelpOpen(true)}><Info size={15}/> How it works</button><button className="button button-ghost" onClick={exportExperiment} title="Export configuration, metrics and champion"><Download size={15}/><span>Export run</span></button></>}</div>
       </header>
       <main className="app-main">
         <nav className="workspace-switch" aria-label="Workspace">
+          <button aria-pressed={workspace === 'garage'} onClick={() => openWorkspace('garage')}><Wrench size={15}/> Garage</button>
           <button aria-pressed={workspace === 'evolution'} onClick={() => openWorkspace('evolution')}><Cpu size={15}/> Evolution</button>
           <button aria-pressed={workspace === 'transfer'} onClick={() => openWorkspace('transfer')}><FlaskConical size={15}/> Transfer lab <span>PROCEDURAL</span></button>
-          <small>Train in Evolution. Compare recorded examples in Transfer lab.</small>
+          <small>Build in Garage. Train in Evolution. Evaluate in Transfer.</small>
         </nav>
-        {workspace === 'transfer' ? <TransferLab initialController={transferController} benchmark={benchmark}/> : <>
-        <section className="workspace-intro"><div><div className="eyebrow"><span/> NEUROEVOLUTION LABORATORY</div><h1>Evolve a navigation controller</h1><p>Compare simulated robots as selection and mutation change their network weights between generations.</p></div><div className="run-controls"><span className={`status-chip ${status}`}><i/>{status === 'ready' ? 'Ready to evolve' : status === 'running' ? 'Evolution running' : status === 'paused' ? 'Evolution paused' : status === 'failed' ? 'Training failed' : 'Run stopped'}</span><button className="button button-icon" title="Reset training with current settings" aria-label="Reset training" onClick={reset}><RotateCcw size={16}/></button>{status === 'running' ? <button className="button button-primary" onClick={pause}><Pause size={16}/> Pause evolution</button> : <button className="button button-primary" onClick={start}><Play size={16} fill="currentColor"/> {status === 'paused' ? 'Resume evolution' : 'Start Evolution'}</button>}</div></section>
+        {workspace === 'garage' ? <Garage draft={draft} onDraftChange={setDraft} onUseDesign={bp => setPendingDesign(validateBlueprint(bp))}/> : workspace === 'transfer' ? <TransferLab initialController={transferController} labRobot={runConfig.robot} designName={appliedDesign} benchmark={benchmark}/> : <>
+        <section className="workspace-intro"><div><div className="eyebrow"><span/> NEUROEVOLUTION LABORATORY</div><h1>Evolve a navigation controller</h1><p>{appliedDesign && <strong>{appliedDesign} · </strong>}Compare simulated robots as selection and mutation change their network weights between generations.</p></div><div className="run-controls"><span className={`status-chip ${status}`}><i/>{status === 'ready' ? 'Ready to evolve' : status === 'running' ? 'Evolution running' : status === 'paused' ? 'Evolution paused' : status === 'failed' ? 'Training failed' : 'Run stopped'}</span><button className="button button-icon" title="Reset training with current settings" aria-label="Reset training" onClick={reset}><RotateCcw size={16}/></button>{status === 'running' ? <button className="button button-primary" onClick={pause}><Pause size={16}/> Pause evolution</button> : <button className="button button-primary" onClick={start}><Play size={16} fill="currentColor"/> {status === 'paused' ? 'Resume evolution' : 'Start Evolution'}</button>}</div></section>
         <MetricsDashboard snapshot={snapshot} status={status}/>
         <section className="workspace-grid">
           <TrainingControls config={config} onChange={changeConfig} locked={locked}/>
@@ -293,7 +345,7 @@ export default function App() {
             <SimulationViewport world={world} robots={robots} robotConfig={viewRobotConfig} selectedId={inspected?.state.id ?? null} onSelect={setSelectedId} showSensors={showSensors} showTrails={showTrails} showLabels={showLabels}/>
             <div className="viewport-footer"><div className="view-toggles"><label><input type="checkbox" checked={showTrails} onChange={e => setShowTrails(e.target.checked)}/> Trails</label><label><input type="checkbox" checked={showSensors} onChange={e => setShowSensors(e.target.checked)}/> Sensors</label><label><input type="checkbox" checked={showLabels} onChange={e => setShowLabels(e.target.checked)}/> IDs</label></div><div className="step-controls">{isReplay ? <><button className="button button-icon" disabled={replayRobot?.state.done} aria-label={replayPlaying ? 'Pause playback' : 'Resume playback'} onClick={() => setReplayPlaying(v => !v)}>{replayPlaying ? <Pause size={14}/> : <Play size={14}/>}</button><button className="button button-icon" title="Single playback step" aria-label="Single playback step" disabled={replayRobot?.state.done} onClick={() => { setReplayPlaying(false); const sim = replay.current; if (sim && !sim.state.done) { sim.step(); setReplayRobot(copyRobot(sim)); } }}><SkipForward size={14}/></button><button className="button button-icon" aria-label="Restart playback" onClick={() => { setReplayRevision(n => n + 1); setReplayPlaying(true); }}><RotateCcw size={14}/></button></> : <><button className="button button-icon" title="Pause and advance one fixed physics step" aria-label="Single training step" onClick={step}><SkipForward size={14}/></button><button className="button button-icon" aria-label="Stop evolution" title="Stop; next Start Evolution begins a new population" disabled={status === 'ready' || status === 'stopped' || status === 'failed'} onClick={() => { disposeWorker(); setStatus('stopped'); }}><Square size={13}/></button></>}</div></div>
             <div className="episode-progress"><div style={{ width: `${Math.min(100, (isReplay ? replayRobot?.state.steps ?? 0 : snapshot.episodeStep) / viewRobotConfig.maxSteps * 100)}%` }}/></div>
-            {isReplay ? <div className={`replay-result ${replayRobot?.state.goalReached ? 'success' : ''}`}><span>{replayRobot?.state.done ? replayRobot.state.goalReached ? '✓ Destination reached' : 'Episode complete · destination not reached' : 'Evaluating controller…'}</span><small>{replayInfo}</small></div> : <div className="simulation-note"><span><Activity size={12}/> All trajectories come from live neural controller outputs.</span><span>{snapshot.evaluated}/{snapshot.populationSize} evaluated</span></div>}
+            {isReplay ? <div className={`replay-result ${replayRobot?.state.goalReached ? 'success' : ''}`}><span>{replayRobot?.state.done ? replayRobot.state.goalReached ? '✓ Destination reached' : replayRobot.state.terminationReason === 'battery' ? 'Episode complete · battery exhausted' : 'Episode complete · step budget exhausted' : 'Evaluating controller…'}</span><small>{replayInfo}</small></div> : <div className="simulation-note"><span><Activity size={12}/> All trajectories come from live neural controller outputs.</span><span>{snapshot.evaluated}/{snapshot.populationSize} evaluated</span></div>}
           </div>
           <RobotInspector robot={inspected} robotConfig={viewRobotConfig} controllerType={mode === 'reactive' ? 'Reactive baseline' : mode === 'random' ? 'Random baseline' : 'Neural network'}/>
         </section>
@@ -301,6 +353,17 @@ export default function App() {
         <footer className="app-footer"><span><span className="footer-dot"/> Deterministic physics · Seed {isReplay ? testSeed : runConfig.seed} · {viewRobotConfig.lidarCount} LiDAR rays · {mode === 'reactive' ? 'Reactive baseline' : mode === 'random' ? 'Random baseline' : `${network?.inputs} → ${network?.hidden} → 2 network`}</span><span>{latest ? `${snapshot.totalEvaluations.toLocaleString()} evaluations completed` : 'Sensor → neural network → action → selection'}<ArrowUpRight size={12}/></span></footer>
         </>}
       </main>
+      {pendingDesign && reviewedRobot && <dialog ref={reviewDialog} className="benchmark-leave" aria-labelledby="review-design-title" onClose={() => setPendingDesign(null)}>
+        <h2 id="review-design-title">Use this design in Evolution?</h2>
+        <p><strong>{pendingDesign.name}</strong> on {courseNames[config.courseId]}. The disk radius is {reviewedRobot.radius} units, with a {reviewedRobot.wheelbase}-unit wheelbase, wheel speed limit {reviewedRobot.maxWheelSpeed} units/s and turn limit {reviewedRobot.maxAngularSpeed} rad/s.</p>
+        <p>{pendingDesign.rays} scanner rays · {pendingDesign.range} units · {pendingDesign.fov}° fan · {reviewedRobot.batteryCapacity} energy units · {reviewedRobot.maxSteps} steps. The new neural network has {pendingDesign.rays + 4} inputs.</p>
+        <p>{status === 'ready' && !snapshot.champion ? 'Applying prepares a fresh population.' : 'Applying replaces the current Evolution population and its in-memory history.'} Training starts when you press Start Evolution. Existing controller files and benchmark reports retain their recorded design.</p>
+        {(snapshot.champion || loadedController) && <button className="button" onClick={exportController}>Export current controller</button>}
+        <div className="benchmark-actions">
+          <button autoFocus className="button" onClick={() => reviewDialog.current?.close()}>Keep working in Garage</button>
+          <button className="button button-primary" onClick={applyDesign}>Apply design to Evolution</button>
+        </div>
+      </dialog>}
       <dialog ref={leaveBenchmark} className="benchmark-leave" aria-labelledby="leave-benchmark-title" aria-describedby="leave-benchmark-detail">
         <h2 id="leave-benchmark-title">Leave the running benchmark?</h2>
         <p id="leave-benchmark-detail">Stay to let it finish, or stop the benchmark and keep its completed layouts in Transfer lab.</p>
@@ -309,7 +372,7 @@ export default function App() {
           <button className="button button-primary" onClick={() => {
             leaveBenchmark.current?.close();
             benchmark.cancel();
-            setWorkspace('evolution');
+            setWorkspace(leaveDestination.current);
           }}>Cancel benchmark and leave</button>
         </div>
       </dialog>
