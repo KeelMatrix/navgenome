@@ -10,6 +10,8 @@ test.beforeEach(async ({page}) => {
 });
 test.afterEach(({page}) => expect(errors.get(page)).toEqual([]));
 const button = (page: Page, name: string) => page.getByRole('button',{name,exact:true});
+const speedReading = (page: Page) => page.locator('.garage-telemetry div')
+  .filter({ has: page.getByText('Speed', { exact: true }) }).locator('dd');
 const file = (name: string, content: unknown) => ({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(content))});
 
 test('garage design preview, finite battery and manual and reactive test drives',async ({page}, info) => {
@@ -30,7 +32,7 @@ test('garage design preview, finite battery and manual and reactive test drives'
   await page.getByRole('button',{name:/Longhaul Rover/}).click();
   await page.keyboard.up('ArrowUp');
   await expect(page.locator('.garage-yard-meta')).toContainText('Panorama Scout · manual drive · frozen design');
-  await expect(page.locator('.garage-telemetry')).toContainText('0.0 u/s');
+  await expect(speedReading(page)).toHaveText('0.0 u/s');
   await button(page,'Pause test').click();
   const battery=await page.getByTestId('garage-energy').innerText();
   await page.evaluate(()=>{ const original=window.requestAnimationFrame; let calls=0; window.requestAnimationFrame=callback=>{calls++;return original.call(window,callback);}; Object.defineProperty(window,'garageFrameCount',{get:()=>calls}); });
@@ -84,7 +86,7 @@ test('garage controls fit a narrow viewport and release keyboard input on focus 
   await button(page,'Start test').click(); await page.keyboard.down('KeyW');
   await expect.poll(async()=>parseFloat(await page.getByTestId('garage-distance').innerText())).toBeGreaterThan(1);
   const name=page.getByLabel('Blueprint name'); await name.focus(); await page.keyboard.up('KeyW'); await name.fill('wwww');
-  await expect(page.locator('.garage-telemetry')).toContainText('0.0 u/s');
+  await expect(speedReading(page)).toHaveText('0.0 u/s');
   const distance=await page.getByTestId('garage-distance').innerText(); await page.waitForTimeout(100);
   await expect(page.getByTestId('garage-distance')).toHaveText(distance);
   await button(page,'Pause test').click(); await page.getByRole('button',{name:/Pocket Navigator/}).click(); await page.getByRole('heading',{name:'Robot garage'}).scrollIntoViewIfNeeded();
