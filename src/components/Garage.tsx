@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowDownRight, ArrowUpRight, BatteryCharging, Blocks, Check, ChevronDown, CircleDot, Copy, Download, FolderOpen, Gauge, Paintbrush, PencilRuler, Radar, Save, Trash2, Upload, Wrench } from 'lucide-react';
+import { downloadJson } from '../experiments/ExperimentStorage';
+import { energyRate } from '../core/Energy';
+import { cloneBlueprint, deriveDesign, MAX_BLUEPRINT_BYTES, parseBlueprint, STARTERS, validateBlueprint, type Blueprint } from '../garage/Blueprint';
+import { listBlueprints, removeBlueprint, saveBlueprint } from '../garage/BlueprintStorage';
+import { BlueprintPreview, FINISH_COLORS } from './BlueprintPreview';
+import { TestYard } from './TestYard';
+import './garage.css';
+
+interface Props { draft: Blueprint; onDraftChange: (next: Blueprint) => void; onUseDesign: (bp: Blueprint) => void }
+type Choice = 'chassis' | 'wheelbase' | 'motor' | 'rays' | 'range' | 'fov' | 'battery' | 'finish';
+const starterNotes = ['Small footprint for tight passages.', 'A broad fan for spotting obstacles.', 'Extra capacity for longer routes.'];
+const errorText = (error: unknown) => error instanceof Error ? error.message : 'Operation failed.';
+function ComponentChoice<K extends Choice>({ label, field, options, draft, change, suffix = '' }: {
+  label: string; field: K; options: readonly Blueprint[K][]; draft: Blueprint; change: (next: Blueprint) => void; suffix?: string;
+}) {
+  return <label className="garage-field">{label}<select value={draft[field]} onChange={e => {
+    const value = options.find(choice => String(choice) === e.target.value);
+    if (value !== undefined) change({ ...draft, [field]: value });
+  }}>{options.map(value => <option key={value} value={value}>{typeof value === 'string' ? value[0]!.toUpperCase() + value.slice(1) : value}{suffix}</option>)}</select></label>;
+}
+
+export function Garage({ draft, onDraftChange, onUseDesign }: Props) {
+  const [notice, setNotice] = useState({ text: '', error: false, library: false });
+  const [saved, setSaved] = useState<Blueprint[]>([]);
+  const [savedId, setSavedId] = useState('');
+  const [name, setName] = useState(draft.name);
+  const [previewFan, setPreviewFan] = useState(true);
+  const [previewFootprint, setPreviewFootprint] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<Blueprint | null>(null);
+  const confirmDelete = useRef<HTMLDialogElement>(null);
+  const pauseTest = useRef<(() => void) | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const sequence = useRef(0);
+  const refresh = (preferred = '') => {
+    const collection = listBlueprints(); setSaved(collection);
+    setSavedId(collection.find(item=>item.id === preferred)?.id ?? collection[0]?.id ?? '');
+  };
+  useEffect(() => {
+    try { refresh(); } catch(error) { setNotice({ text: errorText(error), error:true, library:true }); }
+    return () => { sequence.current++; };
+  }, []);
+  useEffect(()=>setName(draft.name), [draft.name, draft.id]);
+  useEffect(()=>{if (deleteTarget) confirmDelete.current?.showModal();},[deleteTarget]);
+  const msg = (text: string, error = false, library = false) => setNotice({ text, error, library });
+  const localMsg = (text: string, error = false) => msg(text,error,true);
+  const update = (next: Blueprint) => {
+    sequence.current++;
+    try { const valid = validateBlueprint(next); deriveDesign(valid); onDraftChange(valid); msg(''); }
+    catch (error) { msg(errorText(error), true); }
+  };
+  const commitName = () => {
+    const candidate = name.trim();
+    if (candidate === draft.name) return;
+    try { const valid = validateBlueprint({ ...draft, name:candidate }); sequence.current++; onDraftChange(valid); setName(valid.name); localMsg(''); }
+    catch (error) { setName(draft.name); localMsg(errorText(error),true); }
+  };
+  const replace = (next: Blueprint, message: string, library = false) => { sequence.current++; onDraftChange({ ...next }); setName(next.name); msg(message,false,library); };
+  const readFile = async (file: File | undefined) => {
+    if (!file) return;
+    const current = ++sequence.current;
+    try {
+      if (file.size > MAX_BLUEPRINT_BYTES) throw new Error('Blueprint exceeds the 8 KiB file limit.');
+      const bp = parseBlueprint(await file.text());
+      if (current === sequence.current) replace(bp, `Opened ${bp.name}. Save it to keep a local copy.`,true);
+    } catch (error) { if (current === sequence.current) localMsg(errorText(error),true); }
+  };
+  const {robot, cost, budget} = deriveDesign(draft);
+  const chosen = saved.find(item=>item.id === savedId);
+  const choice = {draft,change:update};
+  return <div className="garage">
+    <section className="garage-heading"><div><span className="garage-kicker"><Wrench size={14}/> Design workshop</span><h1>Robot garage</h1><p>Build a differential-drive robot, then take it around the test yard.</p></div>
+      <a className="garage-jump" href="#garage-yard">Go to test yard <ArrowDownRight size={17}/></a></section>
+    <div className="garage-starters" role="group" aria-label="Starter designs">{STARTERS.map((bp,i) => <button type="button" key={bp.id} className="garage-starter" aria-pressed={draft.id === bp.id} onClick={()=>replace(bp,`${bp.name} loaded into the workshop.`)}>
+      <span className="garage-starter-icon" style={{background: FINISH_COLORS[bp.finish]+'12'}}><BlueprintPreview design={bp} miniature/></span>
+      <span><strong>{bp.name}</strong><small>{starterNotes[i]}</small></span>{draft.id === bp.id && <Check size={16}/>}</button>)}</div>
+    {notice.text && !notice.library && <div className={`garage-message ${notice.error?'garage-error':''}`} role={notice.error ? 'alert':'status'}>{notice.text}</div>}
+    <div className="garage-bench">
+      <section className="garage-panel garage-preview" aria-label="Live design preview">
+        <div className="garage-preview-head"><span className="garage-kicker"><PencilRuler size={15}/> Design preview</span><h2>{draft.name}</h2></div>
+        <div className="garage-drawing"><BlueprintPreview design={draft} fan={previewFan} footprint={previewFootprint}/>
+          <div className="garage-ruler"><span/><small>Body Ø {robot.radius*2} u</small></div><div className="garage-schematic">Schematic · true ray range in test yard</div></div>
+        <div className="garage-preview-options">
+          <label><input type="checkbox" checked={previewFan} onChange={e=>setPreviewFan(e.target.checked)}/> Scanner fan</label>
+          <label><input type="checkbox" checked={previewFootprint} onChange={e=>setPreviewFootprint(e.target.checked)}/> Footprint ring</label>
+          <label className="garage-finish"><Paintbrush size={13}/> <select aria-label="Cosmetic finish" value={draft.finish} onChange={e=>update({...draft,finish:e.target.value as Blueprint['finish']})}>
+            <option value="amber">Amber</option><option value="teal">Teal</option><option value="indigo">Indigo</option></select></label>
+        </div>
+        <div className="garage-budget"><div><span><Blocks size={14}/> Component budget</span><strong>{cost} <small>/ {budget} credits</small></strong></div><meter min={0} max={budget} value={cost} aria-label="Component budget used"/><p>{budget-cost} credits available for changes.</p></div>
+      </section>
+      <section className="garage-panel garage-parts"><div className="garage-parts-heading"><h2>Components</h2><span>Draft configuration</span></div>
+        <div className="garage-part"><div className="garage-part-desc"><CircleDot size={17}/><span><b>Chassis</b><small>A smaller disk fits tighter gaps.</small></span></div>
+          <div className="garage-choices"><ComponentChoice {...choice} field="chassis" label="Body size" options={['compact','standard','wide']}/><ComponentChoice {...choice} field="wheelbase" label="Wheelbase" options={[14,18,24]} suffix=" u"/></div></div>
+        <div className="garage-part"><div className="garage-part-desc"><Gauge size={17}/><span><b>Drive</b><small>Faster motors draw more power under load.</small></span></div>
+          <ComponentChoice {...choice} field="motor" label="Motor profile" options={['eco','balanced','sprint']}/></div>
+        <div className="garage-part"><div className="garage-part-desc"><Radar size={17}/><span><b>Scanner</b><small>More coverage costs sensing energy.</small></span></div>
+          <div className="garage-choices"><ComponentChoice {...choice} field="rays" label="Rays" options={[5,9,15]}/><ComponentChoice {...choice} field="range" label="Range" options={[90,150,210]} suffix=" u"/><ComponentChoice {...choice} field="fov" label="Fan angle" options={[90,180,270,360]} suffix="°"/></div></div>
+        <div className="garage-part"><div className="garage-part-desc"><BatteryCharging size={17}/><span><b>Battery</b><small>Extra capacity uses build credits.</small></span></div>
+          <ComponentChoice {...choice} field="battery" label="Battery pack" options={['light','standard','extended']}/></div>
+        <details className="garage-details"><summary>Engineering details <ChevronDown size={14}/></summary>
+          <p>Collision radius {robot.radius} u. Wheelbase {robot.wheelbase} u. Top speed {robot.maxWheelSpeed} u/s. Turn limit {robot.maxAngularSpeed} rad/s.</p>
+          <p>Battery {robot.batteryCapacity} energy units (EU). Idle draw {energyRate(robot,0,0).toFixed(3)} EU/s. Full wheel effort {energyRate(robot,1,1).toFixed(3)} EU/s, including when blocked.</p>
+          <p>One center scanner casts {robot.lidarCount} rays. A shorter wheelbase turns more sharply until the motor limit. The simulation models no battery mass or inertia. Paint changes appearance only.</p>
+        </details>
+      </section>
+    </div>
+    <TestYard draft={draft} pauseRef={pauseTest}/>
+    <section className="garage-panel garage-library" aria-labelledby="blueprint-heading"><div><span className="garage-kicker"><FolderOpen size={14}/> Local collection</span><h2 id="blueprint-heading">Blueprints</h2><p>A blueprint stores components and finish. Neural weights belong to a trained Lab controller. Keep up to 12 designs (8 KiB total) in this browser on this site, or export JSON.</p></div>
+      <div className="garage-library-row"><label className="garage-field">Blueprint name<input maxLength={48} value={name} onChange={e=>setName(e.target.value)} onBlur={commitName} onKeyDown={e=>{if(e.key === 'Enter')e.currentTarget.blur();}}/></label>
+        <button className="button" onClick={()=>{try { saveBlueprint(draft); refresh(draft.id); localMsg(`Saved ${draft.name} in this browser.`); }catch(error){localMsg(errorText(error),true);}}}><Save size={15}/> Save blueprint</button>
+        <button className="button" onClick={()=>{try {const copy=cloneBlueprint(draft);replace(copy,`Editing ${copy.name}. Save to add it to your collection.`,true);}catch(error){localMsg(errorText(error),true);}}}><Copy size={15}/> Clone design</button>
+        <button className="button" onClick={()=>downloadJson(draft,`navgenome-blueprint-${draft.id}.json`)}><Download size={15}/> Export JSON</button>
+        <button className="button" onClick={()=>{pauseTest.current?.();fileInput.current?.click();}}><Upload size={15}/> Import blueprint</button>
+        <input type="file" ref={fileInput} accept=".json,application/json" aria-label="Blueprint JSON file" hidden onChange={e=>{void readFile(e.target.files?.[0]);e.target.value='';}}/></div>
+      {saved.length > 0 ? <div className="garage-library-row"><label className="garage-field">Saved blueprints<select value={savedId} onChange={e=>setSavedId(e.target.value)}>{saved.map(bp=><option key={bp.id} value={bp.id}>{bp.name}</option>)}</select></label>
+        <button className="button" disabled={!chosen} onClick={()=>{if(chosen)replace(chosen,`Opened saved blueprint ${chosen.name}.`,true);}}><FolderOpen size={15}/> Open saved</button>
+        <button className="button" disabled={!chosen} onClick={()=>{if(chosen){pauseTest.current?.();setDeleteTarget(chosen);}}}><Trash2 size={15}/> Delete saved</button></div> : <p className="garage-empty">No saved blueprints in this browser. Export JSON for a portable copy.</p>}
+      {notice.text && notice.library && <div className={`garage-message ${notice.error?'garage-error':''}`} role={notice.error ? 'alert':'status'}>{notice.text}</div>}
+      <div className="garage-handoff"><p>Use the frozen component settings for a new Evolution population.</p><button className="button" onClick={()=>{pauseTest.current?.();onUseDesign({...draft});}}>Use this design in Lab <ArrowUpRight size={16}/></button></div>
+      <dialog className="benchmark-leave" ref={confirmDelete} aria-labelledby="delete-blueprint-title" onClose={()=>setDeleteTarget(null)}><h2 id="delete-blueprint-title">Delete saved blueprint?</h2><p>Remove {deleteTarget?.name} from this browser’s collection. Your open draft stays available.</p><div className="benchmark-actions"><button autoFocus className="button" onClick={()=>confirmDelete.current?.close()}>Keep blueprint</button><button className="button" onClick={()=>{if(!deleteTarget)return;try{removeBlueprint(deleteTarget.id);refresh();localMsg(`Deleted ${deleteTarget.name}.`);}catch(error){localMsg(errorText(error),true);}confirmDelete.current?.close();}}>Delete blueprint</button></div></dialog>
+    </section>
+  </div>;
+}
