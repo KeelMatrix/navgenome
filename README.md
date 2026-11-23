@@ -1,12 +1,22 @@
 # NavGenome
 
-NavGenome is an experimental simulation laboratory for exploring evolved robot navigation. Results describe simplified virtual environments; learned controllers have not been validated for physical robots or safety-critical use.
+NavGenome is an experimental robot workshop. Build a differential-drive robot in **Garage**, try its scanner and motors on the test track, then train a neural controller in **Evolution** and inspect its failures in **Transfer lab**. All three workspaces use the same fixed-step simulator. These measurements describe simulated robots. Physical operation and safety-critical use have not been validated.
 
-A local robotics laboratory where neural controllers evolve through actual navigation attempts. Every trajectory, fitness value, and chart point comes from the same deterministic simulation used by the browser and headless runner.
+## Build your first robot
+
+1. Open **Garage** and choose Pocket Navigator, Panorama Scout, or Longhaul Rover. The disk shows the collision body. The fan shows rays from a single scanner at its center.
+2. Change the motor, scanner, or battery and inspect the parts budget. A wider scan costs more energy each simulated second. A longer wheelbase turns less sharply at the same wheel speeds until the motor's turn limit applies.
+3. Start a manual or reactive test. Watch energy, contacts, and distance. Pause to inspect the result. Reset and change one part to make a fair comparison.
+4. Name and save your blueprint in this browser, clone it to try a variation, or export its JSON. A blueprint holds parts and appearance. Controller files hold trained neural weights and their original robot configuration.
+5. Select **Use this design in Lab** to review the exact configuration. Applying it prepares a new Evolution population. Starting training is a separate action. Visiting the Garage during training pauses the existing run.
+
+![Pocket Navigator with its collision disk, scanner fan, parts panel and test-yard controls](docs/images/garage-workshop.png)
+
+[Garage design and energy guide](docs/GARAGE.md) · [Verification and screenshots](docs/GARAGE_VALIDATION.md)
 
 ## Run locally
 
-Use Node.js 22.12 or later in the 22.x series, Node.js 24.x, or Node.js 26.x with npm. Windows, Linux, and macOS have locked dependencies for x64 and ARM64. See [platform verification](docs/VALIDATION.md) for platforms actually exercised. Dependencies need an internet connection during installation. The app then runs locally without remote services or assets.
+Use Node.js 22.12 or later in the 22.x series, Node.js 24.x, or Node.js 26.x with npm. Windows, Linux, and macOS have locked dependencies for x64 and ARM64. See [Garage verification](docs/GARAGE_VALIDATION.md) for platforms actually exercised. Dependencies need an internet connection during installation. The app then runs locally without remote services or assets.
 
 ```sh
 git clone https://github.com/KeelMatrix/navgenome.git
@@ -43,7 +53,7 @@ See [the benchmark and replay guide](docs/TRANSFER_LAB.md#benchmark-frozen-contr
 
 ## First experiment
 
-1. Keep the default Slalom course, seed 42, and population 60. Press **Start Evolution**.
+1. Open **Evolution**, keep the default Slalom course, seed 42, and population 60. Press **Start Evolution**.
 2. Use **16×**, **64×**, or **Turbo** to see generations complete quickly. Speed changes the number of fixed steps, never the physics timestep. Turbo uses a dedicated Web Worker.
 3. Watch the population spread out. These are independent evaluations shown together; robots do not collide with one another. Click a robot to inspect its sensors, commands, and fitness.
 4. After a generation completes, select **Champion** to replay the best saved neural genome at real-time speed. Training can continue in the worker while you inspect a frozen champion.
@@ -83,7 +93,7 @@ Random and reactive controllers provide independent baselines. The reactive cont
 
 ## Evolution and fitness
 
-All candidates in a generation face the same starting pose, map, and episode budget. Episodes terminate at the destination or step limit. After evaluating the entire population, NavGenome ranks it, records measured statistics, preserves elites unchanged, and creates offspring with tournament selection, uniform crossover, and Gaussian weight mutation.
+All candidates in a generation face the same starting pose, map, and episode budget. Episodes end on arrival, battery exhaustion, or the step limit. After evaluating the entire population, NavGenome ranks it, records measured statistics, preserves elites unchanged, and creates offspring with tournament selection, uniform crossover, and Gaussian weight mutation.
 
 Defaults: population 60, tournament size 4, 10% elites, 70% crossover probability, 12% mutation probability per weight, and Gaussian standard deviation 0.25. Five percent of mutation events use three times the normal standard deviation. Mutated weights are bounded to `[-8, 8]`.
 
@@ -134,19 +144,6 @@ Run a fuller benchmark with exact repeatability checks and baseline/transfer com
 npx.cmd tsx scripts/benchmark.ts --course slalom --seed 42 --population 60 --generations 30 --out results/benchmark.json
 ```
 
-A recorded default 30-generation Slalom experiment produced:
-
-| Measurement | Result |
-| --- | --- |
-| Evaluations / physics steps | 1,800 / 2,537,899 |
-| Best fitness, generation 1 → 30 | 295.146 → 1202.858 |
-| Success rate, generation 1 → 30 | 0% → 45% |
-| Champion completion time | 11.583 simulated seconds |
-| Whole-run wall time | About 9 seconds; machine/load dependent |
-| Repeated run / champion replay | Exact match, excluding timing metrics |
-
-The benchmark champion and reactive baseline succeeded on Open Field and Slalom, but failed on Narrow Passages and Maze within the default budget. Five random-baseline seeds produced no slalom successes. These are measured examples, not guaranteed learning rates or evidence of general navigation intelligence.
-
 ## Robust training across environments
 
 Headless multi-environment evolution combines seeded procedural Slalom geometry, conservative reachability validation, and independent held-out assessment:
@@ -158,7 +155,7 @@ npm.cmd run robust-train -- --help
 
 Each candidate faces the same training suite. Selection uses `0.7 × mean + 0.3 × worst` episode fitness. After training, the frozen champion, reactive baseline, and seeded random baseline face identical unseen environments. The report preserves complete environment identities, genuine episode results, work counts, and a deterministic scientific-results hash. The exported controller loads through the browser Import control and labels its multi-environment provenance.
 
-The recorded seed-42 run completed 1,932 episodes in about 10 seconds: champion success was **100% on four training layouts and 25% on four unseen layouts**. Reactive and random held-out success was 50% and 0%, respectively. This demonstrates a working evaluation pipeline and substantial overfitting; it does not establish robust general navigation. See [docs/ROBUST_TRAINING.md](docs/ROBUST_TRAINING.md) for the full measured comparison, reproducibility commands, file formats, limits, and replay instructions.
+A high training score can coexist with failure on held-out layouts. See the [robust assessment guide](docs/ROBUST_TRAINING.md) for report fields, limits, and replay instructions.
 
 ## Watch a policy transfer
 
@@ -166,12 +163,13 @@ Open **Transfer lab** beside the Evolution workspace. A recorded generalist load
 
 Change difficulty or seed to explore fresh geometry, pause and single-step to inspect sensors, import your own controller, and export the measured comparison. Every controller uses identical physics, sensors, and episode budgets. Switching to this workspace pauses training; comparison never updates the genome. Scores remain provisional until each episode finishes.
 
-The bundled generalist is the recorded multi-environment champion, including its failures. The two layout presets reproduce its saved outcomes exactly. Enable **Safe route** to compare robot trails with a verified geometric route and its clearance band. See [docs/TRANSFER_LAB.md](docs/TRANSFER_LAB.md) for controls, reproducibility, and interpretation.
+The bundled generalist is the recorded multi-environment champion, including its failures. Run both presets to see a solved route and a blocked route with the current engine. Enable **Safe route** to compare robot trails with a verified geometric route and its clearance band. See [docs/TRANSFER_LAB.md](docs/TRANSFER_LAB.md) for controls, reproducibility, and interpretation.
 
 ## Architecture and extension
 
 ```text
-src/core/          fixed-step simulation, physics, collision, PRNG, shared types
+src/garage/        blueprint parts, validation, browser storage, playground
+src/core/          fixed-step simulation, energy, physics, collision, PRNG, shared types
 src/sensors/       LiDAR and goal observations
 src/controllers/   interchangeable random, reactive, and neural policies
 src/environments/  fixed worlds, versioned procedural Slalom, reachability validator
@@ -195,10 +193,10 @@ See [docs/ENGINE.md](docs/ENGINE.md) for coordinates, precise sensor normalizati
 
 ## Current limits
 
-- Fixed topology; no RL, NEAT, energy model, swarm interaction, rigid-body impulses, or ROS integration.
+- Fixed topology; no RL, NEAT, swarm interaction, rigid-body impulses, or ROS integration.
 - Browser training uses one fixed seeded scenario. Multi-environment evolution runs through `robust-train`. Controller bench replays the four built-in courses; Transfer lab compares controllers on procedural Slalom layouts.
 - No visual course editor. Custom dimensions, obstacles, checkpoints, and targets are defined in TypeScript.
-- Episodes terminate on success or budget, without a separate immobilization timeout.
+- An immobilized robot continues drawing commanded motor energy until its battery or step budget runs out.
 - Complex mazes may need memory, curriculum, a different fitness design, and larger evaluation budgets. Solvable geometry does not guarantee evolutionary success.
 - The browser must remain open for training; persistence stores champions and reports rather than resumable populations.
 

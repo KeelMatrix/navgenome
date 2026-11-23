@@ -23,6 +23,9 @@ NavGenome evolves small neural driving policies in a fixed-step 2D robotics simu
 
 | Task | Primary files | Focused tests |
 | --- | --- | --- |
+| Blueprint schema, parts, conversion, and bounded local storage | `src/garage/Blueprint.ts`, `BlueprintStorage.ts` | `src/tests/blueprint.test.ts` |
+| Garage workshop, manual input, and test track | `src/components/Garage.tsx`, `src/garage/Playground.ts`; `src/App.tsx` owns draft/navigation and confirms Lab handoff | `browser/garage.spec.ts` and `src/tests/playground.test.ts` |
+| Energy and episode evidence | `src/core/Energy.ts`, `Simulation.ts`; follow recorded results into `Benchmark.ts`, `ReplayDiagnostic.ts`, and `RobustReport.ts` | Core, robust-report, and benchmark-evidence tests |
 | Physics, collision, episode lifecycle | `src/core/Simulation.ts`, `Physics.ts`, `Collision.ts`, `types.ts` | `src/tests/core.test.ts` |
 | LiDAR/goal sensing, policy input | `src/sensors/LidarSensor.ts`, `GoalSensor.ts`; `src/controllers/NeuralNetwork.ts`, `NeuralController.ts` | `core.test.ts`, relevant `evolution.test.ts` cases |
 | Reactive/random policy baseline | `src/controllers/ReactiveController.ts`, `RandomController.ts`; `src/transfer/TransferSession.ts` | `core.test.ts`, `transfer-session.test.ts` |
@@ -51,6 +54,12 @@ The examples are in `public/examples/generalist-controller.json`; their loading 
 - `ReplayDiagnostic.ts` distinguishes exact results, bounded continuous roundoff, substantive/discrete mismatch, and incompatible evidence. CLI acceptance of roundoff is opt-in. Do not widen tolerances to make a mismatch disappear or promise bit-identical floating point across engines.
 - `Notebook.ts` caps saved reports at six and 512 KiB per browser origin. Quota/corruption errors must not silently evict evidence. A JSON export is the portable copy. Workspace departure cancels the active job but retains completed rows; stale worker responses must not resurrect cancelled work.
 - Keep browser modules free of direct Node-only imports. `src/core/CanonicalJson.ts` is environment-neutral; runtime-specific hashing belongs in its appropriate adapter. Browser integrity checks require a secure context (HTTPS or loopback).
+
+### Garage ownership boundaries
+
+Keep part options and their conversion in `Blueprint.ts`. The saved file contains validated choices only. Color, preview, and observer overlays never enter controller inputs. Preserve the frozen test robot when editing a draft. Manual and reactive input both reach `Simulation.step()`. Release manual keys on loss of focus and dispose scheduling with the scene. A lab handoff requires confirmation before replacing the population.
+
+Run `npx.cmd vitest run src/tests/blueprint.test.ts --maxWorkers=1` for storage and config changes. After a production build with the non-root base, run `npx.cmd playwright test browser/garage.spec.ts --workers=1` for the end-to-end workshop. The full headless gate exercises battery exhaustion through the CLI.
 
 ## Narrow verification commands
 
