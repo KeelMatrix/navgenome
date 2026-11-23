@@ -17,6 +17,7 @@ Options:
   --procedural-count    Procedural training layouts, 0–16 (2)
   --validation-count    Held-out layouts, 4–32 (4; all but one procedural)
   --steps               Fixed-step episode budget, 60–18000 (1500)
+  --battery               Battery capacity in simulation energy units, 0.1–10000 (100)
   --mutation-rate       Per-weight mutation probability, 0–1 (0.12)
   --mutation-sigma      Gaussian mutation standard deviation, 0–2 (0.25)
   --max-evaluations     Hard cap including validation/baselines, 1–1000000 (100000)
@@ -32,7 +33,7 @@ The replay course in a champion file is a default, not its complete training his
 export function parseRobustArguments(argv: string[]): RobustCliOptions {
   const options: RobustCliOptions = { config: createDefaultRobustConfig(), output: 'results/robust-training.json', championOutput: 'results/robust-champion.json', help: false };
   if (argv.length === 1 && argv[0] === '--help') return { ...options, help: true };
-  const allowed = new Set(['seed', 'population', 'generations', 'families', 'difficulty', 'procedural-count', 'validation-count', 'steps', 'mutation-rate', 'mutation-sigma', 'max-evaluations', 'output', 'champion-output']);
+  const allowed = new Set(['seed', 'population', 'generations', 'families', 'difficulty', 'procedural-count', 'validation-count', 'steps', 'battery', 'mutation-rate', 'mutation-sigma', 'max-evaluations', 'output', 'champion-output']);
   const values = new Map<string, string>();
   for (let i = 0; i < argv.length; i += 2) {
     const flag = argv[i]; const key = flag.slice(2); const value = argv[i + 1];
@@ -46,6 +47,7 @@ export function parseRobustArguments(argv: string[]): RobustCliOptions {
   c.evolution.seed = numeric('seed', c.evolution.seed);
   c.evolution.populationSize = numeric('population', c.evolution.populationSize);
   c.evolution.robot.maxSteps = numeric('steps', c.evolution.robot.maxSteps);
+  c.evolution.robot.batteryCapacity = numeric('battery', c.evolution.robot.batteryCapacity);
   c.evolution.mutationRate = numeric('mutation-rate', c.evolution.mutationRate);
   c.evolution.mutationSigma = numeric('mutation-sigma', c.evolution.mutationSigma);
   c.generations = numeric('generations', c.generations);

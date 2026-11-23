@@ -10,6 +10,7 @@ import { ReactiveController } from '../src/controllers/ReactiveController';
 import { COURSES, getCourse } from '../src/environments/Course';
 import { DEFAULT_CONFIG } from '../src/experiments/ExperimentConfig';
 import { EvolutionRunner } from '../src/evolution/EvolutionRunner';
+import { ENGINE_VERSION } from '../src/robust/CompletedEpisode';
 import { calculateFitness } from '../src/evolution/Fitness';
 
 const usage = 'Usage: npx tsx scripts/benchmark.ts [--course slalom] [--seed 42] [--population 60] [--generations 30] [--steps 1500] [--out results/benchmark.json]';
@@ -92,7 +93,7 @@ async function main(): Promise<void> {
   const last = runner.history[runner.history.length - 1];
   const activeEvaluationMs = runner.history.reduce((sum, generation) => sum + generation.durationMs, 0);
   const report = {
-    schemaVersion: 1, config, architecture: runner.architecture, generations,
+    schemaVersion: 2, engine: ENGINE_VERSION, config, architecture: runner.architecture, generations,
     determinism: { verified: true, sha256: digest, repeatSha256: repeatDigest, excludes: ['wall-clock timing and throughput'] },
     championReplayMatches: true, champion,
     training: { firstBest: first.best, finalBest: last.best, firstSuccessRate: first.successRate, finalSuccessRate: last.successRate,

@@ -4,7 +4,7 @@ Transfer lab compares a saved neural controller with the reactive and random bas
 
 ## Fair comparison
 
-The champion, reactive baseline, and random baseline run separate, genuine `Simulation` episodes. Every episode uses the same generated geometry, spawn pose, target, robot configuration, sensors, fixed timestep, and maximum step budget. A logical comparison step advances every unfinished episode once. A successful robot stops while other episodes continue toward their own termination conditions.
+The champion, reactive baseline, and random baseline run separate, genuine `Simulation` episodes. Every episode uses the same generated geometry, spawn pose, target, robot configuration, sensors, fixed timestep, and maximum step budget. A logical comparison step advances every unfinished episode once. Each episode stops on goal arrival, battery depletion, or the final budgeted step. Every policy starts with the same battery capacity. Its own sensor settings and wheel commands determine energy use.
 
 The robots share a drawing, not physical interactions: they do not collide with each other. Trails, sensor readings, wheel commands, and scores come from their actual simulation state.
 
@@ -42,7 +42,7 @@ This action-seed namespace is separate from environment generation and genetic r
 
 ## Interpreting results
 
-The bundled controller comes from a recorded 12-generation, population-40 experiment with evolution seed 42. Its selected generation-10 champion succeeded on all four training environments. On the four recorded independent holdouts, champion/reactive/random success rates were 25%/50%/0%; those measurements describe that report, not future Transfer lab runs. Provenance and the scientific-results hash are included with the example.
+The bundled controller comes from a recorded 12-generation, population-40 experiment with evolution seed 42. Its weights and training provenance come from the pre-battery engine. The bundled example pairs those weights with the explicit 100 EU battery. On engine v2 the solved medium example reaches the goal in 1,114 steps and uses 30.94 EU. The blocked example uses 39.74 EU and exhausts its 1,500-step budget. Provenance and the scientific-results hash are included with the example.
 
 Example outcomes are demonstration observations. Repeatedly inspecting layouts and choosing policies after seeing their scores turns those layouts into exploration data; they are no longer untouched holdouts for a later scientific claim. Reserve new environment seeds for final assessment with the headless robustness workflow.
 
@@ -72,7 +72,7 @@ A default single-layout comparison derives its action seed by XORing the layout 
 
 Select **Replay layout** on any completed row. Transfer lab opens the frozen scenario, including its controller, geometry, and random action seed. Run the comparison to verify all three outcomes, or pause and step through a failure. **Safe route** remains a geometric overlay for the viewer. Use **Export comparison** for that layout or return to **Benchmark** to export the full evidence.
 
-Benchmark JSON version 1 includes engine and generator versions, complete environment definitions and generated geometry, frozen controller and robot settings, per-layout random action seeds, raw completed outcomes, completion status, and a summary derived from those outcomes. The import limit is 1 MB. The importer bounds JSON depth, collection sizes, geometry generation, numerical values, and replay work. It reconstructs each environment and checks the supplied summary against the raw data.
+Benchmark JSON version 2 records battery capacity, energy used, energy remaining, and the termination reason alongside engine and generator versions, complete environment definitions and generated geometry, frozen controller and robot settings, per-layout random action seeds, raw completed outcomes, completion status, and a summary derived from those outcomes. Earlier benchmark formats are rejected. The import limit is 1 MB. The importer bounds JSON depth, collection sizes, geometry generation, numerical values, and replay work. It reconstructs each environment and checks the supplied summary against the raw data.
 
 Imported measurements stay labeled **Imported** until a replay recomputes that layout's outcomes. The SHA-256 integrity field detects changes to the canonical report. A fabricated report can have a valid hash, so use replay to verify its claims. The browser and CLI compare outcome values exactly. Numerical differences across JavaScript engines or versions can affect floating-point math and policy decisions. Rerun in the original runtime when exact equality is required.
 

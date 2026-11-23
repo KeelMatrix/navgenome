@@ -7,6 +7,7 @@ import { EvolutionRunner } from '../src/evolution/EvolutionRunner';
 import { Simulation } from '../src/core/Simulation';
 import { NeuralController } from '../src/controllers/NeuralController';
 import { getCourse } from '../src/environments/Course';
+import { ENGINE_VERSION } from '../src/robust/CompletedEpisode';
 import { calculateFitness } from '../src/evolution/Fitness';
 
 const HELP = `NavGenome — headless evolutionary experiments
@@ -57,7 +58,7 @@ async function main() {
     const simulation = new Simulation(getCourse(courseId, seed), controller.robot, new NeuralController(controller.genome, controller.architecture));
     while (!simulation.state.done) simulation.step();
     const result = simulation.result(); result.fitness = calculateFitness(result);
-    console.log(JSON.stringify({ mode: 'controller-evaluation', courseId, seed, training: controller.training, result }, null, 2));
+    console.log(JSON.stringify({ mode: 'controller-evaluation', engine: ENGINE_VERSION, courseId, seed, robot: controller.robot, training: controller.training, result }, null, 2));
     return;
   }
   const generations = args.generations ? Number(args.generations) : 30;
@@ -83,6 +84,6 @@ async function main() {
   await mkdir(dirname(output), { recursive: true });
   await writeFile(output, `${JSON.stringify(experimentFile(config, runner.generation, runner.history, runner.champion), null, 2)}\n`, 'utf8');
   const seconds = (performance.now() - started) / 1000;
-  console.log(JSON.stringify({ output, generations, evaluations: runner.totalEvaluations, physicsSteps: runner.totalSteps, wallSeconds: Number(seconds.toFixed(3)), evaluationsPerSecond: Number((runner.totalEvaluations / seconds).toFixed(1)), champion: { generation: runner.champion.generation, fitness: runner.champion.result.fitness, reachedGoal: replayResult.goalReached, timeToGoal: replayResult.timeToGoal }, replayVerified: true }, null, 2));
+  console.log(JSON.stringify({ output, generations, evaluations: runner.totalEvaluations, physicsSteps: runner.totalSteps, wallSeconds: Number(seconds.toFixed(3)), evaluationsPerSecond: Number((runner.totalEvaluations / seconds).toFixed(1)), champion: { generation: runner.champion.generation, result: replayResult }, replayVerified: true }, null, 2));
 }
 main().catch((error: unknown) => { console.error(`NavGenome: ${error instanceof Error ? error.message : String(error)}`); process.exitCode = 1; });

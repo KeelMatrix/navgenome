@@ -11,7 +11,7 @@ npm.cmd run robust-train -- --seed 42 --generations 12 --population 40 --difficu
 npm.cmd run robust-train -- --help
 ```
 
-The defaults use four training layouts: Open Field, built-in Slalom, and two procedural Slalom layouts. Every candidate sees the same four worlds, in the same order, in every generation. Each episode uses 1,500 fixed steps at 1/60 second unless the controller reaches the goal first. The default network is the existing 13 → 14 → 2 network with 226 parameters.
+The defaults use four training layouts: Open Field, built-in Slalom, and two procedural Slalom layouts. Every candidate sees the same four worlds, in the same order, in every generation. Each episode uses 1,500 fixed steps at 1/60 second unless goal arrival or battery exhaustion ends it earlier. The default network is the existing 13 → 14 → 2 network with 226 parameters.
 
 Training completes before assessment begins. Four held-out worlds contain three new procedural Slalom layouts and Narrow Passages, a built-in family excluded from training. Configuration supports more holdouts, always retaining at least three procedural worlds and one excluded built-in family. Environment seeds are unique across both datasets. Environment generation and genetic operators use separate seeded PRNG streams; random baselines use a third, SHA-256-derived seed domain.
 
@@ -26,6 +26,7 @@ Training completes before assessment begins. Four held-out worlds contain three 
 | `--difficulty` | `medium` | `easy`, `medium`, `hard` |
 | `--procedural-count` | 2 | 0–16; complete training suite must contain 2–20 layouts |
 | `--validation-count` | 4 | 4–32; all but one are procedural |
+| `--battery` | 100 simulation energy units | 0.1–10,000 |
 | `--steps` | 1,500 | 60–18,000 |
 | `--mutation-rate` | 0.12 | 0–1 |
 | `--mutation-sigma` | 0.25 | 0–2 |
@@ -57,7 +58,9 @@ Generation logs summarize the entire evaluated population. Their mean success ra
 
 Every baseline uses exactly the champion's sensors, physics, episode budget, and held-out worlds. Random controller seeds are stored per episode. Completion-time means include successful episodes only; failure-distance means include failures only. An empty group is `null`. Collision counts measure timesteps with blocked translation, not distinct impacts.
 
-## Recorded measurements
+## Historical measurements from engine v1
+
+These pre-battery results describe the original controller training run. The current engine measures energy and may terminate an episode earlier.
 
 Measured on Windows 10 with Node 26.7.0 on November 18, 2026. This is one seed and four held-out layouts, not a statistical estimate across runs.
 
@@ -93,13 +96,13 @@ fe348abb22f63f00de99ee004a1e7ea7076cbb51f15f60745e23964e52d21a29
 
 ## Reports, reconstruction, and browser replay
 
-The version-1 `navgenome-robust-report` has three parts: `scientific`, its `scientificHash`, and `performance.wallMs`. Scientific data includes complete environment definitions and accepted worlds, configuration, generator and engine versions, selection criteria, history, champion, all champion/baseline episode results, summaries, gaps, and exact work counts. Canonical JSON key ordering makes hashes independent of object insertion order. Timing and output paths do not enter the scientific hash.
+The version-2 `navgenome-robust-report` has three parts: `scientific`, its `scientificHash`, and `performance.wallMs`. Scientific data includes complete environment definitions and accepted worlds, configuration, generator and engine versions, selection criteria, history, champion, all champion/baseline episode results (including termination reason and energy used/remaining), summaries, gaps, and exact work counts. Canonical JSON key ordering makes hashes independent of object insertion order. Timing and output paths do not enter the scientific hash.
 
 `parseRobustReport` checks configuration, hash, exact environment reconstruction, dataset separation, architecture, robot settings, episode budgets and fitness, summary statistics, history, and counts. `instantiateEnvironment(definition)` reconstructs each recorded world without silently substituting another map. The parser verifies internal consistency; it is not a cryptographic attestation that an untrusted report was produced by an actual run. The saved configuration allows the experiment to be rerun independently.
 
-The champion uses the version-1 controller format. Its optional `training.provenance` records all training environment IDs, the aggregate score, the report hash, and `primaryCourseRole: "replay-default"`. `training.courseId` is only the browser's default replay course. `training.seed` is the evolution seed; the report contains the actual independent environment seeds. A browser replay with that default seed is a new single-course evaluation, so its fitness need not equal the stored aggregate.
+The champion uses the version-2 controller format. Its optional `training.provenance` records all training environment IDs, the aggregate score, the report hash, and `primaryCourseRole: "replay-default"`. `training.courseId` is only the browser's default replay course. `training.seed` is the evolution seed; the report contains the actual independent environment seeds. A browser replay with that default seed is a new single-course evaluation, so its fitness need not equal the stored aggregate.
 
-Use **Controller bench → Import** and select `results/robust-champion.json`. The app displays “Generalist · generation 10 · 4 training environments” and can replay the controller on any of the four supported built-in courses. The production browser import was verified; Slalom seed 42 reached the goal in 19.267 simulated seconds with fitness 1,118.324. The headless command produces the same result:
+Open **Controller bench → Import** and select `results/robust-champion.json` to replay a frozen controller with its recorded sensors and battery. To inspect its termination reason, energy and fitness on Slalom seed 42, run the headless evaluator.
 
 ```powershell
 npm.cmd run experiment -- --controller results/robust-champion.json --course slalom --seed 42
@@ -112,12 +115,10 @@ The Controller bench selects among the four built-in maps. [Transfer lab](TRANSF
 ```powershell
 npm.cmd run robust-train -- --seed 42 --generations 2 --population 4 --steps 120 --procedural-count 1 --difficulty easy --output results/robust-smoke-a.json --champion-output results/robust-smoke-a-champion.json
 npm.cmd run robust-train -- --seed 42 --generations 2 --population 4 --steps 120 --procedural-count 1 --difficulty easy --output results/robust-smoke-b.json --champion-output results/robust-smoke-b-champion.json
-$a = Get-Content results/robust-smoke-a.json -Raw | ConvertFrom-Json
-$b = Get-Content results/robust-smoke-b.json -Raw | ConvertFrom-Json
-$a.scientificHash -eq $b.scientificHash
+(Get-Content -Raw results/robust-smoke-a.json | ConvertFrom-Json).scientificHash -eq (Get-Content -Raw results/robust-smoke-b.json | ConvertFrom-Json).scientificHash
 ```
 
-Both recorded smoke runs returned `True` with hash `cc5da4876ea28dad753854d067801bb2b9f40201c2dccb2e230276b49834ad5e`. Each completed 36 episodes and 4,320 physics steps in under 0.1 seconds of measured training/assessment time, excluding process startup. Their short two-second episodes produced no successful champions; they verify integration and reproducibility, not learning quality.
+The comparison should return `True` for two runs in the same runtime. The 36-episode workload checks reproducibility.
 
 ## Limits and validation
 
