@@ -91,3 +91,55 @@ test('garage controls fit a narrow viewport and release keyboard input on focus 
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({path:info.outputPath('garage-narrow.png'),animations:'disabled'});
 });
+test('manual gate clearance and battery exhaustion depend on the frozen design', async ({ page }, info) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  await page.getByLabel('Battery pack').selectOption('light');
+  const contacts = page.locator('.garage-telemetry div').filter({ has: page.getByText('Contact steps', { exact: true }) }).locator('dd');
+  const observation = async () => ({
+    distance: parseFloat(await page.getByTestId('garage-distance').innerText()),
+    contacts: Number(await contacts.innerText()),
+    energy: parseFloat(await page.getByTestId('garage-energy').innerText()),
+    seconds: parseFloat(await page.getByTestId('garage-time').innerText()),
+  });
+
+  const straightDrive = async () => {
+    await button(page, 'Start test').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByLabel('Manual driving area')).toBeFocused();
+    await page.keyboard.down('ArrowUp');
+    await page.clock.runFor(1800);
+    return observation();
+  };
+
+  const compact = await straightDrive();
+  await page.keyboard.up('ArrowUp');
+  expect(compact.distance).toBeGreaterThan(130);
+  expect(compact.contacts).toBe(0);
+
+  await button(page, 'Reset test').focus();
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Body size').selectOption('wide');
+  const wide = await straightDrive();
+  expect(wide.distance).toBeLessThan(90);
+  expect(wide.contacts).toBeGreaterThan(0);
+  expect(wide.energy).toBeLessThan(18);
+
+  await page.clock.runFor(7500);
+  await page.keyboard.up('ArrowUp');
+  await expect(page.locator('.garage-yard-meta')).toContainText('Battery exhausted');
+  const exhausted = await observation();
+  expect(exhausted.energy).toBe(0);
+  expect(exhausted.distance).toBe(wide.distance);
+  expect(exhausted.contacts).toBeGreaterThan(wide.contacts);
+  await page.evaluate(() => {
+    let scheduled = 0;
+    const request = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = callback => { scheduled++; return request(callback); };
+    Object.defineProperty(window, 'garageFramesAfterCompletion', { get: () => scheduled });
+  });
+  await page.clock.runFor(200);
+  expect(await page.evaluate(() => Reflect.get(window, 'garageFramesAfterCompletion'))).toBe(0);
+  expect(await observation()).toEqual(exhausted);
+  await info.attach('straight-drive-measurements', { body: JSON.stringify({ compact, wide, exhausted }), contentType: 'application/json' });
+});
