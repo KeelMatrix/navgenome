@@ -37,6 +37,16 @@ describe('shared replay diagnostics', () => {
     }] });
   });
 
+  it('compares energy continuously and termination exactly', () => {
+    const recorded = fixture(1);
+    const measured = structuredClone(recorded);
+    measured.rows[0].results.champion.energyUsed += LIMIT / 2;
+    expect(diagnoseReplay(recorded, measured).comparison).toBe('within-roundoff');
+    measured.rows[0].results.champion.terminationReason = 'battery';
+    expect(diagnoseReplay(recorded, measured)).toMatchObject({ comparison: 'mismatch',
+      differences: expect.arrayContaining([expect.objectContaining({ field: 'terminationReason', allowance: 0 })]) });
+  });
+
   it('prioritizes discrete mismatches and caps the difference list', () => {
     const recorded = fixture();
     const measured = structuredClone(recorded);
@@ -62,6 +72,7 @@ describe('shared replay diagnostics', () => {
       copy => { copy.plan.scenarios[0].environment.world.spawn.x++; },
       copy => { copy.plan.scenarios[0].randomSeed++; },
       copy => { copy.plan.controller.robot.maxSteps++; },
+      copy => { copy.plan.controller.robot.batteryCapacity++; },
       copy => { copy.plan.controller.robot.lidarRange++; },
       copy => { copy.plan.controller.genome[0] += 0.1; },
       copy => { copy.rows[0].results.random.finalDistance = Infinity; },

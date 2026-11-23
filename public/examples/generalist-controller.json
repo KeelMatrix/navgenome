@@ -1,6 +1,6 @@
 {
   "format": "navgenome-controller",
-  "version": 1,
+  "version": 2,
   "architecture": {
     "inputs": 13,
     "hidden": 14,
@@ -16,7 +16,8 @@
     "lidarFov": 3.141592653589793,
     "goalSensing": true,
     "fixedDt": 0.016666666666666666,
-    "maxSteps": 1500
+    "maxSteps": 1500,
+    "batteryCapacity": 100
   },
   "genome": [
     0.5610768056845603,

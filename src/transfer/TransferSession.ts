@@ -1,3 +1,4 @@
+import { ENGINE_VERSION } from '../robust/CompletedEpisode';
 import { Simulation } from '../core/Simulation';
 import type { EvaluationResult, RobotConfig, RobotSnapshot } from '../core/types';
 import { NeuralController } from '../controllers/NeuralController';
@@ -20,7 +21,8 @@ export interface TransferPolicySnapshot {
 }
 export interface TransferComparisonReport {
   format: 'navgenome-transfer-comparison';
-  version: 1;
+  version: 2;
+  engine: typeof ENGINE_VERSION;
   environment: EnvironmentInstance;
   robotConfig: RobotConfig;
   randomSeed: number;
@@ -47,7 +49,8 @@ function sameJsonValue(left: unknown, right: unknown): boolean {
 function measuredDiagnosis(result: EvaluationResult, complete: boolean): string {
   if (result.goalReached) return `Goal reached in ${result.timeToGoal!.toFixed(2)} s; ${result.collisions} collision steps and ${result.stationarySteps} stationary steps.`;
   if (!complete) return `In progress: ${result.steps}/${result.maxSteps} steps, ${result.collisions} collision steps, ${result.stationarySteps} stationary steps. Score is provisional.`;
-  return `Step budget exhausted; goal remains ${result.finalDistance.toFixed(1)} units away. ${result.collisions} collision steps and ${result.stationarySteps} stationary steps.`;
+  const exhausted = result.terminationReason === 'battery' ? 'Battery depleted' : 'Step budget exhausted';
+  return `${exhausted}. The goal remains ${result.finalDistance.toFixed(1)} units away. ${result.collisions} collision steps and ${result.stationarySteps} stationary steps.`;
 }
 
 /** Independent episodes share one world and fixed-step budget; robots do not collide with each other. */
@@ -114,7 +117,7 @@ export class TransferSession {
   /** Results describe the current observations; incomplete comparisons are explicit. */
   report(): TransferComparisonReport {
     return {
-      format: 'navgenome-transfer-comparison', version: 1,
+      format: 'navgenome-transfer-comparison', version: 2, engine: ENGINE_VERSION,
       environment: structuredClone(this.environment), robotConfig: { ...this.robotConfig }, randomSeed: this.randomSeed,
       controller: this.controller ? structuredClone(this.controller) : null,
       complete: this.done, steps: this.steps,

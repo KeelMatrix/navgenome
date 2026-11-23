@@ -50,6 +50,27 @@ describe('frozen benchmark evidence', () => {
     expect(finishedRow(replay)).toEqual(report.rows[0]);
   });
 
+  it('preserves a depleted battery in every completed policy and rejects forged energy or a false ending', async () => {
+    const controller = fixture();
+    controller.robot.batteryCapacity = 0.1;
+    const runner = new BenchmarkRunner(createBenchmarkPlan(controller, 42, 'easy', 1));
+    const report = await createBenchmarkReport(runner.plan, finish(runner, 64), 'complete');
+    const parsed = await parseBenchmarkReport(JSON.stringify(report));
+    const session = scenarioSession(parsed.plan, 0);
+    session.step(64);
+    expect(finishedRow(session)).toEqual(parsed.rows[0]);
+    for (const result of Object.values(parsed.rows[0].results)) {
+      expect(result).toMatchObject({ terminationReason: 'battery', energyRemaining: 0, energyUsed: 0.1, goalReached: false });
+      expect(result.steps).toBeLessThan(result.maxSteps);
+    }
+    const corrupt = structuredClone(report);
+    corrupt.rows[0].results.random.terminationReason = 'step-budget';
+    await expect(parseBenchmarkReport(JSON.stringify(corrupt))).rejects.toThrow(/termination/);
+    corrupt.rows[0].results.random.terminationReason = 'battery';
+    corrupt.rows[0].results.random.energyUsed = 0;
+    await expect(parseBenchmarkReport(JSON.stringify(corrupt))).rejects.toThrow(/energy balance/);
+  });
+
   it('checks obstacle geometry independently of seed and refuses duplicate layouts', () => {
     const [a, b] = [1, 2].map(seed => instantiateEnvironment(createBuiltinDefinition('slalom', seed)));
     expect(a.definition.id).not.toBe(b.definition.id);
@@ -90,7 +111,7 @@ describe('frozen benchmark evidence', () => {
   it('calculates time only among successes and distance only among failures', () => {
     const runner = new BenchmarkRunner(createBenchmarkPlan(fixture(), 42, 'easy', 2));
     const rows = finish(runner, 120);
-    Object.assign(rows[0].results.champion, { goalReached: true, timeToGoal: 2, collisions: 4 });
+    Object.assign(rows[0].results.champion, { goalReached: true, terminationReason: 'goal', timeToGoal: 2, collisions: 4 });
     Object.assign(rows[1].results.champion, { goalReached: false, timeToGoal: null, finalDistance: 80, minDistance: 78, collisions: 10 });
     expect(summarizeBenchmark(rows).champion).toMatchObject({
       environmentCount: 2, successes: 1, successRate: 0.5, meanCompletionTime: 2,

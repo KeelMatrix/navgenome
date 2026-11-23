@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { canonicalScientificJson } from '../core/CanonicalJson';
 export { canonicalScientificJson } from '../core/CanonicalJson';
-import type { EvaluationResult, RobotConfig } from '../core/types';
+import type { RobotConfig } from '../core/types';
 import { ReactiveController } from '../controllers/ReactiveController';
 import { RandomController } from '../controllers/RandomController';
-import { calculateFitness } from '../evolution/Fitness';
+import { ENGINE_VERSION, parseCompletedEpisode } from './CompletedEpisode';
 import { parseController, type ControllerFile } from '../experiments/ExperimentStorage';
 import { instantiateEnvironment, parseEnvironmentDefinition } from '../environments/ProceduralCourse';
 import { aggregateEvaluation, evaluateController, evaluateGenome, summarizeEvaluations } from './Evaluation';
@@ -21,7 +21,7 @@ export interface RobustAssessment {
 export interface RobustScientificResults {
   configuration: RobustExperimentConfig;
   generatorVersion: 'slalom-v1';
-  engine: { physics: 'navgenome-fixed-step-v1'; controller: 'tanh-feedforward-v1'; randomBaselineSeedDomain: 'navgenome-validation-random-v1' };
+  engine: { physics: typeof ENGINE_VERSION; controller: 'tanh-feedforward-v1'; randomBaselineSeedDomain: 'navgenome-validation-random-v1' };
   aggregation: { formula: '0.7 * meanFitness + 0.3 * worstFitness'; meanWeight: 0.7; worstWeight: 0.3 };
   trainingEnvironments: EnvironmentInstance[];
   validationEnvironments: EnvironmentInstance[];
@@ -43,7 +43,7 @@ export interface RobustScientificResults {
   };
 }
 export interface RobustReport {
-  format: 'navgenome-robust-report'; version: 1;
+  format: 'navgenome-robust-report'; version: 2;
   scientific: RobustScientificResults;
   scientificHash: string;
   performance: { wallMs: number };
@@ -110,7 +110,7 @@ export function createRobustReport(configValue: RobustExperimentConfig, runner: 
   const validationEvaluations = assessment.validation.results.length, baselineEvaluations = assessment.baselines.reactive.results.length + assessment.baselines.random.results.length;
   const scientific: RobustScientificResults = clone({
     configuration, generatorVersion: 'slalom-v1',
-    engine: { physics: 'navgenome-fixed-step-v1', controller: 'tanh-feedforward-v1', randomBaselineSeedDomain: 'navgenome-validation-random-v1' },
+    engine: { physics: ENGINE_VERSION, controller: 'tanh-feedforward-v1', randomBaselineSeedDomain: 'navgenome-validation-random-v1' },
     aggregation: { formula: '0.7 * meanFitness + 0.3 * worstFitness', meanWeight: 0.7, worstWeight: 0.3 },
     trainingEnvironments: runner.trainingSuite, validationEnvironments: validationSuite,
     selection: { criterion: 'aggregate-training-fitness', validationExcluded: true, completedGenerations: configuration.generations },
@@ -130,7 +130,7 @@ export function createRobustReport(configValue: RobustExperimentConfig, runner: 
       totalPhysicsSteps: runner.totalSteps + validationPhysicsSteps + baselinePhysicsSteps,
     },
   } satisfies RobustScientificResults);
-  return { format: 'navgenome-robust-report', version: 1, scientific, scientificHash: digest(scientific), performance: { wallMs } };
+  return { format: 'navgenome-robust-report', version: 2, scientific, scientificHash: digest(scientific), performance: { wallMs } };
 }
 
 /** courseId is solely a browser replay default. Fitness remains the genuine aggregate training score. */
@@ -138,7 +138,7 @@ export function exportRobustChampion(report: RobustReport): ControllerFile {
   const { champion, configuration, trainingEnvironments } = report.scientific;
   if (scientificResultsHash(report) !== report.scientificHash) throw new Error('Report scientific hash mismatch.');
   return parseController({
-    format: 'navgenome-controller', version: 1, architecture: champion.architecture, robot: champion.robot, genome: champion.genome,
+    format: 'navgenome-controller', version: 2, architecture: champion.architecture, robot: champion.robot, genome: champion.genome,
     training: {
       courseId: configuration.evolution.courseId, seed: configuration.evolution.seed, generation: champion.generation, fitness: champion.evaluation.fitness,
       provenance: { kind: 'multi-environment', environmentIds: trainingEnvironments.map(environment => environment.definition.id), aggregateFitness: champion.evaluation.fitness, reportHash: report.scientificHash, primaryCourseRole: 'replay-default' },
@@ -173,21 +173,7 @@ function parseResults(value: unknown, environments: EnvironmentInstance[], robot
     keys(evaluation, random ? ['environmentId', 'result', 'controllerSeed'] : ['environmentId', 'result'], 'environment evaluation');
     const environment = environments[index]!;
     if (evaluation.environmentId !== environment.definition.id) throw new Error('Evaluation environment IDs/order do not match the declared suite.');
-    const raw = record(evaluation.result, 'episode result');
-    keys(raw, ['goalReached', 'timeToGoal', 'finalDistance', 'minDistance', 'startDistance', 'collisions', 'distanceTraveled', 'steps', 'maxSteps', 'stationarySteps', 'checkpointsReached', 'totalCheckpoints', 'fitness'], 'episode result');
-    if (typeof raw.goalReached !== 'boolean') throw new Error('Invalid goalReached flag.');
-    const steps = number(raw.steps, 'episode steps', 0, robot.maxSteps, true);
-    const result: EvaluationResult = {
-      goalReached: raw.goalReached, timeToGoal: raw.timeToGoal === null ? null : number(raw.timeToGoal, 'completion time', 0, robot.maxSteps * robot.fixedDt),
-      finalDistance: number(raw.finalDistance, 'final distance'), minDistance: number(raw.minDistance, 'minimum distance'), startDistance: number(raw.startDistance, 'start distance'),
-      collisions: number(raw.collisions, 'collisions', 0, steps, true), distanceTraveled: number(raw.distanceTraveled, 'travel distance'),
-      steps, maxSteps: number(raw.maxSteps, 'episode budget', robot.maxSteps, robot.maxSteps, true), stationarySteps: number(raw.stationarySteps, 'stationary steps', 0, steps, true),
-      checkpointsReached: number(raw.checkpointsReached, 'checkpoints reached', 0, environment.world.checkpoints.length, true), totalCheckpoints: number(raw.totalCheckpoints, 'total checkpoints', environment.world.checkpoints.length, environment.world.checkpoints.length, true), fitness: number(raw.fitness, 'fitness', -1e9, 1e9),
-    };
-    const start = Math.hypot(environment.world.goal.x - environment.world.spawn.x, environment.world.goal.y - environment.world.spawn.y);
-    if (result.startDistance !== start || result.minDistance > Math.min(result.startDistance, result.finalDistance) + 1e-9) throw new Error('Episode distances are inconsistent with the environment.');
-    if (result.goalReached !== (result.finalDistance <= environment.world.goal.radius) || (result.goalReached ? result.timeToGoal !== result.steps * robot.fixedDt : result.timeToGoal !== null || result.steps !== robot.maxSteps)) throw new Error('Episode outcome or completion time is inconsistent.');
-    if (result.fitness !== calculateFitness(result)) throw new Error('Episode fitness does not match the shared fitness function.');
+    const result = parseCompletedEpisode(evaluation.result, environment.world, robot);
     const parsed: EnvironmentEvaluation = { environmentId: environment.definition.id, result };
     if (random) { const seed = randomBaselineSeed(config, environment.definition.id); if (evaluation.controllerSeed !== seed) throw new Error('Random baseline seed does not match the independent seed domain.'); parsed.controllerSeed = seed; }
     return parsed;
@@ -199,14 +185,14 @@ export function parseRobustReport(value: unknown): RobustReport {
   if (typeof value === 'string') { if (value.length > 20_000_000) throw new Error('Robust report exceeds 20 MB limit.'); value = JSON.parse(value) as unknown; }
   const root = record(value, 'robust report');
   keys(root, ['format', 'version', 'scientific', 'scientificHash', 'performance'], 'robust report');
-  if (root.format !== 'navgenome-robust-report' || root.version !== 1) throw new Error('Unsupported robust report format or version.');
+  if (root.format !== 'navgenome-robust-report' || root.version !== 2) throw new Error('Unsupported robust report format or version.');
   const s = record(root.scientific, 'scientific results');
   keys(s, ['configuration', 'generatorVersion', 'engine', 'aggregation', 'trainingEnvironments', 'validationEnvironments', 'selection', 'history', 'champion', 'trainingStatistics', 'validation', 'baselines', 'generalization', 'counts'], 'scientific results');
   if (typeof root.scientificHash !== 'string' || !/^[a-f0-9]{64}$/.test(root.scientificHash) || digest(s) !== root.scientificHash) throw new Error('Report scientific hash mismatch.');
   const configuration = validateRobustConfig(s.configuration);
   same(configuration, s.configuration, 'Experiment configuration');
   same(s.generatorVersion, 'slalom-v1', 'Generator version');
-  same(s.engine, { physics: 'navgenome-fixed-step-v1', controller: 'tanh-feedforward-v1', randomBaselineSeedDomain: 'navgenome-validation-random-v1' }, 'Engine configuration');
+  same(s.engine, { physics: ENGINE_VERSION, controller: 'tanh-feedforward-v1', randomBaselineSeedDomain: 'navgenome-validation-random-v1' }, 'Engine configuration');
   same(s.aggregation, { formula: '0.7 * meanFitness + 0.3 * worstFitness', meanWeight: .7, worstWeight: .3 }, 'Aggregation definition');
   if (!Array.isArray(s.trainingEnvironments) || s.trainingEnvironments.length > 20 || !Array.isArray(s.validationEnvironments) || s.validationEnvironments.length > 32) throw new Error('Invalid environment suites.');
   const trainingEnvironments = s.trainingEnvironments.map(parseEnvironmentInstance), validationEnvironments = s.validationEnvironments.map(parseEnvironmentInstance);
@@ -220,7 +206,7 @@ export function parseRobustReport(value: unknown): RobustReport {
   const champ = record(s.champion, 'champion');
   keys(champ, ['id', 'genome', 'architecture', 'robot', 'generation', 'evaluation'], 'champion');
   if (typeof champ.id !== 'string' || champ.id.length < 1 || champ.id.length > 200) throw new Error('Invalid champion ID.');
-  const controller = parseController({ format: 'navgenome-controller', version: 1, genome: champ.genome, architecture: champ.architecture, robot: champ.robot, training: { courseId: configuration.evolution.courseId, seed: configuration.evolution.seed, generation: champ.generation, fitness: 0 } });
+  const controller = parseController({ format: 'navgenome-controller', version: 2, genome: champ.genome, architecture: champ.architecture, robot: champ.robot, training: { courseId: configuration.evolution.courseId, seed: configuration.evolution.seed, generation: champ.generation, fitness: 0 } });
   same(controller.robot, configuration.evolution.robot, 'Champion robot configuration');
   same(controller.architecture, { inputs: controller.robot.lidarCount + 4, hidden: configuration.evolution.hiddenSize, outputs: 2 }, 'Champion architecture');
   const championGeneration = number(champ.generation, 'champion generation', 1, configuration.generations, true);
@@ -265,5 +251,5 @@ export function parseRobustReport(value: unknown): RobustReport {
   const p = record(root.performance, 'performance'); keys(p, ['wallMs'], 'performance');
   const wallMs = number(p.wallMs, 'wall-clock runtime');
   const scientific: RobustScientificResults = { configuration, generatorVersion: 'slalom-v1', engine: s.engine as RobustScientificResults['engine'], aggregation: s.aggregation as RobustScientificResults['aggregation'], trainingEnvironments, validationEnvironments, selection: s.selection as RobustScientificResults['selection'], history, champion, trainingStatistics, validation, baselines, generalization, counts };
-  return { format: 'navgenome-robust-report', version: 1, scientific, scientificHash: root.scientificHash, performance: { wallMs } };
+  return { format: 'navgenome-robust-report', version: 2, scientific, scientificHash: root.scientificHash, performance: { wallMs } };
 }

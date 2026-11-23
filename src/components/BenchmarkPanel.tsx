@@ -41,9 +41,9 @@ interface Props {
 function Outcome({ result }: { result?: EvaluationResult }) {
   if (!result) return <>Incomplete</>;
   return <>
-    <strong>{result.goalReached ? 'Reached goal' : 'Budget exhausted'}</strong>
+    <strong>{result.goalReached ? 'Reached goal' : result.terminationReason === 'battery' ? 'Battery depleted' : 'Step budget exhausted'}</strong>
     <small>{result.goalReached ? result.timeToGoal!.toFixed(2) + ' s' : result.finalDistance.toFixed(1) + ' units from goal'}</small>
-    <small>{result.collisions} collision steps</small>
+    <small>{result.collisions} collision steps · {result.energyUsed.toFixed(2)} EU used</small>
   </>;
 }
 

@@ -5,9 +5,10 @@ import { POLICY_IDS, type BenchmarkPlan, type BenchmarkRow } from './Benchmark';
 
 export const BENCHMARK_ROUNDOFF_LIMIT = 1e-7;
 const MAX_DIFFERENCES = 8;
-const continuous = ['startDistance', 'minDistance', 'finalDistance', 'distanceTraveled', 'fitness'] as const;
-const discrete = ['goalReached', 'timeToGoal', 'steps', 'maxSteps', 'collisions', 'stationarySteps', 'checkpointsReached', 'totalCheckpoints'] as const;
-type Value = number | boolean | null;
+const continuous = ['startDistance', 'minDistance', 'finalDistance', 'distanceTraveled', 'fitness', 'energyUsed', 'energyRemaining'] as const;
+const counts = ['steps', 'maxSteps', 'collisions', 'stationarySteps', 'checkpointsReached', 'totalCheckpoints'] as const;
+const discrete = ['goalReached', 'timeToGoal', 'terminationReason', ...counts] as const;
+type Value = EvaluationResult[keyof EvaluationResult];
 
 export interface ReplayDifference {
   environmentId: string;
@@ -62,7 +63,8 @@ function validResult(result: EvaluationResult): boolean {
   return result && typeof result.goalReached === 'boolean'
     && (result.timeToGoal === null || Number.isFinite(result.timeToGoal))
     && continuous.every(field => Number.isFinite(result[field]))
-    && discrete.slice(2).every(field => Number.isInteger(result[field]));
+    && counts.every(field => Number.isInteger(result[field]))
+    && (result.terminationReason === 'goal' || result.terminationReason === 'battery' || result.terminationReason === 'step-budget');
 }
 
 /** Compares trusted, validated evidence or outcomes from the simulation. */

@@ -24,7 +24,8 @@ const config = (seed = 42): ExperimentConfig => ({ ...DEFAULT_CONFIG, seed, popu
 const episode = (fitness: number, changes: Partial<EvaluationResult> = {}): EvaluationResult => ({
   goalReached: false, timeToGoal: null, finalDistance: 100, minDistance: 100, startDistance: 100,
   collisions: 0, distanceTraveled: 0, steps: 60, maxSteps: 60, stationarySteps: 60,
-  checkpointsReached: 0, totalCheckpoints: 0, fitness, ...changes,
+  checkpointsReached: 0, totalCheckpoints: 0, energyRemaining: 98, energyUsed: 2,
+  terminationReason: changes.goalReached ? 'goal' : 'step-budget', fitness, ...changes,
 });
 const evaluations = (...scores: number[]): EnvironmentEvaluation[] => scores.map((score, index) => ({ environmentId: `environment-${index}`, result: episode(score) }));
 

@@ -13,7 +13,7 @@ import { TransferSession } from '../transfer/TransferSession';
 
 function controllerFile(maxSteps = 60): ControllerFile {
   const architecture = { inputs: 13, hidden: 2, outputs: 2 as const };
-  return { format: 'navgenome-controller', version: 1, architecture, robot: { ...DEFAULT_ROBOT, maxSteps },
+  return { format: 'navgenome-controller', version: 2, architecture, robot: { ...DEFAULT_ROBOT, maxSteps },
     genome: createGenome(architecture, new SeededRandom(123)), training: { courseId: 'slalom', seed: 123, generation: 2, fitness: 0,
       provenance: { kind: 'multi-environment', environmentIds: ['training-a', 'training-b'], aggregateFitness: 0, reportHash: 'a'.repeat(64), primaryCourseRole: 'replay-default' } } };
 }
@@ -76,6 +76,18 @@ describe('incremental transfer comparisons', () => {
     }
   });
 
+  it('labels a paused prefix and a battery-limited completion accurately', () => {
+    const session = new TransferSession(environment(), null, { ...DEFAULT_ROBOT, batteryCapacity: 0.1 });
+    expect(session.report().results.every(({ complete, result }) => !complete && result.terminationReason === null)).toBe(true);
+    session.step(60);
+    expect(session.report().complete).toBe(true);
+    for (const row of session.outcomes()) {
+      expect(row.result).toMatchObject({ terminationReason: 'battery', energyUsed: 0.1, energyRemaining: 0 });
+      expect(row.diagnosis).toContain('Battery depleted');
+      expect(row.result.steps).toBeLessThan(DEFAULT_ROBOT.maxSteps);
+    }
+  });
+
   it('includes only baseline policies without a champion and honors fallback settings', () => {
     const robot = { ...DEFAULT_ROBOT, maxSteps: 90 };
     const session = new TransferSession(environment(), null, robot);
@@ -106,7 +118,8 @@ describe('incremental transfer comparisons', () => {
     session.step(10);
     const partial = session.report();
     expect(partial.format).toBe('navgenome-transfer-comparison');
-    expect(partial.version).toBe(1);
+    expect(partial.version).toBe(2);
+    expect(partial.engine).toBe('navgenome-fixed-step-v2');
     expect(partial.complete).toBe(false);
     expect(partial.steps).toBe(10);
     for (const result of partial.results) {

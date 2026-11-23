@@ -2,7 +2,7 @@ import { canonicalScientificJson as canonical } from '../core/CanonicalJson';
 import { SeededRandom } from '../core/Random';
 import type { EvaluationResult, World } from '../core/types';
 import { createBuiltinDefinition, createProceduralDefinition, instantiateEnvironment, parseEnvironmentDefinition } from '../environments/ProceduralCourse';
-import { calculateFitness } from '../evolution/Fitness';
+import { ENGINE_VERSION, parseCompletedEpisode } from '../robust/CompletedEpisode';
 import { parseController, type ControllerFile } from '../experiments/ExperimentStorage';
 import { immutableCopy, summarizeEvaluations } from '../robust/Evaluation';
 import type { BuiltinCourseId, Difficulty, EnvironmentInstance, EvaluationStatistics } from '../robust/types';
@@ -11,7 +11,7 @@ import { TransferSession, type PolicyId } from '../transfer/TransferSession';
 export const MAX_LAYOUTS = 8;
 export const MAX_REPORT_BYTES = 1_000_000;
 export const POLICY_IDS = ['champion', 'reactive', 'random'] as const;
-export const ENGINE = 'navgenome-fixed-step-v1';
+export const ENGINE = ENGINE_VERSION;
 export type BenchmarkStatus = 'running' | 'complete' | 'cancelled' | 'failed';
 type Novelty = 'recorded-training-geometry' | 'outside-recorded-training-geometry' | 'unknown';
 
@@ -32,7 +32,7 @@ export interface BenchmarkRow {
 }
 export interface BenchmarkReport {
   format: 'navgenome-benchmark';
-  version: 1;
+  version: 2;
   engine: typeof ENGINE;
   purpose: 'exploratory';
   plan: BenchmarkPlan;
@@ -132,7 +132,7 @@ function parsePlan(value: unknown): BenchmarkPlan {
     const scenario = record(item);
     const saved = record(scenario.environment);
     const definition = parseEnvironmentDefinition(saved.definition);
-    // Version 1 supports only the default generation work bounds.
+    // This format supports only the default generation work bounds.
     const expected = createProceduralDefinition(definition.seed, difficulty, { robotRadius: controller.robot.radius });
     if (canonical(definition) !== canonical(expected)) throw new Error('Unsupported benchmark environment settings.');
     const environment = instantiateEnvironment(expected);
@@ -193,32 +193,7 @@ export class BenchmarkRunner {
 }
 
 function validateEpisode(value: unknown, plan: BenchmarkPlan, index: number): EvaluationResult {
-  const result = record(value) as unknown as EvaluationResult;
-  const { world } = plan.scenarios[index].environment;
-  const robot = plan.controller.robot;
-  const diagonal = Math.hypot(world.width, world.height);
-  const steps = uint(result.steps, robot.maxSteps, 'episode steps');
-  const bounded = (value: number, maximum: number) => typeof value === 'number' && value >= 0 && value <= maximum;
-  if (!bounded(result.startDistance, diagonal) || !bounded(result.minDistance, diagonal) || !bounded(result.finalDistance, diagonal)
-    || Math.abs(result.startDistance - Math.hypot(world.goal.x - world.spawn.x, world.goal.y - world.spawn.y)) > 1e-9
-    || !bounded(result.distanceTraveled, robot.maxWheelSpeed * robot.fixedDt * steps + 1e-7)
-    || typeof result.goalReached !== 'boolean' || result.goalReached !== (result.finalDistance <= world.goal.radius)
-    || (result.goalReached ? result.timeToGoal !== steps * robot.fixedDt : result.timeToGoal !== null || steps !== robot.maxSteps)
-    || result.maxSteps !== robot.maxSteps || result.totalCheckpoints !== world.checkpoints.length) {
-    throw new Error('Invalid completed benchmark episode.');
-  }
-  uint(result.collisions, steps, 'collision steps');
-  uint(result.stationarySteps, steps, 'stationary steps');
-  uint(result.checkpointsReached, world.checkpoints.length, 'checkpoint count');
-  if (!Number.isFinite(result.fitness) || Math.abs(calculateFitness(result) - result.fitness) > 1e-9) {
-    throw new Error('Invalid benchmark fitness.');
-  }
-  return {
-    goalReached: result.goalReached, timeToGoal: result.timeToGoal, steps, maxSteps: robot.maxSteps,
-    startDistance: result.startDistance, minDistance: result.minDistance, finalDistance: result.finalDistance,
-    collisions: result.collisions, distanceTraveled: result.distanceTraveled, stationarySteps: result.stationarySteps,
-    checkpointsReached: result.checkpointsReached, totalCheckpoints: result.totalCheckpoints, fitness: result.fitness,
-  };
+  return parseCompletedEpisode(value, plan.scenarios[index].environment.world, plan.controller.robot);
 }
 
 function validateShape(value: unknown): void {
@@ -240,7 +215,7 @@ async function integrity(payload: Omit<BenchmarkReport, 'integrity'>): Promise<s
 }
 
 export async function createBenchmarkReport(plan: BenchmarkPlan, rows: BenchmarkRow[], status: BenchmarkReport['status']): Promise<BenchmarkReport> {
-  const payload = { format: 'navgenome-benchmark', version: 1, engine: ENGINE, purpose: 'exploratory', plan, rows, status, summary: summarizeBenchmark(rows) } as const;
+  const payload = { format: 'navgenome-benchmark', version: 2, engine: ENGINE, purpose: 'exploratory', plan, rows, status, summary: summarizeBenchmark(rows) } as const;
   return { ...payload, integrity: await integrity(payload) };
 }
 
@@ -251,7 +226,7 @@ export async function parseBenchmarkReport(text: string): Promise<BenchmarkRepor
   const parsed: unknown = JSON.parse(text);
   validateShape(parsed);
   const source = record(parsed);
-  if (source.format !== 'navgenome-benchmark' || source.version !== 1 || source.engine !== ENGINE || source.purpose !== 'exploratory') {
+  if (source.format !== 'navgenome-benchmark' || source.version !== 2 || source.engine !== ENGINE || source.purpose !== 'exploratory') {
     throw new Error('Unsupported benchmark report version, engine, or purpose.');
   }
   const plan = parsePlan(source.plan);

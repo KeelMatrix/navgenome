@@ -109,6 +109,26 @@ describe('robust scientific reports and held-out assessment', () => {
     expect(Number.isFinite(simulation.result().finalDistance)).toBe(true);
   });
 
+  it('validates battery-limited training and held-out outcomes with the same contract', () => {
+    const settings = smokeConfig();
+    settings.evolution.robot.batteryCapacity = 0.1;
+    settings.generations = 1;
+    const worlds = createEnvironmentSuites(settings);
+    const training = new RobustEvolutionRunner(settings.evolution, worlds.training);
+    training.runGeneration();
+    const measured = assessChampion(settings, training, worlds.validation);
+    const evidence = createRobustReport(settings, training, worlds.validation, measured, 0);
+    const verified = parseRobustReport(evidence).scientific;
+    for (const episode of [...verified.champion.evaluation.results, ...verified.validation.results,
+      ...verified.baselines.reactive.results, ...verified.baselines.random.results]) {
+      expect(episode.result).toMatchObject({ terminationReason: 'battery', energyRemaining: 0, energyUsed: 0.1 });
+      expect(episode.result.steps).toBeLessThan(episode.result.maxSteps);
+    }
+    const corrupt = copy(evidence);
+    corrupt.scientific.baselines.reactive.results[0].result.terminationReason = 'step-budget';
+    expect(() => parseRobustReport(reseal(corrupt))).toThrow(/termination/);
+  });
+
   it('rejects incomplete training and mismatched configuration', () => {
     const unfinished = new RobustEvolutionRunner(config.evolution, suites.training);
     unfinished.runGeneration();

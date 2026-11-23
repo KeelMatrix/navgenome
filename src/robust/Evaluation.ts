@@ -40,7 +40,7 @@ function checkedResults(results: readonly EnvironmentEvaluation[]): EnvironmentE
     ids.add(entry.environmentId);
     const result = entry.result;
     const nonnegative = [result.finalDistance, result.minDistance, result.startDistance, result.collisions, result.distanceTraveled,
-      result.steps, result.maxSteps, result.stationarySteps, result.checkpointsReached, result.totalCheckpoints];
+      result.steps, result.maxSteps, result.stationarySteps, result.checkpointsReached, result.totalCheckpoints, result.energyRemaining, result.energyUsed];
     if (!Number.isFinite(result.fitness) || nonnegative.some(value => !Number.isFinite(value) || value < 0)) throw new Error(`Nonfinite or invalid evaluation for ${entry.environmentId}.`);
     const counters = [result.collisions, result.steps, result.maxSteps, result.stationarySteps, result.checkpointsReached, result.totalCheckpoints];
     if (typeof result.goalReached !== 'boolean' || counters.some(value => !Number.isInteger(value))
@@ -48,6 +48,8 @@ function checkedResults(results: readonly EnvironmentEvaluation[]): EnvironmentE
       || result.checkpointsReached > result.totalCheckpoints) throw new Error(`Inconsistent episode counters for ${entry.environmentId}.`);
     if (result.minDistance > Math.min(result.startDistance, result.finalDistance)) throw new Error(`Inconsistent minimum distance for ${entry.environmentId}.`);
     if (result.goalReached ? result.timeToGoal === null || !Number.isFinite(result.timeToGoal) || result.timeToGoal < 0 : result.timeToGoal !== null) throw new Error(`Invalid completion time for ${entry.environmentId}.`);
+    if (result.terminationReason !== (result.goalReached ? 'goal' : result.energyRemaining === 0 ? 'battery' : 'step-budget')
+      || (result.terminationReason === 'step-budget' && result.steps !== result.maxSteps)) throw new Error('Evaluation requires a completed episode with a consistent termination reason.');
     if (entry.controllerSeed !== undefined && (!Number.isInteger(entry.controllerSeed) || entry.controllerSeed < 0 || entry.controllerSeed > 0xffffffff)) throw new Error('Invalid controller seed.');
   }
   return results.map(entry => ({ ...entry, result: { ...entry.result } }));
