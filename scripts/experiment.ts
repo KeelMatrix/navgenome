@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { DEFAULT_CONFIG, cloneConfig } from '../src/experiments/ExperimentConfig';
 import { experimentFile, parseImport, validateConfig } from '../src/experiments/ExperimentStorage';
@@ -79,7 +80,7 @@ async function main() {
   const replay = new Simulation(runner.world, config.robot, new NeuralController(runner.champion.genome, runner.architecture));
   while (!replay.state.done) replay.step();
   const replayResult = replay.result(); replayResult.fitness = calculateFitness(replayResult);
-  if (replayResult.fitness !== runner.champion.result.fitness) throw new Error('Champion replay differs from training.');
+  if (!isDeepStrictEqual(replayResult, runner.champion.result)) throw new Error('Champion replay measurements differ from training.');
   const output = resolve(args.output ?? 'results/experiment.json');
   await mkdir(dirname(output), { recursive: true });
   await writeFile(output, `${JSON.stringify(experimentFile(config, runner.generation, runner.history, runner.champion), null, 2)}\n`, 'utf8');

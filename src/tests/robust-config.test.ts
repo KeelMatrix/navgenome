@@ -26,10 +26,11 @@ describe('robust configuration and dataset construction', () => {
     expect(() => validateRobustConfig({ ...config, trainingFamilies: ['open-field','slalom','maze','narrow-passages'] })).toThrow(/held-out/);
     expect(() => validateRobustConfig({ ...config, generator: { ...config.generator, robotRadius: 10 } })).toThrow(/collision radius/);
   });
-  it('rejects a robot larger than the built-in clearance before constructing the suite', () => {
+  it('validates fixed and generated worlds for a wide chassis before starting any evaluation', () => {
     const config = createDefaultRobustConfig();
-    config.evolution.robot.radius = 14; config.generator.robotRadius = 14;
-    expect(() => validateRobustConfig(config)).toThrow(/radius at most 13/);
+    config.evolution.robot.radius = 17; config.generator.robotRadius = 17;
+    const { training, validation } = createEnvironmentSuites(config);
+    expect([...training, ...validation].every(environment => environment.clearanceRadius === 21)).toBe(true);
   });
 });
 

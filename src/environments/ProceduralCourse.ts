@@ -107,13 +107,15 @@ function generateCandidate(definition: Extract<EnvironmentDefinition, { kind: 'p
   };
 }
 
-export function instantiateEnvironment(value: EnvironmentDefinition): EnvironmentInstance {
+export function instantiateEnvironment(value: EnvironmentDefinition, builtinRobotRadius = DEFAULT_GENERATION_PARAMETERS.robotRadius): EnvironmentInstance {
   const definition = parseEnvironmentDefinition(value);
   if (definition.kind === 'builtin') {
     const world = getCourse(definition.family, definition.seed);
-    const validation = validateReachability(world, DEFAULT_GENERATION_PARAMETERS);
-    if (!validation.reachable) throw new Error(`Built-in ${definition.id} failed reachability: ${validation.reason}`);
-    return { definition, world, attempts: 1, clearanceRadius: DEFAULT_GENERATION_PARAMETERS.robotRadius + DEFAULT_GENERATION_PARAMETERS.safetyMargin, reachable: true };
+    const robotRadius = number(builtinRobotRadius, 'Robot radius', 2, 30);
+    const options = { ...DEFAULT_GENERATION_PARAMETERS, robotRadius };
+    const validation = validateReachability(world, options);
+    if (!validation.reachable) throw new Error(`Built-in ${definition.id} failed clearance for robot radius ${robotRadius}: ${validation.reason}`);
+    return { definition, world, attempts: 1, clearanceRadius: robotRadius + options.safetyMargin, reachable: true };
   }
   const rng = new SeededRandom(definition.seed);
   let lastReason = '';

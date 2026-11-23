@@ -329,6 +329,16 @@ describe('neural and baseline controllers', () => {
     expect(() => new NeuralController([NaN], architecture)).toThrow();
   });
 
+  it('rejects an incompatible neural controller before the first physics or energy step', () => {
+    const original = createGenome(architecture, new SeededRandom(42));
+    const policy = new NeuralController(original, architecture);
+    expect(() => new Simulation(emptyWorld(), { ...DEFAULT_ROBOT, lidarCount: 5 }, policy)).toThrow(/scanner/);
+    const sim = new Simulation(emptyWorld(), DEFAULT_ROBOT, policy);
+    expect(sim.state.energyUsed).toBe(0);
+    sim.step();
+    expect(sim.state.steps).toBe(1);
+  });
+
   it('computes known hidden/output biases correctly', () => {
     const small: NetworkArchitecture = { inputs: 1, hidden: 1, outputs: 2 };
     const outputs = forward([2, 0.5, 3, 0.2, -1, -0.3], small, [0.25]);

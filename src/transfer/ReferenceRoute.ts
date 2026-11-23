@@ -15,7 +15,9 @@ export interface ReferenceRoute {
 
 /** Observer-only geometric reference. It is never an input to a controller. */
 export function createReferenceRoute(environment: EnvironmentInstance): ReferenceRoute {
-  const options = environment.definition.kind === 'procedural' ? environment.definition.parameters : DEFAULT_GENERATION_PARAMETERS;
+  const options = environment.definition.kind === 'procedural' ? environment.definition.parameters : {
+    ...DEFAULT_GENERATION_PARAMETERS, robotRadius: environment.clearanceRadius - DEFAULT_GENERATION_PARAMETERS.safetyMargin,
+  };
   const clearanceRadius = options.robotRadius + options.safetyMargin;
   const validation = validateReachability(environment.world, options);
   const metadata = { clearanceRadius, robotRadius: options.robotRadius, safetyMargin: options.safetyMargin };

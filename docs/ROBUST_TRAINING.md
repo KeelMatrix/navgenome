@@ -42,7 +42,7 @@ episodes = generations × population × trainingLayouts + 3 × validationLayouts
 
 The runner also checks its remaining episode budget before starting each generation. Work is sequential on one JavaScript thread; there is no worker pool, external model, GPU, GUI, or persistent training service. History is capped at 1,000 generations. Procedural retries are bounded and grid allocation is limited. Output paths are overwritten by a successful run; choose distinct paths to retain multiple experiments.
 
-The TypeScript configuration additionally exposes existing genetic settings and robot settings, plus world dimensions, safety margin, grid spacing, generation attempts, and independent dataset seeds. Robust suites accept robot radii up to 13 because built-in worlds are validated at that clearance; default radius is 9. Procedural clearance uses the configured radius plus margin. This bound does not change the original simulator's configuration range.
+The TypeScript configuration also exposes genetic and robot settings, world dimensions, safety margin, grid spacing, generation attempts, and independent dataset seeds. Each built-in world is checked at the selected robot radius plus four units of clearance. Procedural courses use the selected radius plus their configured margin. An obstructed course fails validation before training starts.
 
 ## Objective, selection, and statistics
 

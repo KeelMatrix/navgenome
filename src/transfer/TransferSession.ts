@@ -63,11 +63,11 @@ export class TransferSession {
   private logicalSteps = 0;
 
   constructor(environment: EnvironmentInstance, controller: ControllerFile | null, fallbackRobot: RobotConfig = DEFAULT_ROBOT, actionSeed?: number) {
-    const reconstructed = instantiateEnvironment(environment.definition);
-    if (!sameJsonValue(environment, reconstructed)) throw new Error('Transfer environment geometry or metadata does not match its reproducible definition.');
-    this.environment = immutableCopy(reconstructed);
     this.controller = controller === null ? null : immutableCopy(parseController(controller));
     this.robotConfig = immutableCopy(validateRobot(this.controller?.robot ?? fallbackRobot));
+    const reconstructed = instantiateEnvironment(environment.definition, this.robotConfig.radius);
+    if (!sameJsonValue(environment, reconstructed)) throw new Error('Transfer environment geometry or metadata does not match its reproducible definition and robot clearance.');
+    this.environment = immutableCopy(reconstructed);
     validateEvaluationSuite([this.environment], this.robotConfig);
     if (actionSeed !== undefined && (!Number.isInteger(actionSeed) || actionSeed < 0 || actionSeed > 0xffffffff)) {
       throw new Error('Random action seed must be an unsigned 32-bit integer.');

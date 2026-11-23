@@ -111,6 +111,8 @@ describe('robust scientific reports and held-out assessment', () => {
 
   it('validates battery-limited training and held-out outcomes with the same contract', () => {
     const settings = smokeConfig();
+    settings.evolution.robot.radius = 17;
+    settings.generator.robotRadius = 17;
     settings.evolution.robot.batteryCapacity = 0.1;
     settings.generations = 1;
     const worlds = createEnvironmentSuites(settings);

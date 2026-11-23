@@ -1,4 +1,4 @@
-import type { NetworkArchitecture, RobotAction, RobotController, RobotObservation } from '../core/types';
+import type { NetworkArchitecture, RobotAction, RobotController, RobotObservation, ScannerGeometry } from '../core/types';
 import { forward, genomeSize, observationVector } from './NeuralNetwork';
 
 export class NeuralController implements RobotController {
@@ -11,7 +11,9 @@ export class NeuralController implements RobotController {
     this.architecture = { ...architecture };
   }
 
-  reset(): void { /* This feedforward policy has no recurrent state. */ }
+  reset(scanner: ScannerGeometry): void {
+    if (this.architecture.inputs !== scanner.lidarCount + 4) throw new Error('Neural controller inputs do not match the configured scanner.');
+  }
   act(observation: RobotObservation): RobotAction {
     const [leftWheel, rightWheel] = forward(this.genome, this.architecture, observationVector(observation));
     return { leftWheel, rightWheel };

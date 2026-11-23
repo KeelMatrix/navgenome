@@ -159,9 +159,9 @@ const keys = (value: Record<string, unknown>, expected: string[], label: string)
 };
 const same = (left: unknown, right: unknown, label: string): void => { if (!equal(left, right)) throw new Error(`${label} does not match its underlying measurements.`); };
 
-function parseEnvironmentInstance(value: unknown): EnvironmentInstance {
+function parseEnvironmentInstance(value: unknown, robotRadius: number): EnvironmentInstance {
   const instance = record(value, 'environment instance');
-  const regenerated = instantiateEnvironment(parseEnvironmentDefinition(instance.definition));
+  const regenerated = instantiateEnvironment(parseEnvironmentDefinition(instance.definition), robotRadius);
   same(instance, regenerated, 'Environment geometry or metadata');
   return regenerated;
 }
@@ -195,7 +195,8 @@ export function parseRobustReport(value: unknown): RobustReport {
   same(s.engine, { physics: ENGINE_VERSION, controller: 'tanh-feedforward-v1', randomBaselineSeedDomain: 'navgenome-validation-random-v1' }, 'Engine configuration');
   same(s.aggregation, { formula: '0.7 * meanFitness + 0.3 * worstFitness', meanWeight: .7, worstWeight: .3 }, 'Aggregation definition');
   if (!Array.isArray(s.trainingEnvironments) || s.trainingEnvironments.length > 20 || !Array.isArray(s.validationEnvironments) || s.validationEnvironments.length > 32) throw new Error('Invalid environment suites.');
-  const trainingEnvironments = s.trainingEnvironments.map(parseEnvironmentInstance), validationEnvironments = s.validationEnvironments.map(parseEnvironmentInstance);
+  const reconstruct = (value: unknown) => parseEnvironmentInstance(value, configuration.evolution.robot.radius);
+  const trainingEnvironments = s.trainingEnvironments.map(reconstruct), validationEnvironments = s.validationEnvironments.map(reconstruct);
   requireSplit(configuration, trainingEnvironments, validationEnvironments);
   const configuredSuites = createEnvironmentSuites(configuration);
   same(trainingEnvironments, configuredSuites.training, 'Configured training environments');

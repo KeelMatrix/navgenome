@@ -50,6 +50,13 @@ describe('observer reference routes', () => {
     expect(route.length).toBe(Math.hypot(environment.world.goal.x - environment.world.spawn.x, environment.world.goal.y - environment.world.spawn.y));
   });
 
+  it('draws the actual certified footprint for a wide robot on a built-in course', () => {
+    const course = createBuiltinDefinition('open-field', 42);
+    const large = instantiateEnvironment(course, 17);
+    expect(large.world).toEqual(instantiateEnvironment(course).world);
+    expect(createReferenceRoute(large)).toMatchObject({ reachable: true, robotRadius: 17, clearanceRadius: 21 });
+  });
+
   it('reports failed validation with no fabricated route or length', () => {
     const environment = instantiateEnvironment(createBuiltinDefinition('open-field', 42));
     environment.world.obstacles.push({ kind: 'rect', x: 400, y: 0, width: 10, height: environment.world.height });
