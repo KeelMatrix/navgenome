@@ -69,6 +69,9 @@ describe('frozen benchmark evidence', () => {
     corrupt.rows[0].results.random.terminationReason = 'battery';
     corrupt.rows[0].results.random.energyUsed = 0;
     await expect(parseBenchmarkReport(JSON.stringify(corrupt))).rejects.toThrow(/energy balance/);
+    const impossible = structuredClone(report);
+    impossible.rows[0].results.random.steps = controller.robot.maxSteps;
+    await expect(parseBenchmarkReport(JSON.stringify(impossible))).rejects.toThrow(/energy balance/);
   });
 
   it('checks obstacle geometry independently of seed and refuses duplicate layouts', () => {

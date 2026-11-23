@@ -35,8 +35,11 @@ export function parseCompletedEpisode(value: unknown, world: World, robot: Robot
   // Repeated subtractions can accumulate at most one capacity-sized rounding unit per step.
   const slack = Number.EPSILON * robot.batteryCapacity * (steps + 1) * 2;
   const elapsed = steps * robot.fixedDt;
-  if (energyUsed !== robot.batteryCapacity - energyRemaining
-    || energyUsed < Math.min(robot.batteryCapacity, elapsed * energyRate(robot, 0, 0)) - slack
+  const idleRate = energyRate(robot, 0, 0);
+  const idleDrawBeforeLastStep = Math.max(0, steps - 1) * robot.fixedDt * idleRate;
+  if (idleDrawBeforeLastStep > robot.batteryCapacity + slack
+    || energyUsed !== robot.batteryCapacity - energyRemaining
+    || energyUsed < Math.min(robot.batteryCapacity, elapsed * idleRate) - slack
     || energyUsed > elapsed * energyRate(robot, 1, 1) + slack) throw new Error('Invalid episode energy balance.');
   if (typeof raw.fitness !== 'number' || !Number.isFinite(raw.fitness)) throw new Error('Invalid episode fitness.');
   const result: EvaluationResult = {
