@@ -41,16 +41,18 @@ describe('durable personal Garage', () => {
     const report = flight();
     await lib.saveRobot(validateBlueprint({...design,motor:'sprint'}));
     const id = await lib.saveFlight('First responder',report,flightId);
-    await lib.saveFlight('same live finish',report,flightId);
-    expect(lib.data.attempts).toHaveLength(1);
-    expect(lib.data.robots[0]).toMatchObject({currentRevision:1,blueprint:{motor:'sprint'}});
+    expect((await shelf(db)).data.robots[0]).toMatchObject({currentRevision:2,blueprint:design});
     expect(lib.data.attempts[0]).toMatchObject({id,robotId:design.id,revision:2,workflow:'mission',origin:'local'});
     await lib.saveRobot(validateBlueprint({...design,motor:'sprint',name:'Lark',finish:'indigo'}));
+    await lib.saveFlight('same live finish',report,flightId);
+    expect(lib.data.attempts).toHaveLength(1);
+    expect(lib.data.robots[0]).toMatchObject({currentRevision:1,blueprint:{motor:'sprint',name:'Lark',finish:'indigo'}});
     expect(lib.data.robots[0].revisions).toHaveLength(2);
     const clone = await lib.cloneRobot(design.id);
     expect(clone).not.toBe(design.id);
     expect(lib.data.robots[1].revisions).toHaveLength(1);
     await lib.deleteRobot(design.id);
+    await lib.saveFlight('duplicate while archived',report,flightId);
     expect(lib.data.robots[0].archived).toBe(true);
     const restored = await shelf(db);
     expect(restored.data.selectedRobotId).toBe(clone);
@@ -163,6 +165,9 @@ describe('durable personal Garage', () => {
     const broken = JSON.parse(b.export()); broken.attempts[0].revision = 2;
     expect(()=>b.previewImport(JSON.stringify(broken))).toThrow(/index/);
     expect(b.data.selectedRobotId).toBe(design.id);
+    const older = b.previewImport(a.export()), newest = b.previewImport(a.export());
+    await expect(b.adopt(older,'keep-both')).rejects.toThrow(/stale/);
+    await expect(b.adopt(newest,'keep-both')).resolves.toBeUndefined();
   });
 
   it('refuses full collections without evicting saved controllers or robot revisions', async () => {

@@ -33,8 +33,8 @@ function designLink(data: LibraryData, bp: Blueprint, edit: boolean): RobotLink 
   return {robotId:bp.id,revision};
 }
 function pin(data:LibraryData, name:string, value:MissionReport, origin:Origin, workflow:Workflow, id?:string): string {
+  checkItemSize(value,MAX_MISSION_REPORT_BYTES,'Attempt');
   const report = validateMissionReport(value);
-  checkItemSize(report,MAX_MISSION_REPORT_BYTES,'Attempt');
   const title = displayName(name);
   const prior = id ? data.attempts.find(a => a.id === id) :
     data.attempts.find(a => a.origin === origin && a.workflow === workflow && same(a.report,report));
@@ -55,7 +55,7 @@ export class PersonalLibrary {
   private readError = '';
   private unsaved: Pending | null = null;
   private readonly listeners = new Set<()=>void>();
-  private readonly previews = new WeakMap<ImportPreview,{base:LibraryData;merged:LibraryData}>();
+  private preview: {value:ImportPreview;base:LibraryData;merged:LibraryData} | null = null;
   constructor(private readonly store:LibraryStore = new IndexedGarageStore()) {}
   get data() { return this.view.data; }
   readonly snapshot = () => this.view;
@@ -187,9 +187,19 @@ export class PersonalLibrary {
   saveFlight(name:string,report:MissionReport,attemptId:string) {
     return this.change(data => {
       if (!/^[a-f0-9]{32}$/.test(attemptId)) throw new Error('Expected the completed campaign flight identifier.');
+      const alreadySaved = data.attempts.some(a => a.id === attemptId);
       const id = pin(data,name,report,'local','mission',attemptId);
-      const robot = data.robots.find(r => r.id === report.deployment.blueprint.id)!;
-      if (!robot.archived) data.selectedRobotId = robot.id;
+      // A new debrief save adopts the flown revision. Repeated save events
+      // must leave any subsequent design edits or archive operations intact.
+      if (!alreadySaved) {
+        const attempt = data.attempts.find(a => a.id === id)!;
+        const i = data.robots.findIndex(r => r.id === attempt.robotId);
+        const robot = data.robots[i];
+        if (!robot.archived) {
+          data.robots[i] = {...robot,blueprint:attempt.report.deployment.blueprint,currentRevision:attempt.revision};
+          data.selectedRobotId = robot.id;
+        }
+      }
       return id;
     });
   }
@@ -244,16 +254,16 @@ export class PersonalLibrary {
     const {data:merged,conflicts} = mergeLibrary(this.data,incoming);
     serializeLibrary(merged); // Include the receiver's byte/count limits in the preview.
     const preview = freezeTree({data:mergeLibrary(emptyData(),incoming).data,conflicts,revision:this.revision});
-    this.previews.set(preview,{base:this.data,merged:freezeTree(merged)});
+    this.preview = {value:preview,base:this.data,merged:freezeTree(merged)};
     return preview;
   }
   async adopt(preview:ImportPreview, resolve:'reject'|'keep-both') {
     this.writable();
-    const prepared = this.previews.get(preview);
-    if (!prepared || prepared.base !== this.data || preview.revision !== this.revision) throw new Error('This import preview is stale. Preview the file again.');
+    const prepared = this.preview;
+    if (!prepared || prepared.value !== preview || prepared.base !== this.data || preview.revision !== this.revision) throw new Error('This import preview is stale. Preview the file again.');
     if (resolve !== 'reject' && resolve !== 'keep-both') throw new Error('Choose how to resolve imported identities.');
     if (preview.conflicts.length && resolve !== 'keep-both') throw new Error('Conflicting IDs. Choose Keep both to give incoming records distinct IDs.');
     await this.commit({data:prepared.merged,json:serializeLibrary(prepared.merged)});
-    this.previews.delete(preview);
+    this.preview = null;
   }
 }

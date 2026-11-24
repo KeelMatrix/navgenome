@@ -54,7 +54,11 @@ export class IndexedGarageStore implements LibraryStore {
             tx.abort();
             return;
           }
-          store.put(next, KEY);
+          try { store.put(next, KEY); }
+          catch (e) {
+            reason = e instanceof Error ? e.message : 'Could not store the Garage collection.';
+            tx.abort();
+          }
         };
         tx.oncomplete = () => resolve();
         tx.onabort = () => reject(new Error(reason || tx.error?.message || 'Garage transaction interrupted.'));
