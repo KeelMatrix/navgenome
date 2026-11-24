@@ -1,183 +1,235 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BookOpen, Check, Flag, Pause, Play, Save } from 'lucide-react';
-import { ACTIVITIES, AcademySession, academyEarned, activityDefinition, prepareAcademy,
-  type AcademyOptions, type AcademyOutcome, type ActivityId, type LiveAcademyOutcome } from '../academy/Academy';
+import { ACTIVITIES, activityDefinition, prepareAcademy, type ActivityId, type LiveAcademyOutcome } from '../academy/Academy';
+import { AcademyDesk } from '../academy/AcademyDesk';
 import { academyFile } from '../academy/AcademyEvidence';
 import { downloadJson } from '../experiments/ExperimentStorage';
 import { CHASSIS, deriveDesign, type Blueprint } from '../garage/Blueprint';
 import { MAX_TRAINING_ARTIFACT_BYTES, parseTrainingArtifact, type TrainingArtifact } from '../missionTraining/TrainingArtifact';
 import { MissionRunner } from '../missions/MissionRunner';
 import { createMissionPlan, type MissionPlan } from '../missions/Plan';
-import { FINISH_COLORS } from './BlueprintPreview';
+import { startVisualPlayback } from '../rendering/VisualPlayback';
 import { AcademyResults } from './AcademyResults';
+import { AcademySetup } from './AcademySetup';
+import { FINISH_COLORS } from './BlueprintPreview';
 import { SimulationViewport } from './SimulationViewport';
 import './Academy.css';
 
-export interface AcademyProps {
-  draft:Blueprint; initialActivity?:ActivityId; completed:readonly ActivityId[]; onGarage:()=>void;
-  savedOutcome?:AcademyOutcome | null;
+interface AcademyProps {
+  draft:Blueprint; desk:AcademyDesk; completed:readonly ActivityId[]; onGarage:()=>void;
   onSave:(outcome:LiveAcademyOutcome)=>Promise<unknown>;
   onInspect?:(tasks:readonly MissionPlan[])=>void;
 }
-export function Academy(props:AcademyProps) {
-  const [selected,setSelected]=useState(props.savedOutcome?.activity ?? props.initialActivity ?? 'fit');
-  const [visit,refresh]=useReducer(n=>n+1,0);
-  const [archived,setArchived]=useState(props.savedOutcome ?? null);
-  function choose(id:ActivityId) { setSelected(id); setArchived(null); refresh(); }
-  return <div className="missions academy"><header className="mission-heading"><div>
-    <span className="mission-kicker"><BookOpen size={15}/> Engineering workshop</span><h1>Robotics Academy</h1></div>
-    <button className="button" onClick={props.onGarage}>Back to Garage</button></header>
-    <div className="academy-layout"><nav className="mission-card academy-navigation" aria-label="Academy activities">
-      {(['lesson','challenge'] as const).map(kind=><div key={kind}><h2>{kind==='lesson' ? 'Lessons' : 'Engineering challenges'}</h2>
-        {ACTIVITIES.filter(a=>a.kind===kind).map(a=><button key={a.id} className={a.id===selected ? 'chosen' : ''} aria-label={a.title}
-          aria-pressed={a.id===selected} onClick={()=>choose(a.id)}>{kind==='lesson'?<BookOpen size={15}/>:<Flag size={15}/>}
-          <span>{a.title}</span>{props.completed.includes(a.id)&& <Check size={15} aria-label="Earned locally"/>}</button>)}</div>)}
-    </nav>
-    <AcademyTrial key={visit} {...props} activity={selected} archived={archived}/></div>
-  </div>;
-}
-
-type State='ready'|'running'|'paused'|'finished'|'cancelled';
-function AcademyTrial({activity,archived,draft,onSave,onInspect,completed}:AcademyProps & {activity:ActivityId; archived:AcademyOutcome|null}) {
-  const def=activityDefinition(activity);
-  const mission=useMemo(()=>createMissionPlan(def.mission),[def]);
-  const neural=activity==='generalization'||activity==='mutation';
-  const [state,setState]=useState<State>('ready');
-  const archivedDesign = archived?.reports[0].deployment.blueprint;
-  const [options,setOptions]=useState<AcademyOptions>(() => {
-    if(!archived) return {};
-    const second=archived.reports[1]?.deployment;
-    const parent=archived.reports[0].deployment.controller;
-    return { chassis:archivedDesign?.chassis,fan:activity==='scan'?second.blueprint.fov as AcademyOptions['fan']:undefined,
-      motor:activity==='power'?second.blueprint.motor as AcademyOptions['motor']:undefined,
-      evaluationCase:activity==='generalization'&&parent.kind==='neural'?parent.training?.plan.evaluation.findIndex(p=>p.scenarioId===second.plan.scenarioId):undefined };
-  });
-  const [draftSource,setDraftSource]=useState<'recommended'|'draft'|'recorded'>(archivedDesign?'recorded':'recommended');
-  const [energyPart,setEnergyPart]=useState<Blueprint['battery']|'selected'>('selected');
-  const [motorPart,setMotorPart]=useState<Blueprint['motor']|'selected'>('selected');
-  const [seedText,setSeedText]=useState(String(archived?.mutationSeed??7));
-  const [example,setExample]=useState<TrainingArtifact|null>(null);
-  const [request,fetchAgain]=useReducer(n=>n+1,0);
-  const [error,setError]=useState(''),[loadError,setLoadError]=useState('');
-  const [result,setResult]=useState<AcademyOutcome|null>(archived),[persisted,setPersisted]=useState(!!archived);
-  const [saving,setSaving]=useState(false);
-  const [,paint]=useReducer(n=>n+1,0);
-  const job=useRef<AcademySession|null>(null), life=useRef(0);
-  const inspect=useRef(onInspect); inspect.current=onInspect;
-  const locked=state==='running'||state==='paused'||saving;
-  const showingArchive=!!archived && result===archived;
-  const source=draftSource==='recorded'&&archivedDesign?archivedDesign:draftSource==='recommended'?mission.recommended:draft;
-  const params=useMemo(()=>{
-    if (neural && !example) return { setup:null, error:'' };
+const message = (error:unknown) => error instanceof Error ? error.message : 'Could not run this experiment.';
+export function Academy({draft,desk,completed,onGarage,onSave,onInspect}:AcademyProps) {
+  useSyncExternalStore(desk.subscribe, desk.snapshot);
+  const activity = desk.activity, form = desk.draft, archive = desk.archive;
+  const def = activityDefinition(activity);
+  const mission = useMemo(() => createMissionPlan(def.mission), [def]);
+  const neural = activity === 'mutation' || activity === 'generalization';
+  const [example,setExample] = useState<TrainingArtifact|null>(null);
+  const [request,setRequest] = useState(0);
+  const [loadError,setLoadError] = useState('');
+  const [notice,setNotice] = useState('');
+  const [intent,setIntent] = useState<'start'|'discard'|null>(null);
+  const boundary = useRef<HTMLDivElement>(null), primary = useRef<HTMLButtonElement>(null);
+  const summary = useRef<HTMLDivElement>(null), wasPlaying = useRef(false);
+  const nextFocus = useRef<'setup'|'result'|null>(null);
+  const source = form.source === 'recorded' && form.recordedDesign ? form.recordedDesign : form.source === 'draft' ? draft : mission.recommended;
+  const prepared = useMemo(() => {
+    if (neural && !example) return {setup:null,error:''};
     try {
-      const design={...source,battery:energyPart==='selected'?source.battery:energyPart,motor:motorPart==='selected'?source.motor:motorPart};
-      const seed=/^\d{1,10}$/.test(seedText)?Number(seedText):Number.NaN;
-      return {setup:prepareAcademy(activity,{...options,example:example??undefined,mutationSeed:seed,design}),error:''};
-    } catch(e) {return {setup:null,error:e instanceof Error?e.message:'Could not prepare this experiment.'};}
-  },[activity,source,energyPart,motorPart,options,example,neural,seedText]);
-  useEffect(()=>{
-    if(!neural || showingArchive) return;
-    const abort=new AbortController();
+      const design = {...source, battery:form.trialBattery === 'selected' ? source.battery : form.trialBattery,
+        motor:form.trialMotor === 'selected' ? source.motor : form.trialMotor};
+      const mutationSeed = /^\d{1,10}$/.test(form.mutationSeed) ? Number(form.mutationSeed) : NaN;
+      return {setup:prepareAcademy(activity,{...form,design,mutationSeed,example:example ?? undefined}),error:''};
+    } catch (error) { return {setup:null,error:message(error)}; }
+  }, [activity,form,source,neural,example]);
+  const measured = desk.measured;
+  const unsaved = measured && measured.saveState !== 'saved' ? measured : null;
+  const saving = measured?.saveState === 'saving';
+  const selectedMeasured = measured?.outcome.activity === activity && !archive ? measured : null;
+  const owned = desk.locked ? desk.job : null;
+  const elsewhere = desk.job && !owned ? desk.job : null;
+  const retained = archive?.outcome ?? selectedMeasured?.outcome;
+  const active = owned?.session ?? (!archive && selectedMeasured?.draft === form ? selectedMeasured.session : null);
+  const setup = prepared.setup;
+  const reviewingArchive = archive?.draft === form;
+  const displayed = active?.runner.deployment ?? (reviewingArchive ? archive?.outcome.reports[0].deployment : undefined) ?? setup?.flights[0].deployment;
+  const field = displayed?.plan ?? mission;
+  const startSnapshot = useMemo(() => displayed && !active ? new MissionRunner(displayed).snapshot() : null, [displayed,active]);
+  const snap = active?.runner.snapshot() ?? startSnapshot;
+  const index = active?.runner.progress.index ?? 0;
+  const count = active?.setup.flights.length ?? setup?.flights.length ?? 1;
+  const runIndex = active?.flightIndex ?? 0;
+  const label = active?.setup.flights[runIndex].label ?? setup?.flights[0].label ?? archive?.outcome.labels[0];
+  const driver = displayed?.controller.kind === 'neural' ? 'Evolved neural driver' : 'Built-in reactive driver';
+  const previousPart = owned?.session.lastFinishedRun;
+  const inspect = useRef(onInspect); inspect.current = onInspect;
+  useEffect(() => {
+    if (!neural || example) return;
+    const abort = new AbortController();
     setLoadError('');
-    void (async()=>{
-      const response=await fetch(import.meta.env.BASE_URL+'examples/floodplain-training.json',{signal:abort.signal});
-      if(!response.ok) throw new Error('Recorded controller unavailable. Retry the download or choose a hardware lesson.');
-      const length=Number(response.headers.get('Content-Length'));
-      if(length>MAX_TRAINING_ARTIFACT_BYTES) throw new Error('Recorded controller exceeds the supported size.');
-      const text=await response.text();
-      if(!abort.signal.aborted) setExample(parseTrainingArtifact(text));
-    })().catch(e=>{if(!abort.signal.aborted)setLoadError(e instanceof Error?e.message:'Could not load the recorded controller.');});
-    return ()=>abort.abort();
-  },[neural,showingArchive,request]);
-  useEffect(()=>{
-    const plans=showingArchive?archived!.reports.map(r=>r.deployment.plan):params.setup?.flights.map(f=>f.deployment.plan);
-    if(plans) inspect.current?.(plans);
-  },[showingArchive,archived,params]);
-  useEffect(()=>()=>{ life.current++; job.current?.cancel(); },[]);
-  useEffect(()=>{
-    if(state!=='running'||!job.current)return;
-    const active=job.current;
-    let frame=0,alive=true;
-    function advance() {
-      if(!alive||active!==job.current)return;
-      if(document.hidden){setState('paused');return;}
-      try {
-        active.advance(16);
-        if(active.result){setResult(active.result);setState('finished');}
-        else {paint();frame=requestAnimationFrame(advance);}
-      }catch(e){active.cancel();setState('cancelled');setError(e instanceof Error?e.message:'Flight stopped. Retry the experiment.');}
+    void (async () => {
+      const response = await fetch(import.meta.env.BASE_URL + 'examples/floodplain-training.json', {signal:abort.signal});
+      if (!response.ok) throw new Error('Could not open the recorded Floodplain controller.');
+      if (Number(response.headers.get('Content-Length')) > MAX_TRAINING_ARTIFACT_BYTES) throw new Error('Recorded controller exceeds the size limit.');
+      const raw = await response.text();
+      if (!abort.signal.aborted) setExample(parseTrainingArtifact(raw));
+    })().catch(error => { if (!abort.signal.aborted) setLoadError(message(error)); });
+    return () => abort.abort();
+  }, [neural,example,request]);
+  useEffect(() => {
+    const plans = archive ? archive.outcome.reports.map(r => r.deployment.plan) : setup?.flights.map(f => f.deployment.plan);
+    if (plans) inspect.current?.(plans);
+  }, [archive,setup]);
+  useEffect(() => () => desk.leave(), [desk]);
+  useEffect(() => {
+    if (archive || (!desk.locked && desk.measured?.outcome.activity === desk.activity)) {
+      summary.current?.focus({preventScroll:true});
+      summary.current?.scrollIntoView({block:'start'});
     }
-    const visibility=()=>{if(document.hidden)setState('paused');};
-    frame=requestAnimationFrame(advance);
-    document.addEventListener('visibilitychange',visibility);
-    return ()=>{alive=false;cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',visibility);};
-  },[state]);
-  const previewDeployment=showingArchive?archived!.reports[0].deployment:params.setup?.flights[0].deployment;
-  const spawn=useMemo(()=>previewDeployment?new MissionRunner(previewDeployment).snapshot():null,[previewDeployment]);
-  const active=job.current,shown=active?.runner.deployment??previewDeployment;
-  const snap=active?.runner.snapshot()??spawn,index=active?.runner.progress.index??0;
-  const field=shown?.plan??mission;
-  function clear() {life.current++;job.current?.cancel();job.current=null;setResult(null);setState('ready');setPersisted(false);setError('');}
-  function start() {if(!params.setup)return;clear();job.current=new AcademySession(params.setup);setState('running');}
-  async function save() {
-    if(!job.current?.result || saving)return;
-    const token=life.current;
-    setSaving(true);setError('');
-    try{await onSave(job.current.result);if(token===life.current)setPersisted(true);}
-    catch(e){if(token===life.current)setError(e instanceof Error?e.message:'Save failed. Export this investigation and retry.');}
-    finally{if(token===life.current)setSaving(false);}
+  }, [desk,archive]);
+  useEffect(() => {
+    if (!owned || !desk.playing) return;
+    return startVisualPlayback({fixedDt:owned.session.runner.deployment.robot.fixedDt,speed:desk.speed,
+      onHidden:() => desk.pause(),advance:ticks => {
+        if (desk.job !== owned) return false;
+        try { return desk.advance(ticks); }
+        catch (error) { desk.cancel(); setNotice(message(error)); return false; }
+      }});
+  }, [desk,owned,desk.playing,desk.speed]);
+  useEffect(() => {
+    if (intent) boundary.current?.focus();
+  }, [intent]);
+  useEffect(() => {
+    if (nextFocus.current === 'result') { summary.current?.focus(); summary.current?.scrollIntoView({block:'start'}); }
+    else if (nextFocus.current === 'setup') primary.current?.focus();
+    nextFocus.current = null;
+  }, [desk.context]);
+  useEffect(() => {
+    if (wasPlaying.current && !desk.job && selectedMeasured?.saveState === 'unsaved') {
+      summary.current?.focus({preventScroll:true});
+    }
+    wasPlaying.current = desk.playing;
+  }, [desk.playing,desk.job,selectedMeasured]);
+  function choose(id:ActivityId, focus:'setup'|'result' = 'setup') {
+    if (id === activity && !archive && focus === 'setup') { primary.current?.focus(); return; }
+    nextFocus.current = focus;
+    setIntent(null); setNotice(''); desk.select(id);
   }
-  return <section className="academy-trial" aria-label={def.title+' experiment'}>
-    <header className="mission-card academy-brief"><div><span className="mission-kicker">{def.kind==='lesson'?'Lesson':'Engineering challenge'} · rules v1</span>
-      <h2>{def.title}</h2></div>{completed.includes(activity)&&<span className="academy-earned"><Check size={14}/> Earned locally</span>}
-      <p className="academy-question">{def.question}</p><p>{def.rule}</p></header>
-    <section className="mission-card academy-field" aria-label="Experiment field"><header><div><h3>{field.title}</h3>
-      <span>{field.scenarioId} · {shown?.blueprint.name??'Preflight'}</span></div>
-      <strong role="status">{showingArchive?'Frozen start':state==='running'?'Flying':state==='paused'?'Paused':state==='finished'?'Finished':state==='cancelled'?'Cancelled':'Preflight'}</strong></header>
-      <SimulationViewport world={field.world} robots={snap?[snap]:[]} robotConfig={shown?.robot??deriveDesign(mission.recommended).robot}
-        selectedId={snap?.state.id??null} onSelect={()=>{}} showSensors showTrails showLabels={false} showFootprint
-        robotColors={snap&&shown?{[snap.state.id]:FINISH_COLORS[shown.blueprint.finish]}:{}}
-        markers={field.objectives.map((o,i)=>({...o.region,label:o.id,symbol:String(i+1),status:i<index?'complete':i===index?'active':'waiting'}))}/>
-      <p>{active?active.setup.flights[active.flightIndex].label:'Starting position'} · tick {active?.runner.steps??0} / {field.maxSteps}
-        {active && ' · '+index+'/'+field.objectives.length+' objectives · '+snap!.state.energyRemaining.toFixed(2)+' EU left'}</p>
-    </section>
-    {!showingArchive && <section className="mission-card academy-controls"><h3>Experiment setup</h3>
-      <div className="academy-fields">
-        {activity==='fit'&&<label>Trial chassis<select disabled={locked} value={options.chassis??'compact'} onChange={e=>{clear();setOptions({...options,chassis:e.target.value as Blueprint['chassis']});}}>
-          {Object.entries(CHASSIS).map(([key,c])=><option key={key} value={key}>{key} · {2*c.radius} units wide</option>)}</select></label>}
-        {activity==='scan'&&<label>Test scanner fan<select disabled={locked} value={options.fan??270} onChange={e=>{clear();setOptions({...options,fan:Number(e.target.value) as 180|270|360});}}>
-          {[180,270,360].map(f=><option key={f}>{f}</option>)}</select></label>}
-        {activity==='power'&&<label>Test motor<select disabled={locked} value={options.motor??'sprint'} onChange={e=>{clear();setOptions({...options,motor:e.target.value as 'balanced'|'sprint'});}}>
-          <option>balanced</option><option>sprint</option></select></label>}
-        {activity==='mutation'&&<label>Mutation seed<input type="number" disabled={locked} value={seedText} min={0} max={4294967295} onChange={e=>{clear();setSeedText(e.target.value);}}/></label>}
-        {activity==='generalization'&&<label>Published evaluation field<select disabled={locked} value={options.evaluationCase??1} onChange={e=>{clear();setOptions({...options,evaluationCase:Number(e.target.value)});}}>
-          {example?.plan.evaluation.map((p,i)=><option value={i} key={p.scenarioId}>{p.scenarioId}</option>)}</select></label>}
-        {def.kind==='challenge'&&<><label>Challenge robot<select disabled={locked} value={draftSource} onChange={e=>{clear();setDraftSource(e.target.value as typeof draftSource);setEnergyPart('selected');setMotorPart('selected');}}>
-          {archivedDesign&&<option value="recorded">{archivedDesign.name} · recorded revision</option>}
-          <option value="recommended">{mission.recommended.name} · recommended</option><option value="draft">{draft.name} · Garage draft</option></select></label>
-          <label>Trial battery<select disabled={locked} value={energyPart} onChange={e=>{clear();setEnergyPart(e.target.value as typeof energyPart);}}><option value="selected">Fitted · {source.battery}</option>
-            {['light','standard','extended'].map(b=><option key={b}>{b}</option>)}</select></label>
-          <label>Trial motor<select disabled={locked} value={motorPart} onChange={e=>{clear();setMotorPart(e.target.value as typeof motorPart);}}><option value="selected">Fitted · {source.motor}</option>
-            {['eco','balanced','sprint'].map(m=><option key={m}>{m}</option>)}</select></label></>}
-      </div>
-      {activity==='fit'&&<p>Opening 24 u · trial body {CHASSIS[options.chassis??'compact'].radius*2} u wide. Clearance checks every required leg for this body.</p>}
-      {neural&&!example&&!loadError&&<p role="status">Loading recorded seed-1 Floodplain controller…</p>}
-      {loadError&&<p role="alert">{loadError} <button className="button" onClick={fetchAgain}>Reload teaching controller</button></p>}
-      {params.error&&<p role="alert">{params.error}</p>}
-      {params.setup&&<p>{params.setup.flights.length} autonomous {params.setup.flights.length===1?'flight':'flights'} · up to {params.setup.flights.reduce((s,f)=>s+f.deployment.plan.maxSteps,0).toLocaleString()} physics ticks · {neural?'serialized neural weights':'sensor-only reactive controller'}.</p>}
-      <div className="mission-actions">
-        <button className="button button-primary" disabled={!params.setup||saving} onClick={state==='running'?()=>setState('paused'):state==='paused'?()=>setState('running'):start}>
-          {state==='running'?<Pause size={15}/>:<Play size={15}/>}
-          {state==='running'?'Pause experiment':state==='paused'?'Resume experiment':result||state==='cancelled'?'Retry experiment':'Run experiment'}</button>
-        {(state==='running'||state==='paused')&&<button className="button" onClick={()=>{job.current?.cancel();setState('cancelled');}}>Cancel experiment</button>}
-      </div>{state==='cancelled'&&<p>Trial stopped. Completed evidence requires finishing this experiment.</p>}
-    </section>}
-    {result&&<><AcademyResults outcome={result} observed={active?.observations} archived={showingArchive}/>
-      <section className="mission-card academy-save"><p>{showingArchive?'Retained flight measurements. Replaying these flights preserves the original record.':persisted?
-        'Investigation saved in Personal Garage.':academyEarned(result)?'Target met. Save the investigation to retain its flights and local milestone.':'Save this attempt to revisit its unfinished objective or try another design.'}</p>
-      <div className="mission-actions">{showingArchive?<button className="button button-primary" onClick={clear}>Set up another experiment</button>:
-        <button className="button button-primary" disabled={persisted||saving} onClick={()=>void save()}><Save size={14}/>{saving?'Saving investigation…':persisted?'Investigation saved':'Save investigation'}</button>}
-        <button className="button" onClick={()=>downloadJson(academyFile(result),'academy-'+activity+'.json')}>Export investigation</button></div></section></>}
-    {error&&<p className="mission-warning" role="alert">{error}</p>}
-  </section>;
+  function start() {
+    if (!setup) return;
+    setIntent(null); setNotice(''); desk.start(setup);
+    primary.current?.focus({preventScroll:true});
+  }
+  function requestStart() {
+    if (owned) { if (desk.playing) desk.pause(); else desk.resume(); }
+    else if (unsaved || elsewhere) setIntent('start');
+    else start();
+  }
+  function next() {
+    const following = ACTIVITIES[ACTIVITIES.findIndex(a => a.id === activity) + 1];
+    if (following) choose(following.id); else onGarage();
+  }
+  async function save(follow?:'next'|'run') {
+    if (!measured) return;
+    const context = desk.context;
+    if (!await desk.save(measured,onSave) || desk.context !== context) return;
+    if (follow === 'next') next();
+    if (follow === 'run') { if (elsewhere) desk.cancel(); start(); }
+  }
+  function discard() {
+    if (unsaved && !desk.discard(unsaved)) return;
+    if (intent === 'start') { if (elsewhere) desk.cancel(); start(); }
+    else { setIntent(null); primary.current?.focus(); }
+  }
+  const saveLabel = saving ? 'Saving…' : measured?.saveError ? 'Retry save' : 'Save result and robot';
+  function focusSetup() { document.querySelector<HTMLElement>('#academy-setup select, #academy-setup input')?.focus(); }
+  const actions = retained && <div className="academy-result-actions">
+    <p><strong>{archive ? (archive.origin === 'imported' ? 'Imported comparison' : archive.origin === 'example' ? 'Recorded example' : 'Saved in your Garage')
+      : measured?.saveState === 'saved' ? 'Saved in your Garage' : saving ? 'Saving to Garage…' : 'Unsaved result · kept in this tab'}</strong>
+      {' · '}{retained.reports.at(-1)!.deployment.blueprint.name} · {activityDefinition(retained.activity).title}</p>
+    <div className="mission-actions">
+      {!archive && measured?.saveState !== 'saved' ? <>
+        <button className="button button-primary" disabled={saving} onClick={() => void save()}><Save size={14}/>{saveLabel}</button>
+        <button className="button" disabled={saving} onClick={() => void save('next')}>Save and continue</button></> :
+        <button className="button button-primary" onClick={next}>Continue to next activity</button>}
+      <button className="button" onClick={() => downloadJson(academyFile(retained),'academy-'+retained.activity+'.json')}>Export result</button>
+      <button className="button" onClick={focusSetup}>Change setup</button>
+      {!archive && unsaved && <button className="button" disabled={saving} onClick={() => { setIntent('discard'); }}>Discard result</button>}
+    </div>
+    {measured?.saveError && !archive && <p role="alert">{measured.saveError} Your measured result is still available to export.</p>}
+  </div>;
+  const stage = reviewingArchive ? 'Saved comparison' : owned ? desk.playing ? 'Running' : 'Paused' : active ? 'Finished' : 'Ready check';
+  const resultView = retained && !owned && <div ref={summary} tabIndex={-1} id="academy-result">
+    <AcademyResults key={archive ? 'saved-'+archive.key : 'measured-'+selectedMeasured?.key} outcome={retained} observed={archive ? undefined : selectedMeasured?.session.observations}
+      archived={!!archive} previous={archive ? undefined : selectedMeasured?.previous} actions={actions}/>
+  </div>;
+  return <div className="missions academy"><header className="mission-heading"><h1>Robotics Academy</h1>
+    <button className="button" onClick={onGarage}>Back to Garage</button></header>
+    <div className="academy-layout"><nav className="mission-card academy-navigation" aria-label="Academy activities">
+      {(['lesson','challenge'] as const).map(kind => <div key={kind}><h2>{kind === 'lesson' ? 'Lessons' : 'Engineering challenges'}</h2>
+        {ACTIVITIES.filter(a => a.kind === kind).map(a => <button key={a.id} className={a.id === activity ? 'chosen' : ''}
+          aria-label={a.title} aria-pressed={a.id === activity} onClick={() => choose(a.id)}>
+          {kind === 'lesson' ? <BookOpen size={15}/> : <Flag size={15}/>}<span>{a.title}</span>{completed.includes(a.id) && <Check size={15} aria-label="Earned locally"/>}</button>)}</div>)}
+    </nav>
+    <section className="academy-trial" aria-label={def.title+' experiment'}>
+      <label className="academy-mobile-nav">Choose activity<select value={activity} onChange={e => choose(e.target.value as ActivityId)}>
+        {ACTIVITIES.map(a => <option key={a.id} value={a.id}>{a.title}{completed.includes(a.id) ? ' · completed' : ''}</option>)}</select></label>
+      <header className="academy-brief"><div><h2>{def.title}</h2><p className="academy-question">{def.question}</p></div>
+        {completed.includes(activity) && <span className="academy-earned"><Check size={14}/> Earned here</span>}</header>
+      {unsaved && (unsaved.outcome.activity !== activity || archive) && <section className="academy-held mission-card">
+        <strong>{activityDefinition(unsaved.outcome.activity).title} · {saving ? 'saving' : 'unsaved result kept in this tab'}</strong>
+        <button className="button" onClick={() => choose(unsaved.outcome.activity,'result')}>Return to measured result</button></section>}
+      {elsewhere && <section className="academy-held mission-card"><strong>Paused run · {activityDefinition(elsewhere.session.setup.activity).title}</strong>
+        <button className="button" onClick={() => choose(elsewhere.session.setup.activity)}>Return to paused run</button>
+        <button className="button" onClick={() => desk.cancel()}>Cancel paused run</button></section>}
+      {archive && resultView}
+      {!owned && <section className="mission-card academy-controls" id="academy-setup"><h3>{retained ? 'Set up your next run' : 'Choose your setup'}</h3>
+        <AcademySetup activity={activity} value={form} source={source} garage={draft} recommended={mission.recommended} example={example}
+          edit={change => { setIntent(null); setNotice(''); desk.edit(change); }}/>
+        {activity === 'fit' && <p>{CHASSIS[form.chassis].radius*2}-unit body · 24-unit opening</p>}
+        {neural && !example && !loadError && <p role="status">Opening the recorded driving program…</p>}
+        {loadError && neural && <p role="alert">{loadError} <button className="button" onClick={() => setRequest(n => n+1)}>Retry download</button></p>}
+        {prepared.error && <p role="alert">{prepared.error}</p>}
+        <details><summary>Run conditions</summary><p>{def.rule}</p><p>{field.scenarioId} · rules v1 · {driver} · {field.maxSteps} ticks per run
+          {displayed && ' ('+(field.maxSteps*displayed.robot.fixedDt).toFixed(1)+' s)'}.</p>
+          <p>Controller means driving program. The built-in reactive driver steers using its sensors. Neural drivers use the weights selected during training.</p></details>
+      </section>}
+      <section className="mission-card academy-field" aria-label="Experiment field">
+        <header><div><strong>{field.title} · {displayed?.blueprint.name ?? mission.recommended.name}</strong>
+          <p>{count > 1 ? 'Run '+(runIndex+1)+' of '+count+' · ' : ''}{label ?? driver}</p></div>
+          <strong role="status" className="academy-run-state">{stage}</strong></header>
+        <div className="academy-drive"><div className="mission-actions">
+          <button ref={primary} className="button button-primary" disabled={(!setup && !owned) || saving} onClick={requestStart}>
+            {desk.playing && owned ? <Pause size={15}/> : <Play size={15}/>}
+            {owned ? desk.playing ? 'Pause experiment' : 'Resume experiment' : 'Run experiment'}</button>
+          <label>Playback speed<select value={desk.speed} onChange={e => desk.setSpeed(Number(e.target.value))}>
+            <option value={1}>1× · Real time</option><option value={4}>4×</option><option value={8}>8× · Fast</option></select></label>
+          {owned && <button className="button" onClick={() => { desk.cancel(); setNotice('Run cancelled.'); }}>Cancel experiment</button>}
+        </div><p className="academy-objective"><strong>{index >= field.objectives.length ? 'All targets reached' : 'Target '+(index+1)+' of '+field.objectives.length}</strong>
+          {index < field.objectives.length && ' · '+field.objectives[index].label}</p></div>
+        <SimulationViewport world={field.world} robots={snap ? [snap] : []} robotConfig={displayed?.robot ?? deriveDesign(mission.recommended).robot}
+          selectedId={snap?.state.id ?? null} onSelect={() => {}} showSensors showTrails showLabels={false} showFootprint
+          robotColors={snap && displayed ? {[snap.state.id]:FINISH_COLORS[displayed.blueprint.finish]} : {}}
+          markers={field.objectives.map((o,i) => ({...o.region,label:o.id,symbol:String(i+1),status:i<index?'complete':i===index?'active':'waiting'}))}/>
+        <div className="academy-readout"><span>{((active?.runner.steps ?? 0)*(displayed?.robot.fixedDt ?? 0)).toFixed(1)} s</span>
+          <span>{snap?.state.energyRemaining.toFixed(1) ?? '—'} energy left</span>
+          <span>{snap?.state.collisions ?? 0} contact steps</span>
+          {previousPart && runIndex > 0 && <span>Previous run · {previousPart.status} in {previousPart.summary.elapsedSeconds.toFixed(1)} s</span>}</div>
+        {retained && !owned && <p className="academy-field-outcome"><strong>{archive ? 'Recorded result' : 'Measured result'}</strong>
+          {' · '}{retained.reports.filter(r => r.status === 'completed').length}/{retained.reports.length} runs completed
+          {' · '}{archive || measured?.saveState === 'saved' ? 'Saved' : 'Unsaved'} <a href="#academy-result">Review result</a></p>}
+      </section>
+      {intent && <div ref={boundary} className="mission-card academy-decision" tabIndex={-1} role="group" aria-label="Resolve earlier work">
+        <h3>{unsaved ? 'Keep the measured result?' : 'End the paused run?'}</h3>
+        <p>{unsaved ? activityDefinition(unsaved.outcome.activity).title+' has an unsaved result. Choose what to keep before replacing it.' : 'Starting this experiment will cancel the paused run.'}
+          {unsaved && elsewhere && intent === 'start' && ' Starting this experiment will also end the paused run.'}</p>
+        <div className="mission-actions">{unsaved && intent === 'start' && <button className="button button-primary" disabled={saving} onClick={() => void save('run')}>Save and run</button>}
+          <button className="button" disabled={saving} onClick={discard}>{intent === 'discard' ? 'Confirm discard' : unsaved ? 'Discard and run' : 'Cancel and run'}</button>
+          <button className="button" disabled={saving} onClick={() => { setIntent(null); primary.current?.focus(); }}>{unsaved ? 'Keep result' : 'Keep paused run'}</button></div></div>}
+      {notice && <p role="status">{notice}</p>}
+      {!archive && resultView}
+    </section></div></div>;
 }

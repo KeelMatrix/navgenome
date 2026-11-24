@@ -12,19 +12,19 @@ import { immutableCopy } from '../robust/Evaluation';
 export const ACTIVITIES = [
   { id: 'fit', kind: 'lesson', title: 'Fit through the route', mission: 'narrow-passage',
     question: 'Which chassis can carry the scanner through a 24-unit opening?',
-    rule: 'Check the footprint, then reach the crew with the reactive driver.' },
+    rule: 'Choose a body that fits the gate and reach the crew. Try a different motor on the same route.' },
   { id: 'scan', kind: 'lesson', title: 'See the problem', mission: 'supply-run',
     question: 'What changes when the same nine scanner rays cover a wider angle?',
-    rule: 'Fly a 90° reference and a wider fan. Compare ray spacing, medical kit delivery and energy.' },
+    rule: 'Watch the 90° reference, then your wider fan. Compare medical kit delivery and energy used.' },
   { id: 'power', kind: 'lesson', title: 'Power is not everything', mission: 'survey-sweep',
     question: 'Can a faster motor hold every inspection long enough?',
-    rule: 'Fly the eco motor, then your choice of faster motor. Each scan requires 30 consecutive ticks inside the circle at 45 u/s or slower.' },
+    rule: 'Run the eco motor, then a faster motor. Each inspection needs half a second inside the circle at 45 units per second or slower.' },
   { id: 'mutation', kind: 'lesson', title: 'What evolution changed', mission: 'unfamiliar-territory',
     question: 'How does a single seeded mutation compare with the selected parent?',
-    rule: 'Refly the initial winner and selected parent on training field 42, mutate the parent once, then fly its offspring on that same field.' },
+    rule: 'Run the initial winner, the selected parent and one mutated offspring on the same training field.' },
   { id: 'generalization', kind: 'lesson', title: 'Training is not generalization', mission: 'unfamiliar-territory',
     question: 'Does the same controller reach the evacuation beacon on another field?',
-    rule: 'Refly training field 42 and one published evaluation field with identical hardware and selected weights. These teaching cases are exploratory.' },
+    rule: 'Use the same robot and weights on training field 42 and one published evaluation field. These teaching cases are exploratory.' },
   { id: 'gate-challenge', kind: 'challenge', title: 'Thread the barrier', mission: 'narrow-passage',
     question: 'Can your robot reach the crew in 600 ticks with zero contact steps?',
     rule: 'Reactive autonomous control. Reach the crew in ≤600 ticks with zero contacts on the 24-unit gate.' },
@@ -56,7 +56,7 @@ const labels: Record<ActivityId, string[]> = {
   'gate-challenge': ['Gate trial'], 'energy-challenge': ['Energy trial'], 'survey-challenge': ['Survey trial'],
 };
 export interface AcademyOptions {
-  design?: Blueprint; chassis?: Blueprint['chassis']; fan?: 180 | 270 | 360; motor?: 'balanced' | 'sprint';
+  design?: Blueprint; chassis?: Blueprint['chassis']; fitMotor?: Blueprint['motor']; fan?: 180 | 270 | 360; motor?: 'balanced' | 'sprint';
   example?: TrainingArtifact; mutationSeed?: number; evaluationCase?: number;
 }
 interface Setup {
@@ -70,7 +70,7 @@ export function prepareAcademy(activity: ActivityId, opts: AcademyOptions = {}):
   let deployments: FrozenDeployment[];
   let mutationSeed: number | null = null;
   if (def.kind === 'challenge') deployments = [reactive(opts.design ?? plan.recommended)];
-  else if (activity === 'fit') deployments = [reactive({ ...plan.recommended, chassis: opts.chassis ?? 'compact' })];
+  else if (activity === 'fit') deployments = [reactive({ ...plan.recommended, chassis: opts.chassis ?? 'compact', motor:opts.fitMotor ?? plan.recommended.motor })];
   else if (activity === 'scan') {
     const fan = opts.fan ?? 270;
     if (![180, 270, 360].includes(fan)) throw new Error('Choose a test fan of 180°, 270° or 360°.');
@@ -125,6 +125,7 @@ export class AcademySession {
   private current: MissionRunner;
   private index = 0;
   private stopped = false;
+  private atBoundary = false;
   private finished: MissionReport[] = [];
   private outcome: LiveAcademyOutcome | null = null;
   readonly observations: FlightObservation[] = [];
@@ -136,7 +137,8 @@ export class AcademySession {
   get runner() { return this.current; }
   get flightIndex() { return this.index; }
   get result() { return this.outcome; }
-  get executedTicks() { return this.finished.reduce((sum,r) => sum + r.measurements.steps, 0) + (this.outcome ? 0 : this.current.steps); }
+  get lastFinishedRun() { return this.finished.at(-1); }
+  get executedTicks() { return this.finished.reduce((sum,r) => sum + r.measurements.steps, 0) + (this.outcome || this.atBoundary ? 0 : this.current.steps); }
   private openFlight() {
     const observe: FlightObservation = { minimumRange:null, minRangeTick:0, dwellResets:0, peakDwell:0, firstAction:null };
     this.observations.push(observe);
@@ -152,11 +154,16 @@ export class AcademySession {
       if (tick.tick === 1) observe.firstAction = tick.action;
     });
   }
-  advance(ticks: number) {
+  advance(ticks: number, publishTrialEnd = false) {
     if (!Number.isInteger(ticks) || ticks < 1 || ticks > 512) throw new Error('Academy work grant must be 1–512 ticks.');
     if (this.stopped || this.outcome) return;
     let remaining = ticks;
     while (remaining > 0) {
+      if (this.atBoundary) {
+        this.index++;
+        this.current = this.openFlight();
+        this.atBoundary = false;
+      }
       const before = this.current.steps;
       this.current.advance(Math.min(remaining, this.current.deployment.plan.maxSteps));
       remaining -= this.current.steps - before;
@@ -168,8 +175,8 @@ export class AcademySession {
         liveOutcomes.add(this.outcome);
         break;
       }
-      this.index++;
-      this.current = this.openFlight();
+      this.atBoundary = true;
+      if (publishTrialEnd) break;
     }
   }
   cancel() { this.stopped = true; this.current.stop('cancelled'); }
@@ -238,8 +245,9 @@ export function validateAcademyOutcome(value: unknown): AcademyOutcome {
     if (def.kind === 'lesson') {
       const baseline = first.deployment.blueprint;
       const second = deployments[1]?.blueprint;
-      const expected = prepareAcademy(o.activity, { chassis:baseline.chassis, fan:second?.fov as AcademyOptions['fan'], motor:second?.motor as AcademyOptions['motor'] });
-      if (deployments.some((d,i) => canonical(d.robot) !== canonical(expected.flights[i].deployment.robot))) throw new Error('Design changed outside the lesson control.');
+      const expected = prepareAcademy(o.activity, { chassis:baseline.chassis, fitMotor:baseline.motor, fan:second?.fov as AcademyOptions['fan'], motor:second?.motor as AcademyOptions['motor'] });
+      if (deployments.some((d,i) => canonical(d.robot) !== canonical(expected.flights[i].deployment.robot)
+        || canonical(d.plan) !== canonical(expected.flights[i].deployment.plan))) throw new Error('Design or mission changed outside the lesson control.');
     }
   }
   return immutableCopy({ activity:o.activity, rulesVersion:1, labels:names, reports, mutationSeed:o.mutationSeed });
