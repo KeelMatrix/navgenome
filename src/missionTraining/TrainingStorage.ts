@@ -5,6 +5,7 @@ import { missionTaskIdentity, type TrainingPlan } from './TrainingPlan';
 const SHELF = 'navgenome.mission-trained-controller.v1';
 const INSPECTED = 'navgenome.mission-evaluation-exposure.v1';
 const MAX_IDENTITIES = 128;
+const exposureWarning = 'Evaluation exposure could not be saved. This evaluation is exploratory.';
 // Physical-task SHA-256 identities of the three published assessment layouts
 // in docs/fixtures/mission-training-examples.json. Relabeling or reordering a
 // published layout cannot turn it into an uninspected case.
@@ -113,10 +114,11 @@ export class TrainingShelf {
         this.viewed?.forEach(id => known.add(id));
         const saturated = this.viewed === null || known.size > MAX_IDENTITIES;
         this.storage!.setItem(INSPECTED, JSON.stringify(saturated ? 'saturated' : [...known]));
+        if (this.warning === exposureWarning) this.warning = null;
         return overlap || saturated ? 'exploratory' : 'held-out';
       });
     } catch {
-      this.warning = 'Evaluation exposure could not be saved. This evaluation is exploratory.';
+      this.warning = exposureWarning;
       return 'exploratory';
     }
   }

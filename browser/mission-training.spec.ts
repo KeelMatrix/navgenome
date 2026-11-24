@@ -139,3 +139,31 @@ test('mission handoff preserves an authored task and worker failure can restart 
   await expect(status(page)).toHaveText('Initial generation measured');
   await expect(button(page, 'Evolve controllers')).toBeEnabled();
 });
+
+test('training a robot again retains evaluation exposure across a recoverable quota error', async ({ page }) => {
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    let failOnce = true;
+    Storage.prototype.setItem = function (key, value) {
+      if (failOnce && key === 'navgenome.mission-evaluation-exposure.v1') {
+        failOnce = false;
+        throw new DOMException('Test quota', 'QuotaExceededError');
+      }
+      write.call(this, key, value);
+    };
+  });
+  for (let visit = 0; visit < 2; visit++) {
+    await button(page, 'Train this robot').click();
+    await page.getByText('Advanced configuration', { exact: true }).click();
+    await page.getByLabel('Population size').fill('2');
+    await page.getByLabel('Generations including initial').fill('2');
+    await page.getByLabel('Evaluation suite seed').fill('1119');
+    await button(page, 'Run initial generation').click();
+    await button(page, 'Evolve controllers').click();
+    await button(page, 'Evaluate unfamiliar layouts').click();
+    await expect(status(page)).toHaveText('Evaluation complete');
+    await expect(page.getByText('Exploratory evaluation · previously inspected or unknown exposure')).toBeVisible();
+    if (visit === 0) await button(page, 'Garage').click();
+  }
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('navgenome.mission-evaluation-exposure.v1')!))).toHaveLength(3);
+});

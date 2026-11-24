@@ -18,7 +18,7 @@ import './training.css';
 
 export interface TrainingEntry { mission: MissionId; seed: number; blueprint: Blueprint }
 interface Props {
-  entry: TrainingEntry; active: boolean; client: TrainingClient; garage: Blueprint;
+  entry: TrainingEntry & { visit: number }; active: boolean; client: TrainingClient; garage: Blueprint;
   onDeploy: (file: TrainingArtifact) => void;
 }
 const emptyCases: CaseLists = { initial: [], champion: [], latest: [], reference: [], evaluation: [] };
@@ -31,9 +31,14 @@ function casesFromFile(file: TrainingArtifact): CaseLists {
   return { initial: cases('initial'), champion: cases('champion'), evaluation: cases('evaluation'), reference: cases('reference'), latest: [] };
 }
 
-export function MissionTraining({ entry, active, client, garage, onDeploy }: Props) {
-  const [setup, setSetup] = useState<TrainingSetup>(() => ({ ...entry, settings: { ...DEFAULT_TRAINING_SETTINGS } }));
+export function MissionTraining(props: Props) {
+  // Keep the exposure ledger alive across new robot/mission handoffs, including a failed storage write.
   const [shelf] = useState(() => new TrainingShelf());
+  return <TrainingSession key={props.entry.visit} {...props} shelf={shelf}/>;
+}
+
+function TrainingSession({ entry, active, client, garage, onDeploy, shelf }: Props & { shelf: TrainingShelf }) {
+  const [setup, setSetup] = useState<TrainingSetup>(() => ({ ...entry, settings: { ...DEFAULT_TRAINING_SETTINGS } }));
   const [screen, setScreen] = useState<'setup' | 'run' | 'record'>('setup');
   const [record, setRecord] = useState<TrainingArtifact | null>(null);
   const [source, setSource] = useState<'imported' | 'local' | 'example'>('local');
