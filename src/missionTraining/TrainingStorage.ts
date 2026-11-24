@@ -1,6 +1,7 @@
 import { MAX_TRAINING_ARTIFACT_BYTES, trainingCaseCount, validateTrainingArtifact,
   type EvaluationUse, type ReplaySelection, type TrainingArtifact } from './TrainingArtifact';
 import { missionTaskIdentity, type TrainingPlan } from './TrainingPlan';
+import type { MissionPlan } from '../missions/Plan';
 
 const SHELF = 'navgenome.mission-trained-controller.v1';
 const INSPECTED = 'navgenome.mission-evaluation-exposure.v1';
@@ -37,8 +38,8 @@ function readEntry(raw: string): Entry {
   return { artifact, selection: selectedCase(artifact, value.selection), origin: value.origin };
 }
 
-async function identityHashes(plan: TrainingPlan) {
-  return Promise.all(plan.evaluation.map(async scenario => {
+async function identityHashes(tasks: readonly MissionPlan[]) {
+  return Promise.all(tasks.map(async scenario => {
     const bytes = new TextEncoder().encode(missionTaskIdentity(scenario));
     const hash = await crypto.subtle.digest('SHA-256', bytes);
     return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -53,6 +54,7 @@ export class TrainingShelf {
   private previous: string | null = null;
   private canSave = false;
   private viewed: Set<string> | null = new Set();
+  private exposureWrites: Promise<unknown> = Promise.resolve();
 
   constructor(options: Options = {}) {
     try {
@@ -89,10 +91,21 @@ export class TrainingShelf {
   }
 
   /** Called before exposing evaluation outcomes. Overlap on even one case makes suite reuse exploratory. */
-  async markInspected(plan: TrainingPlan): Promise<EvaluationUse> {
-    if (!plan.evaluation.length || !this.storage || !this.locks) return 'exploratory';
+  markInspected(plan: TrainingPlan): Promise<EvaluationUse> {
+    return this.markTasksInspected(plan.evaluation);
+  }
+
+  markTasksInspected(tasks: readonly MissionPlan[]): Promise<EvaluationUse> {
+    const result = this.exposureWrites.then(() => this.recordExposure(tasks));
+    this.exposureWrites = result;
+    return result;
+  }
+
+  private async recordExposure(tasks: readonly MissionPlan[]): Promise<EvaluationUse> {
+    if (!tasks.length || !this.storage || !this.locks) return 'exploratory';
     try {
-      const ids = await identityHashes(plan);
+      if (tasks.length > MAX_IDENTITIES) this.viewed = null;
+      const ids = this.viewed === null ? [] : await identityHashes(tasks);
       // Remember exposure even when this write fails. A subsequent successful
       // write includes the bounded page history under the same cross-tab lock.
       const viewed = this.viewed;

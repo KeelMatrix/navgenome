@@ -185,4 +185,13 @@ describe('bounded training shelf', () => {
     expect(await a.markInspected(observedDuringQuota)).toBe('exploratory');
     expect(await new TrainingShelf({storage,locks}).markInspected(observedDuringQuota)).toBe('exploratory');
   });
+
+  it('serializes overlapping lesson and evaluation exposure before granting a fresh label', async () => {
+    const storage = new Store(), shelf = new TrainingShelf({storage,locks});
+    const lesson = shelf.markTasksInspected([plan.evaluation[0]]);
+    const evaluation = shelf.markInspected(plan);
+    expect(await lesson).toBe('held-out');
+    expect(await evaluation).toBe('exploratory');
+    expect(await new TrainingShelf({storage,locks}).markInspected(plan)).toBe('exploratory');
+  });
 });

@@ -6,12 +6,14 @@ import { DRIVE_KEYS } from '../garage/Playground';
 import { MAX_CAMPAIGN_BYTES, parseCampaign, type CampaignData, type CampaignSession } from '../missions/CampaignStorage';
 import { MAX_MISSION_REPORT_BYTES, parseMissionReport } from '../missions/Evidence';
 import { freezeDeployment, MissionRunner, missionNeuralController, missionStartingEnergy, type MissionController, type MissionReport } from '../missions/MissionRunner';
-import { createMissionPlan, MISSION_IDS, type MissionId } from '../missions/Plan';
+import { createMissionPlan, MISSION_IDS, type MissionId, type MissionPlan } from '../missions/Plan';
 import { useMissionFlight } from '../missions/useMissionFlight';
 import { FINISH_COLORS } from './BlueprintPreview';
 import { MissionComparison, MissionDebrief } from './MissionDebrief';
 import { SimulationViewport } from './SimulationViewport';
 import './missions.css';
+import { SaveToGarage } from './SaveToGarage';
+import { canonicalScientificJson } from '../core/CanonicalJson';
 
 const icons = [Flag, ScanLine, Package, CircleDot, Compass, BatteryCharging];
 const symbols = { reach: '+', inspect: '◎', pickup: '□', deliver: '↓' };
@@ -22,14 +24,18 @@ interface Props {
   draft: Blueprint; onDraftChange: (b: Blueprint) => void; onGarage: () => void;
   campaign: CampaignSession; champion: ControllerFile | null;
   onTraining: (mission: MissionId, seed: number) => void; trainedPolicy: MissionController | null;
+  preset: MissionPlan | null;
+  onSaveFlight: (name: string, report: MissionReport, id: string) => Promise<string>;
+  onInspectTasks: (plans: readonly MissionPlan[]) => void;
 }
 
-export function Missions({ draft, onDraftChange, onGarage, campaign, champion, onTraining, trainedPolicy }: Props) {
+export function Missions({ draft, onDraftChange, onGarage, campaign, champion, onTraining, trainedPolicy, preset, onSaveFlight, onInspectTasks }: Props) {
   const [assignment, setAssignment] = useState(campaign.data.selectedMission);
   const [seed, setSeed] = useState(campaign.data.seed);
-  const [controllerKind, setControllerKind] = useState<MissionController['kind']>(trainedPolicy ? 'neural' : 'reactive');
+  const [controllerKind, setControllerKind] = useState<MissionController['kind']>(trainedPolicy?.kind ?? 'reactive');
   const [useLab, setUseLab] = useState(false);
-  const [archivedNeural, setArchivedNeural] = useState<MissionController | null>(trainedPolicy);
+  const [archivedNeural, setArchivedNeural] = useState<MissionController | null>(trainedPolicy?.kind === 'neural' ? trainedPolicy : null);
+  const hasSavedNeural = !!archivedNeural || trainedPolicy?.kind === 'neural';
   const [imported, setImported] = useState<MissionReport | null>(null);
   const [archive, setArchive] = useState<CampaignData | null>(null);
   const [notice, setNotice] = useState('');
@@ -42,11 +48,14 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion, o
   const mounted = useRef(false);
   const [, refresh] = useReducer(n => n + 1, 0);
   const run = useMissionFlight(campaign);
-  const plan = useMemo(() => createMissionPlan(assignment, seed), [assignment, seed]);
+  const plan = useMemo(() => preset && assignment === preset.id && (preset.seed === null || seed === preset.seed)
+    ? preset : createMissionPlan(assignment, seed), [assignment, seed, preset]);
+  useEffect(() => { onInspectTasks([plan]); }, [onInspectTasks, plan]);
   const preflight = useMemo(() => {
     try {
       const selected = useLab ? null : archivedNeural ?? trainedPolicy;
-      const policy = controllerKind === 'neural' ? selected ?? (champion && missionNeuralController(champion)) : { kind: controllerKind, policySeed: 0 };
+      const policy = controllerKind === 'neural' ? (selected?.kind === 'neural' ? selected : champion && missionNeuralController(champion))
+        : { kind: controllerKind, policySeed: selected?.kind === controllerKind ? selected.policySeed : 0 };
       if (!policy) throw new Error('Open a compatible trained controller in Evolution, or choose reactive control.');
       const deployment = freezeDeployment(plan, draft, policy);
       return { deployment, preview: new MissionRunner(deployment).snapshot(), error: '' };
@@ -125,8 +134,11 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion, o
   const index = progress?.index ?? 0;
   const markers = fieldPlan.objectives.map((o, i) => ({ ...o.region, symbol: symbols[o.kind],
     label: shortNames[o.kind] + ' ' + (i + 1), status: i < index ? 'complete' as const : i === index ? 'active' as const : 'waiting' as const }));
-  const lastAttempt = [...campaign.data.attempts].reverse().find(a => a.report.deployment.plan.scenarioId === plan.scenarioId)?.report;
-  const report = run.result ?? (!run.busy && showPrevious ? lastAttempt : null);
+  const lastEntry = [...campaign.data.attempts].reverse().find(a => a.report.deployment.plan.scenarioId === plan.scenarioId);
+  const lastAttempt = lastEntry?.report;
+  const previousDesignMatches = lastAttempt && lastAttempt.deployment.blueprint.id === draft.id && canonicalScientificJson(lastAttempt.deployment.robot) === canonicalScientificJson(robot);
+  const report = run.result ?? (!run.busy && showPrevious && previousDesignMatches ? lastAttempt : null);
+  const attemptId = run.result ? run.attemptId : lastEntry?.id;
   const isPractice = controllerKind === 'manual';
   const editable = !run.busy;
   const currentMarker = fieldPlan.objectives[index];
@@ -185,8 +197,8 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion, o
         <button className="button" disabled={!editable} onClick={() => onTraining(assignment, seed)}>Train on this mission</button>
         <label>Drive controller<select value={controllerKind === 'neural' && useLab ? 'lab' : controllerKind} disabled={!editable} onChange={e => {
           readSequence.current++; setUseLab(e.target.value === 'lab'); setControllerKind(e.target.value === 'lab' ? 'neural' : e.target.value as MissionController['kind']); run.resetView(); setShowPrevious(false); setNotice('');
-        }}><option value="reactive">Autonomous · reactive</option><option value="neural" disabled={!champion && !archivedNeural && !trainedPolicy}>Autonomous · {archivedNeural || trainedPolicy ? 'selected neural controller' : 'trained Lab controller'}</option>
-          {champion && (archivedNeural || trainedPolicy) && <option value="lab">Autonomous · trained Lab controller</option>}<option value="manual">Practice · manual</option></select></label>
+        }}><option value="reactive">Autonomous · reactive</option><option value="neural" disabled={!champion && !hasSavedNeural}>Autonomous · {hasSavedNeural ? 'selected neural controller' : 'trained Lab controller'}</option>
+          {champion && hasSavedNeural && <option value="lab">Autonomous · trained Lab controller</option>}<option value="manual">Practice · manual</option></select></label>
         {preflight.deployment?.controller.kind === 'neural' && preflight.deployment.controller.training && <p>Mission-trained {preflight.deployment.controller.training.champion.id} · selected on {preflight.deployment.controller.training.plan.training[0].title}.</p>}
         <p>{isPractice ? 'Focus the field and drive with WASD or arrow keys. Practice earns no campaign credit.' : 'The controller steers from its scanner, velocity and current target. Playback runs at 4×.'}</p>
         <dl className="mission-checks mission-specs">
@@ -211,6 +223,12 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion, o
     {(notice || run.error) && <p className="mission-warning" role="alert">{notice || run.error}</p>}
     {run.diagnosis && <div className="mission-card" role="status"><h2>Replay · {run.diagnosis.comparison}</h2><p>{run.diagnosis.reason} {run.diagnosis.differences.join(', ')}</p></div>}
     {report && <MissionDebrief report={report} source={isReplay ? 'Recomputed replay' : run.result ? 'Flight debrief' : 'Last measured attempt'}/>}
+    {report && attemptId && !isReplay && <section className="mission-card"><h2>Keep this flight</h2>
+      <p>The campaign keeps four recent flights, its comparison pins and an assignment success record. Save this robot and its frozen flight together for your Garage.</p>
+      <SaveToGarage key={attemptId} field="Flight name" label="Save robot and flight" initialName={report.deployment.plan.title + ' · ' + report.deployment.blueprint.name}
+        save={name => onSaveFlight(name, report, attemptId)} success="Robot and flight saved in your Garage."/>
+      <button className="button" onClick={onGarage}>Return to robot Garage</button>
+    </section>}
     <MissionComparison campaign={campaign} disabled={run.busy} update={update} replay={r => useAttempt(r, true)} retry={r => useAttempt(r, false)}/>
     <section className="mission-card mission-files"><h2>Portable evidence</h2>
       <div className="mission-actions"><button className="button" onClick={() => downloadJson(campaign.data, 'navgenome-rescue-campaign.json')}><Download size={14}/> Export campaign</button>

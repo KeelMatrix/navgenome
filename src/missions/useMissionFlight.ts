@@ -16,6 +16,7 @@ export function useMissionFlight(campaign: CampaignSession) {
   const [flight, setFlight] = useState<Flight | null>(null);
   const [playing, setPlaying] = useState(false);
   const [result, setResult] = useState<MissionReport | null>(null);
+  const [attemptId, setAttemptId] = useState<string | null>(null);
   const [diagnosis, setDiagnosis] = useState<ReturnType<typeof diagnoseMissionReplay> | null>(null);
   const [error, setError] = useState('');
   const [, refresh] = useReducer(n => n + 1, 0);
@@ -27,7 +28,8 @@ export function useMissionFlight(campaign: CampaignSession) {
     held.current.clear();
     const report = job.runner.report();
     if (!job.recording) {
-      campaign.record(report);
+      const id = campaign.record(report);
+      if (mounted.current) setAttemptId(id);
       void campaign.flush().then(() => { if (mounted.current) refresh(); });
     }
     if (mounted.current) {
@@ -90,7 +92,7 @@ export function useMissionFlight(campaign: CampaignSession) {
     const job = { runner: new MissionRunner(deployment), deployment, recording };
     if (!recording) campaign.begin(deployment);
     active.current = job;
-    setFlight(job); setResult(null); setDiagnosis(null); setError(''); setPlaying(true);
+    setFlight(job); setResult(null); setAttemptId(null); setDiagnosis(null); setError(''); setPlaying(true);
   }
 
   function cancel() {
@@ -107,8 +109,8 @@ export function useMissionFlight(campaign: CampaignSession) {
 
   function resetView() {
     if (active.current) return;
-    setFlight(null); setResult(null); setDiagnosis(null); setError('');
+    setFlight(null); setResult(null); setAttemptId(null); setDiagnosis(null); setError('');
   }
-  return { flight, result, diagnosis, playing, busy: !!active.current, held, launch, cancel, resetView,
+  return { flight, result, attemptId, diagnosis, playing, busy: !!active.current, held, launch, cancel, resetView,
     error, pause, resume: () => { if (active.current) setPlaying(true); } };
 }

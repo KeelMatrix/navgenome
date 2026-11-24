@@ -15,11 +15,15 @@ import { MissionTraceInspector } from './MissionTraceInspector';
 import { TrainingEvidence, labels, portableSelection, type CaseLists, type CaseSelection } from './TrainingEvidence';
 import { TrainingPreflight, type TrainingSetup } from './TrainingPreflight';
 import './training.css';
+import { SaveToGarage } from './SaveToGarage';
+import type { Origin } from '../personal/LibraryData';
 
-export interface TrainingEntry { mission: MissionId; seed: number; blueprint: Blueprint }
+export interface TrainingEntry { mission: MissionId; seed: number; blueprint: Blueprint; saved?: { artifact: TrainingArtifact; origin: Origin } }
 interface Props {
   entry: TrainingEntry & { visit: number }; active: boolean; client: TrainingClient; garage: Blueprint;
   onDeploy: (file: TrainingArtifact) => void;
+  shelf: TrainingShelf;
+  onSaveController: (name: string, file: TrainingArtifact, origin: Origin) => Promise<string>;
 }
 const emptyCases: CaseLists = { initial: [], champion: [], latest: [], reference: [], evaluation: [] };
 const championCase = { group: 'champion', index: 0 } as const;
@@ -32,22 +36,21 @@ function casesFromFile(file: TrainingArtifact): CaseLists {
 }
 
 export function MissionTraining(props: Props) {
-  // Keep the exposure ledger alive across new robot/mission handoffs, including a failed storage write.
-  const [shelf] = useState(() => new TrainingShelf());
-  return <TrainingSession key={props.entry.visit} {...props} shelf={shelf}/>;
+  return <TrainingSession key={props.entry.visit} {...props}/>;
 }
 
-function TrainingSession({ entry, active, client, garage, onDeploy, shelf }: Props & { shelf: TrainingShelf }) {
+function TrainingSession({ entry, active, client, garage, onDeploy, shelf, onSaveController }: Props) {
   const [setup, setSetup] = useState<TrainingSetup>(() => ({ ...entry, settings: { ...DEFAULT_TRAINING_SETTINGS } }));
-  const [screen, setScreen] = useState<'setup' | 'run' | 'record'>('setup');
-  const [record, setRecord] = useState<TrainingArtifact | null>(null);
-  const [source, setSource] = useState<'imported' | 'local' | 'example'>('local');
+  const [screen, setScreen] = useState<'setup' | 'run' | 'record'>(entry.saved ? 'record' : 'setup');
+  const [record, setRecord] = useState<TrainingArtifact | null>(entry.saved?.artifact ?? null);
+  const [source, setSource] = useState<Origin>(entry.saved?.origin ?? 'local');
   const [selection, setSelection] = useState<CaseSelection>(championCase);
   const [inspection, setInspection] = useState<MissionReport | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [openingEvaluation, setOpeningEvaluation] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [recordVisit, setRecordVisit] = useState(0);
   const sequence = useRef(0);
   const exampleRequest = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -119,6 +122,7 @@ function TrainingSession({ entry, active, client, garage, onDeploy, shelf }: Pro
   }
   function open(file: TrainingArtifact, origin: typeof source, selected: CaseSelection) {
     change(); client.pause(); setRecord(file); setSource(origin); setSelection(selected); setScreen('record');
+    setRecordVisit(n => n + 1);
     if (file.evaluation.length) void shelf.markInspected(file.plan);
   }
   async function read(input?: File) {
@@ -209,6 +213,10 @@ function TrainingSession({ entry, active, client, garage, onDeploy, shelf }: Pro
     </>}
     <section className="mission-card training-library"><h2>Controller file</h2>
       {champion && measured && <p>Selected {champion.id} from generation {champion.generation} on training fitness. A saved controller contains its genome and evidence. Population resumption requires the live worker.</p>}
+      {champion && plan && measured && <SaveToGarage key={[screen, recordVisit, plan.training[0].scenarioId, champion.id, counts?.episodes].join('/')}
+        label="Save controller to Garage" field="Controller name" initialName={plan.blueprint.name + ' · ' + champion.id}
+        save={name => onSaveController(name, evidence(), fromFile ? source : 'local')} disabled={working}
+        success="Named controller saved in your Garage."/>}
       <div className="mission-actions">
         {champion && measured && <>
           <button className="button button-primary" disabled={working} onClick={() => act(onDeploy)}>Use champion in Missions</button>
