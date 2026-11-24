@@ -1,3 +1,4 @@
+import { openResearch } from './workspace';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import type { TrainingArtifact } from '../src/missionTraining/TrainingArtifact';
@@ -75,7 +76,7 @@ test('mission worker pauses across a Garage visit and retains measured selection
     };
   });
   await page.goto('./');
-  await button(page, 'Mission training').click();
+  await openResearch(page, 'Mission training');
   await button(page, 'Run initial generation').click();
   await expect(status(page)).toHaveText('Initial generation measured');
   const baseline = await exportSelection(page);
@@ -86,7 +87,7 @@ test('mission worker pauses across a Garage visit and retains measured selection
   await expect(page.getByRole('heading', {name: 'Robot garage'})).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('release-training-grant')));
   await expect(page.locator('html')).toHaveAttribute('data-last-training-ticks', String(baseline.counts.ticks + 2048));
-  await button(page, 'Mission training').click();
+  await openResearch(page, 'Mission training');
   await expect(status(page)).toHaveText('Paused');
   await assertIdle(page);
   await page.evaluate(() => { document.documentElement.dataset.holdNextChunk = 'yes'; });
@@ -123,7 +124,7 @@ test('a fatal mission worker error preserves the last complete champion and perm
     await route.fulfill({ response, body: source + '\nself.addEventListener("message", e => { if (e.data.command === "evolve") throw new Error("training fixture worker exception"); });' });
   }, { times: 1 });
   await page.goto('./');
-  await button(page, 'Mission training').click();
+  await openResearch(page, 'Mission training');
   await button(page, 'Run initial generation').click();
   await expect(status(page)).toHaveText('Initial generation measured');
   const selected = await exportSelection(page);

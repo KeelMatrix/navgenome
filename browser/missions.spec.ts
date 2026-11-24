@@ -81,14 +81,14 @@ test('a newcomer reaches the beacon using keyboard controls and returns to saved
   expect(report).toMatchObject({ status: 'completed', deployment: { controller: { kind: 'reactive' }, mode: 'autonomous' } });
   expect(report.measurements.distanceTraveled).toBeGreaterThan(250);
   expect(report.events.map(event => event.kind)).toEqual(['reach', 'complete']);
-  await page.getByLabel('Flight name').fill('First beacon');
-  await button(page, 'Save robot and flight').press('Enter');
-  await expect(page.getByText('Robot and flight saved in your Garage.')).toBeVisible();
+  await page.getByLabel('Run name').fill('First beacon');
+  await button(page, 'Save robot and run').press('Enter');
+  await expect(page.getByText('Robot and run saved in your Garage.')).toBeVisible();
   await verifyWithCli(path, report, info);
   await page.reload();
   await button(page, 'Open personal collection').click();
-  await button(page, 'Pinned flights').click();
-  await expect(page.getByRole('combobox', { name: 'Pinned flight', exact: true })).toContainText('First beacon');
+  await button(page, 'Pinned runs').click();
+  await expect(page.getByRole('combobox', { name: 'Pinned run', exact: true })).toContainText('First beacon');
   await button(page, 'Missions').click();
   await expect(page.getByTestId('mission-progress')).toContainText('1 of 6');
 
@@ -152,9 +152,9 @@ test('a battery revision rescues the same scenario and both measured attempts re
   await expect(page.getByText(/battery (depleted|exhausted)|ran out of (charge|energy)/i).first()).toBeVisible();
   const { report: failed, path } = await downloadAttempt(page, info, 'empty-battery');
   expect(failed).toMatchObject({ reason: 'battery', status: 'failed', measurements: { energyRemaining: 0 } });
-  await page.getByLabel('Flight name').fill('Light pack field test');
-  await button(page, 'Save robot and flight').click();
-  await expect(page.getByText('Robot and flight saved in your Garage.')).toBeVisible();
+  await page.getByLabel('Run name').fill('Light pack field test');
+  await button(page, 'Save robot and run').click();
+  await expect(page.getByText('Robot and run saved in your Garage.')).toBeVisible();
   await verifyWithCli(path, failed, info);
   await button(page, 'Revise in Garage').click();
   await expect(page.getByLabel('Battery pack')).toHaveValue('light');
@@ -171,9 +171,9 @@ test('a battery revision rescues the same scenario and both measured attempts re
   expect(success.summary.score!).toBeGreaterThan(failed.summary.score!);
   await expect(page.getByText('Same scenario, controller, mode and mission budgets')).toBeVisible();
   await expect(page.getByText('battery · light → extended')).toBeVisible();
-  await page.getByLabel('Flight name').fill('Extended pack field test');
-  await button(page, 'Save robot and flight').click();
-  await expect(page.getByText('Robot and flight saved in your Garage.')).toBeVisible();
+  await page.getByLabel('Run name').fill('Extended pack field test');
+  await button(page, 'Save robot and run').click();
+  await expect(page.getByText('Robot and run saved in your Garage.')).toBeVisible();
   await expect(button(page, 'Replay A')).toBeEnabled();
   await expect(button(page, 'Replay B')).toBeEnabled();
   await button(page, 'Replay A').click();

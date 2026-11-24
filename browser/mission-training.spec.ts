@@ -1,3 +1,4 @@
+import { openResearch } from './workspace';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
@@ -94,7 +95,7 @@ test('train a mission robot, inspect an evaluation failure and fly the portable 
   expect(result.recomputed.events).toEqual(artifact.evaluation[1].events);
   expect(result.recomputed.status).toBe('failed');
   await page.reload();
-  await button(page, 'Mission training').click();
+  await openResearch(page, 'Mission training');
   await button(page, 'Open retained controller').click();
   await expect(page.getByLabel('Evidence to inspect')).toHaveValue('evaluation');
   await expect(button(page, 'Inspect case 2')).toHaveAttribute('aria-pressed', 'true');
@@ -111,8 +112,8 @@ test('train a mission robot, inspect an evaluation failure and fly the portable 
   expect(deployed.deployment.robot).toEqual(artifact.plan.robot);
   const replay = cli('mission.ts', ['replay', attempt, '--allow-roundoff']);
   expect(['exact', 'within-roundoff']).toContain(replay.comparison);
-  await button(page, 'Save robot and flight').click();
-  await expect(page.getByText('Robot and flight saved in your Garage.')).toBeVisible();
+  await button(page, 'Save robot and run').click();
+  await expect(page.getByText('Robot and run saved in your Garage.')).toBeVisible();
   await button(page, 'Return to robot Garage').click();
   await button(page, 'Open personal collection').click();
   await button(page, 'Files').click();
@@ -127,7 +128,7 @@ test('train a mission robot, inspect an evaluation failure and fly the portable 
 });
 
 test('recorded failure opens at its measured case and can rerun its configuration', async ({ page }) => {
-  await button(page, 'Mission training').click();
+  await openResearch(page, 'Mission training');
   await button(page, 'Open recorded failure example').press('Enter');
   await expect(page.getByRole('heading', { name: 'Recorded failure example' })).toBeVisible();
   await expect(page.getByLabel('Evidence to inspect')).toHaveValue('evaluation');

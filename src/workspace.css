@@ -6,3 +6,12 @@
 .workspace-switch > small { margin-left: auto; color: #6f8393; font: 10px var(--mono); }
 .workspace-switch { flex-wrap: wrap; }
 @media (max-width: 650px) { .workspace-switch { gap: 3px; margin-bottom: 20px; } .workspace-switch button { padding: 9px 10px; } .workspace-switch > small { display: none; } }
+.research-nav { position: relative; margin-left: auto; }
+.research-options { position: absolute; top: calc(100% + 4px); right: 0; z-index: 10; min-width: 174px; padding: 5px; background: #17222b; border: 1px solid #39505c; border-radius: 7px; box-shadow: 0 8px 24px #0006; }
+.research-options button { display: flex; width: 100%; text-align: left; }
+.research-nav > button[data-current="true"] { color: #a2e8df; border-color: #396967; }
+@media (max-width: 520px) {
+  .workspace-switch { margin-bottom: 12px; padding-bottom: 8px; }
+  .workspace-switch button { padding: 8px 7px; gap: 4px; }
+  .research-nav > button > svg:first-child { display: none; }
+}

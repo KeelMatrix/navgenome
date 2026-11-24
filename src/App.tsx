@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, ArrowUpRight, BookOpen, Box, Check, ChevronRight, Cpu, Download, FlaskConical, FolderOpen, Info, Pause, Play, RotateCcw, Save, SkipForward, Square, Upload, X, Zap, Wrench } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Activity, ArrowUpRight, Box, Check, ChevronRight, Cpu, Download, FlaskConical, FolderOpen, Info, Pause, Play, RotateCcw, Save, SkipForward, Square, Upload, X, Zap } from 'lucide-react';
 import type { EvolutionSnapshot, ExperimentConfig, RobotSnapshot } from './core/types';
 import { Simulation } from './core/Simulation';
 import { NeuralController } from './controllers/NeuralController';
@@ -19,14 +19,16 @@ import { MetricsDashboard } from './components/MetricsDashboard';
 import { EvolutionCharts } from './components/EvolutionCharts';
 import { TransferLab } from './components/TransferLab';
 import { useBenchmark } from './benchmark/useBenchmark';
-import { Garage } from './components/Garage';
+import { Garage, type GarageReturn } from './components/Garage';
+import { WorkspaceNavigation, type Workspace } from './components/WorkspaceNavigation';
 import { Missions } from './components/Missions';
 import type { TrainingEntry } from './components/MissionTraining';
 import { TrainingClient } from './missionTraining/TrainingClient';
 import { missionTrainedPolicy, type TrainingArtifact } from './missionTraining/TrainingArtifact';
 import type { MissionController, MissionReport } from './missions/MissionRunner';
 import type { MissionPlan } from './missions/Plan';
-import type { ActivityId, AcademyOutcome } from './academy/Academy';
+import { activityDefinition, type ActivityId, type AcademyOutcome } from './academy/Academy';
+import { AcademyDesk } from './academy/AcademyDesk';
 import { usePersonalGarage } from './personal/usePersonalGarage';
 import type { Origin } from './personal/LibraryData';
 import { CampaignSession } from './missions/CampaignStorage';
@@ -36,7 +38,6 @@ import './workspace.css';
 
 const MissionTraining = lazy(() => import('./components/MissionTraining').then(module => ({ default: module.MissionTraining })));
 const Academy = lazy(() => import('./components/Academy').then(module => ({ default: module.Academy })));
-type Workspace = 'garage' | 'missions' | 'academy' | 'training' | 'evolution' | 'transfer';
 
 type Status = 'ready' | 'running' | 'paused' | 'stopped' | 'failed';
 type Mode = 'population' | 'champion' | 'reactive' | 'random';
@@ -47,17 +48,28 @@ function copyRobot(sim: Simulation): RobotSnapshot {
 }
 export default function App() {
   const [workspace, setWorkspace] = useState<Workspace>('garage');
+  const [academyDesk] = useState(() => new AcademyDesk());
   const navigation = useRef<HTMLElement>(null);
+  const garageReturn = useRef<GarageReturn | null>(null);
   const previousWorkspace = useRef(workspace);
   useEffect(() => {
     if (previousWorkspace.current === workspace) return;
     previousWorkspace.current = workspace;
-    navigation.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus({ preventScroll: true });
+    if (workspace === 'academy' && (academyDesk.archive ||
+      (academyDesk.measured?.outcome.activity === academyDesk.activity && !academyDesk.locked))) return;
+    if (workspace === 'garage' && garageReturn.current) {
+      const target = document.getElementById(garageReturn.current.focusId);
+      garageReturn.current = null;
+      if (target) { target.focus(); return; }
+    }
+    navigation.current?.querySelector<HTMLButtonElement>('button[data-current="true"]')?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-  }, [workspace]);
+  }, [workspace, academyDesk]);
   const [campaign] = useState(() => new CampaignSession());
   const { library, shelf, draft, setDraft, preserveDraft, inspectTasks, data } = usePersonalGarage(campaign.data.selectedDesign ?? STARTERS[0]!);
-  const [academyEntry, setAcademyEntry] = useState<{ activity?: ActivityId; saved?: AcademyOutcome }>({});
+  const returnRun = useSyncExternalStore(academyDesk.subscribe, () => academyDesk.job ??
+    (academyDesk.measured?.saveState === 'saved' ? null : academyDesk.measured));
+  useEffect(() => academyDesk.bindUnload(), [academyDesk]);
   const [missionPreset, setMissionPreset] = useState<MissionPlan | null>(null);
   const [trainer] = useState(() => new TrainingClient());
   const [trainingEntry, setTrainingEntry] = useState<(TrainingEntry & { visit: number }) | null>(null);
@@ -261,8 +273,9 @@ export default function App() {
     setMissionPreset(plan); setMissionPolicy(controller); setDraft(blueprint);
     openWorkspace('missions');
   };
-  const openAcademy = (activity?: ActivityId, saved?: AcademyOutcome) => {
-    setAcademyEntry({ activity, saved }); openWorkspace('academy');
+  const openAcademy = (activity?: ActivityId, saved?: AcademyOutcome, origin?: 'local' | 'imported') => {
+    academyDesk.select(activity ?? 'fit', saved ?? null, origin);
+    openWorkspace('academy');
   };
 
   const applyDesign = () => {
@@ -389,27 +402,24 @@ export default function App() {
         <div className="header-right"><span className="local-badge"><i/> Local engine</span>{workspace === 'evolution' && <><button className="button button-ghost" onClick={() => setHelpOpen(true)}><Info size={15}/> How it works</button><button className="button button-ghost" onClick={exportExperiment} title="Export configuration, metrics and champion"><Download size={15}/><span>Export run</span></button></>}</div>
       </header>
       <main className="app-main">
-        <nav ref={navigation} className="workspace-switch" aria-label="Workspace">
-          <button aria-pressed={workspace === 'garage'} onClick={() => openWorkspace('garage')}><Wrench size={15}/> Garage</button>
-          <button aria-pressed={workspace === 'academy'} onClick={() => openWorkspace('academy')}><BookOpen size={15}/> Academy</button>
-          <button aria-pressed={workspace === 'missions'} onClick={() => openWorkspace('missions')}><Activity size={15}/> Missions</button>
-          <button aria-pressed={workspace === 'training'} onClick={() => openWorkspace('training')}><Zap size={15}/> Mission training</button>
-          <button aria-pressed={workspace === 'evolution'} onClick={() => openWorkspace('evolution')}><Cpu size={15}/> Evolution</button>
-          <button aria-pressed={workspace === 'transfer'} onClick={() => openWorkspace('transfer')}><FlaskConical size={15}/> Transfer lab <span>PROCEDURAL</span></button>
-        </nav>
+        <WorkspaceNavigation navigation={navigation} workspace={workspace} open={openWorkspace}/>
         {trainingEntry && <Suspense fallback={workspace === 'training' && <p role="status">Opening mission training…</p>}>
           <MissionTraining entry={trainingEntry} garage={draft} client={trainer} active={workspace === 'training'} onDeploy={useMissionChampion}
             shelf={shelf} onSaveController={(name, artifact, origin) => library.saveController(name, artifact, origin)}/>
         </Suspense>}
         {workspace === 'training' ? null : workspace === 'academy' ? <Suspense fallback={<p role="status">Opening Robotics Academy…</p>}>
-          <Academy draft={draft} initialActivity={academyEntry.activity} savedOutcome={academyEntry.saved} onInspect={inspectTasks}
+          <Academy draft={draft} desk={academyDesk} onInspect={inspectTasks}
             completed={data.investigations.filter(row => row.earned && row.origin === 'local').map(row => row.activity)}
             onSave={async outcome => { await library.saveAcademy(outcome); }} onGarage={() => openWorkspace('garage')}/>
-        </Suspense> : workspace === 'garage' ? <Garage draft={draft} onDraftChange={setDraft} onMissions={() => openWorkspace('missions')}
+        </Suspense> : workspace === 'garage' ? <Garage returnTo={garageReturn} draft={draft} onDraftChange={setDraft} onMissions={() => openWorkspace('missions')}
+          academyReturn={returnRun ? {title:activityDefinition(returnRun.session.setup.activity).title,
+            label:returnRun === academyDesk.job ? 'Return to paused run' : 'Return to measured result',
+            open:() => openAcademy(returnRun.session.setup.activity)} : undefined}
           library={library} onAcademy={openAcademy} onOpenController={openController} onRetryAttempt={retryFlight}
           onTraining={() => trainDesign('unfamiliar-territory', 42)} onUseDesign={bp => setPendingDesign(validateBlueprint(bp))}/> :
           workspace === 'missions' ? <Missions draft={draft} onDraftChange={setDraft} onGarage={() => openWorkspace('garage')} campaign={campaign}
             trainedPolicy={missionPolicy} preset={missionPreset} onInspectTasks={inspectTasks} onSaveFlight={(name, report, id) => library.saveFlight(name, report, id)}
+            savedRunIds={data.attempts.filter(r => r.origin === 'local' && r.workflow === 'mission').map(r => r.id)}
             onTraining={trainDesign} champion={loadedController ?? (snapshot.champion ? controllerFile(snapshot.champion, runConfig) : null)}/> : workspace === 'transfer' ? <TransferLab initialController={transferController} labRobot={runConfig.robot} designName={appliedDesign} benchmark={benchmark}/> : <>
         <section className="workspace-intro"><div><div className="eyebrow"><span/> NEUROEVOLUTION LABORATORY</div><h1>Evolve a navigation controller</h1><p>{appliedDesign && <strong>{appliedDesign} · </strong>}Compare simulated robots as selection and mutation change their network weights between generations.</p></div><div className="run-controls"><span className={`status-chip ${status}`}><i/>{status === 'ready' ? 'Ready to evolve' : status === 'running' ? 'Evolution running' : status === 'paused' ? 'Evolution paused' : status === 'failed' ? 'Training failed' : 'Run stopped'}</span><button className="button button-icon" title="Reset training with current settings" aria-label="Reset training" onClick={reset}><RotateCcw size={16}/></button>{status === 'running' ? <button className="button button-primary" onClick={pause}><Pause size={16}/> Pause evolution</button> : <button className="button button-primary" onClick={start}><Play size={16} fill="currentColor"/> {status === 'paused' ? 'Resume evolution' : 'Start Evolution'}</button>}</div></section>
         <MetricsDashboard snapshot={snapshot} status={status}/>

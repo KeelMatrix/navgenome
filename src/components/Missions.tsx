@@ -26,10 +26,11 @@ interface Props {
   onTraining: (mission: MissionId, seed: number) => void; trainedPolicy: MissionController | null;
   preset: MissionPlan | null;
   onSaveFlight: (name: string, report: MissionReport, id: string) => Promise<string>;
+  savedRunIds: readonly string[];
   onInspectTasks: (plans: readonly MissionPlan[]) => void;
 }
 
-export function Missions({ draft, onDraftChange, onGarage, campaign, champion, onTraining, trainedPolicy, preset, onSaveFlight, onInspectTasks }: Props) {
+export function Missions({ draft, onDraftChange, onGarage, campaign, champion, onTraining, trainedPolicy, preset, onSaveFlight, savedRunIds, onInspectTasks }: Props) {
   const [assignment, setAssignment] = useState(campaign.data.selectedMission);
   const [seed, setSeed] = useState(campaign.data.seed);
   const [controllerKind, setControllerKind] = useState<MissionController['kind']>(trainedPolicy?.kind ?? 'reactive');
@@ -159,7 +160,7 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion, o
         })}
       </aside>
       <section className="mission-card mission-field"><div className="mission-field-head"><div className="mission-heading">
-        <h2>{fieldPlan.title}</h2><span className="mission-kicker">{isReplay ? 'Recorded attempt · replay' : run.busy ? run.playing ? 'Deployed' : 'Paused' : run.result ? 'Flight ended' : 'Preflight'}</span></div>
+        <h2>{fieldPlan.title}</h2><span className="mission-kicker">{isReplay ? 'Recorded run · replay' : run.busy ? run.playing ? 'Running' : 'Paused' : run.result ? 'Run finished' : 'Ready check'}</span></div>
         <p>{fieldPlan.briefing}</p>
         <div className="mission-id" data-testid="mission-scenario">{fieldPlan.scenarioId}{fieldPlan.seed !== null && ' · seed ' + fieldPlan.seed}</div>
       </div>
@@ -186,7 +187,7 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion, o
       </div></section>
       <aside className="mission-card mission-preflight"><h2>{isReplay ? 'Replay controls' : 'Deployment'}</h2>
         {isReplay && d ? <><p><strong>{d.plan.title} · {d.blueprint.name}</strong></p>
-          <p>{d.controller.kind} · {d.mode} · {missionStartingEnergy(d)} EU · {d.plan.maxSteps} fixed ticks. This replay uses the recorded design.</p></> : <>
+          <p>{d.controller.kind} · {d.mode} · {missionStartingEnergy(d)} energy units · {(d.plan.maxSteps * d.robot.fixedDt).toFixed(1)} s time limit. This replay uses the recorded design.</p></> : <>
         <p><strong>Recommended · {plan.recommended.name}</strong><br/>{plan.designTip}</p>
         <button className="button" disabled={!editable} onClick={recommended}>Use recommended design</button>
         <label>Mission robot<select disabled={!editable} value="draft" onChange={e => {
@@ -200,11 +201,11 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion, o
         }}><option value="reactive">Autonomous · reactive</option><option value="neural" disabled={!champion && !hasSavedNeural}>Autonomous · {hasSavedNeural ? 'selected neural controller' : 'trained Lab controller'}</option>
           {champion && hasSavedNeural && <option value="lab">Autonomous · trained Lab controller</option>}<option value="manual">Practice · manual</option></select></label>
         {preflight.deployment?.controller.kind === 'neural' && preflight.deployment.controller.training && <p>Mission-trained {preflight.deployment.controller.training.champion.id} · selected on {preflight.deployment.controller.training.plan.training[0].title}.</p>}
-        <p>{isPractice ? 'Focus the field and drive with WASD or arrow keys. Practice earns no campaign credit.' : 'The controller steers from its scanner, velocity and current target. Playback runs at 4×.'}</p>
+        <p>{isPractice ? 'Focus the field and drive with WASD or arrow keys. Practice earns no campaign credit.' : controllerKind === 'reactive' ? 'The built-in driver steers using its scanner, speed and current target. A controller is the robot’s driving program. Watch at 4× speed.' : 'The neural driver uses its saved weights and the robot’s current sensors. Watch at 4× speed.'}</p>
         <dl className="mission-checks mission-specs">
           <div><dt>Body diameter</dt><dd>{2 * robot.radius} u</dd></div><div><dt>Parts budget</dt><dd>{cost} / {plan.constraints.maxDesignCost} credits</dd></div>
           <div><dt>Starting charge</dt><dd>{preflight.deployment ? missionStartingEnergy(preflight.deployment) : Math.min(robot.batteryCapacity, plan.energyLimit ?? Infinity)} EU</dd></div>
-          <div><dt>Work limit</dt><dd>{plan.maxSteps} ticks · {(plan.maxSteps * robot.fixedDt).toFixed(1)} s</dd></div>
+          <div><dt>Time limit</dt><dd>{(plan.maxSteps * robot.fixedDt).toFixed(1)} s · {plan.maxSteps} ticks</dd></div>
         </dl>
         <details><summary>Robot and mission constraints</summary>
           <p>{draft.chassis} chassis · {draft.wheelbase} u wheelbase · {draft.motor} motor · {robot.maxWheelSpeed} u/s · {robot.maxAngularSpeed} rad/s · {draft.rays} rays · {draft.range} u · {draft.fov}° · {draft.battery} battery ({robot.batteryCapacity} EU) · {draft.finish} finish.</p>
@@ -214,19 +215,21 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion, o
         {run.busy ? <div className="mission-actions">
           <button className="button button-primary" onClick={run.playing ? run.pause : run.resume}>{run.playing ? <Pause size={14}/> : <Play size={14}/>} {run.playing ? 'Pause mission' : 'Resume mission'}</button>
           <button className="button" onClick={run.cancel}>{isReplay ? 'Close replay' : 'Cancel attempt'}</button></div> :
-          isReplay ? <button className="button" onClick={() => run.resetView()}>Back to preflight</button> :
+          isReplay ? <button className="button" onClick={() => run.resetView()}>Back to ready check</button> :
           <button className="button button-primary" disabled={!preflight.deployment} onClick={deploy}><Play size={14}/>{lastAttempt ? 'Retry same scenario' : isPractice ? 'Start Practice' : 'Deploy autonomously'}</button>}
         {assignment === 'unfamiliar-territory' && !isReplay && <button className="button" disabled={!editable} onClick={() => configure(assignment, (seed + 1) >>> 0, draft)}>New variation</button>}
-        {run.busy && <p>Leaving this workspace ends the active flight.</p>}
+        {run.busy && <p>Leaving this workspace ends the active run.</p>}
       </aside>
     </div>
     {(notice || run.error) && <p className="mission-warning" role="alert">{notice || run.error}</p>}
     {run.diagnosis && <div className="mission-card" role="status"><h2>Replay · {run.diagnosis.comparison}</h2><p>{run.diagnosis.reason} {run.diagnosis.differences.join(', ')}</p></div>}
-    {report && <MissionDebrief report={report} source={isReplay ? 'Recomputed replay' : run.result ? 'Flight debrief' : 'Last measured attempt'}/>}
-    {report && attemptId && !isReplay && <section className="mission-card"><h2>Keep this flight</h2>
-      <p>The campaign keeps four recent flights, its comparison pins and an assignment success record. Save this robot and its frozen flight together for your Garage.</p>
-      <SaveToGarage key={attemptId} field="Flight name" label="Save robot and flight" initialName={report.deployment.plan.title + ' · ' + report.deployment.blueprint.name}
-        save={name => onSaveFlight(name, report, attemptId)} success="Robot and flight saved in your Garage."/>
+    {report && <MissionDebrief report={report} source={isReplay ? 'Recomputed replay' : run.result ? 'Measured run' : 'Last measured attempt'}/>}
+    {report && attemptId && !isReplay && <section className="mission-card"><h2>Keep this run</h2>
+      {savedRunIds.includes(attemptId) ? <p role="status">Robot and run saved in your Garage.</p> : <>
+        <p>Saving keeps this run with the exact robot that made it. The campaign keeps four recent runs plus comparison pins and assignment successes.</p>
+        <SaveToGarage key={attemptId} field="Run name" label="Save robot and run" initialName={report.deployment.plan.title + ' · ' + report.deployment.blueprint.name}
+          save={name => onSaveFlight(name, report, attemptId)} success="Robot and run saved in your Garage."/>
+      </>}
       <button className="button" onClick={onGarage}>Return to robot Garage</button>
     </section>}
     <MissionComparison campaign={campaign} disabled={run.busy} update={update} replay={r => useAttempt(r, true)} retry={r => useAttempt(r, false)}/>

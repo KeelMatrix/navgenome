@@ -1,3 +1,4 @@
+import { openResearch } from './workspace';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -15,11 +16,11 @@ test.beforeEach(async ({ page }) => {
   errors.set(page, unexpected);
   page.on('pageerror', error => unexpected.push(error.message));
   await page.goto('./');
-  await page.getByRole('button', { name: 'Evolution', exact: true }).click();
+  await openResearch(page, 'Evolution');
 });
 test.afterEach(({ page }) => expect(errors.get(page)).toEqual([]));
 
-const transfer = (page: Page) => page.getByRole('button', { name: 'Transfer lab', exact: false }).click();
+const transfer = (page: Page) => openResearch(page, 'Transfer lab');
 const benchmark = (page: Page) => page.getByRole('button', { name: 'Benchmark', exact: true }).click();
 const status = (page: Page, name: string) => page.getByRole('region', { name: 'Live experiment metrics. Status ' + name });
 const trainingStep = (page: Page) => page.locator('.telemetry dl div').filter({ hasText: 'Episode step' }).locator('dd');
@@ -66,7 +67,7 @@ test('production worker supports training lifecycle and preserves a paused run a
   await page.getByRole('button', { name: 'Resume evolution' }).click();
   await transfer(page);
   await expect(page.locator('.transfer-controller-source')).toContainText('Recorded generalist');
-  await page.getByRole('button', { name: 'Evolution', exact: true }).click();
+  await openResearch(page, 'Evolution');
   await expect(status(page, 'paused')).toBeVisible();
   await expect.poll(async () => Number((await trainingStep(page).textContent())!.split('/')[0])).toBeGreaterThanOrEqual(before + 1);
   await page.getByRole('button', { name: 'Stop evolution' }).click();
@@ -86,7 +87,7 @@ test('Garage preserves a paused population until handoff and rejects a controlle
   await expect(review).toContainText('replaces the current Evolution population');
   await expect(review).toContainText('19 inputs');
   await review.getByRole('button', { name: 'Keep working in Garage' }).click();
-  await page.getByRole('button', { name: 'Evolution', exact: true }).click();
+  await openResearch(page, 'Evolution');
   await expect(status(page, 'paused')).toBeVisible();
   await expect(trainingStep(page)).toHaveText(/^\s*1\s*\//);
   await page.getByRole('button', { name: 'Garage', exact: true }).click();
@@ -277,7 +278,7 @@ test('retains a cancelled prefix across navigation and discards late worker deli
   await page.getByLabel('Layout count').selectOption('8');
   await page.getByRole('button', { name: 'Start benchmark' }).click();
   await expect(page.getByText(/[1-7] \/ 8 layouts complete/)).toBeVisible();
-  await page.getByRole('button', { name: 'Evolution', exact: true }).click();
+  await openResearch(page, 'Evolution');
   const dialog = page.getByRole('dialog', { name: 'Leave the running benchmark?' });
   await expect(dialog.getByRole('button', { name: 'Stay in Transfer lab' })).toBeFocused();
   await page.keyboard.press('Escape');
@@ -302,20 +303,20 @@ test('opens named evidence after reload and controller changes without launching
   await expect(page.getByText('Benchmark complete', { exact: true })).toBeVisible();
   const finished = await exportJson(page, 'Export benchmark report');
   await page.getByRole('button', { name: 'Garage', exact: true }).click();
-  await page.getByLabel('Blueprint name').fill('Field response prototype');
-  await page.getByLabel('Blueprint name').press('Enter');
+  await page.getByLabel('Robot name').fill('Field response prototype');
+  await page.getByLabel('Robot name').press('Enter');
   await page.getByRole('button', { name: 'Choose rescue mission' }).click();
   await page.getByRole('button', { name: 'Deploy autonomously' }).click();
   await expect(page.getByRole('heading', { name: 'Mission complete', exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Garage', exact: true }).click();
-  await expect(page.getByLabel('Blueprint name')).toHaveValue('Field response prototype');
-  await page.getByRole('button', { name: 'Evolution', exact: true }).click();
+  await expect(page.getByLabel('Robot name')).toHaveValue('Field response prototype');
+  await openResearch(page, 'Evolution');
   await transfer(page);
   await expect(page.getByText('Benchmark complete', { exact: true })).toBeVisible();
   await page.getByLabel('Benchmark report file').setInputFiles(file('evidence.json', finished));
   await expect(page.getByText(/Imported measurements/)).toBeVisible();
   await page.getByRole('button', { name: 'Replay layout 1' }).click();
-  await page.getByRole('button', { name: 'Evolution', exact: true }).click();
+  await openResearch(page, 'Evolution');
   await transfer(page);
   await expect(page.getByText(/Imported measurements/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Replay layout 1' })).toHaveAttribute('aria-pressed', 'true');
