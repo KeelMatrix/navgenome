@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { CAMPAIGN_KEY } from '../src/missions/CampaignStorage';
+import { CAMPAIGN_KEY, CampaignSession } from '../src/missions/CampaignStorage';
 import { MissionRunner, freezeDeployment } from '../src/missions/MissionRunner';
 import { createMissionPlan } from '../src/missions/Plan';
 
@@ -25,14 +25,12 @@ test('historical physics remains visible in a frozen comparison and its export',
 });
 
 test('changing assignment and budget is visible even when both flights use the same engine', async ({ page }) => {
-  const attempts = (['power-outage', 'supply-run'] as const).map((mission, i) => {
+  const session = new CampaignSession(undefined, { storage: { getItem: () => null, setItem() {} }, locks: null });
+  for (const mission of ['power-outage', 'supply-run'] as const) {
     const plan = createMissionPlan(mission);
-    return { id: String(i + 1).repeat(32), report: new MissionRunner(freezeDeployment(plan, plan.recommended)).finish() };
-  });
-  const plans = attempts.map(a => a.report.deployment.plan);
-  const data = { format: 'navgenome-rescue-campaign', version: 1, selectedDesign: plans[0].recommended, selectedMission: plans[0].id, seed: 42,
-    attempts, slots: attempts.map(a => a.id), completed: plans.map(p => p.id), best: Object.fromEntries(plans.map((p, i) => [p.id, attempts[i].id])) };
-  await page.addInitScript(([key, raw]) => localStorage.setItem(key, raw), [CAMPAIGN_KEY, JSON.stringify(data)]);
+    session.record(new MissionRunner(freezeDeployment(plan, plan.recommended)).finish());
+  }
+  await page.addInitScript(([key, raw]) => localStorage.setItem(key, raw), [CAMPAIGN_KEY, session.export()]);
   await page.goto('./');
   await page.getByRole('button', { name: 'Missions', exact: true }).click();
   await expect(page.getByText('Comparison conditions differ')).toBeVisible();

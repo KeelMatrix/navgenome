@@ -88,6 +88,17 @@ test('a bounded mutation can pause, leave, restart and replay actual serialized 
   const check=spawnSync(process.execPath,['--import','tsx','scripts/academy.ts','verify',file,'--allow-roundoff'],{encoding:'utf8',timeout:25_000});
   expect(check.status,check.stdout||check.stderr).toBe(0);
   expect(JSON.parse(check.stdout).flights.map((f:{discreteAgreement:boolean})=>f.discreteAgreement)).toEqual([true,true,true]);
+  await button(page,'Back to Garage').click();
+  await button(page,'Open personal collection').click();
+  await button(page,'Files').click();
+  await page.getByLabel('Personal Garage JSON').setInputFiles(file);
+  await expect(page.getByRole('region',{name:'Import preview'})).toContainText('3 frozen flights');
+  await button(page,'Add imported evidence').click();
+  await expect(page.getByText(/Saved imported evidence to your Garage/)).toBeVisible();
+  await button(page,'Milestones').click();
+  await expect(page.getByText('0 of 5 lessons · 0 of 3 challenges earned here.')).toBeVisible();
+  await button(page,'Open investigation').click();
+  await expect(findings(page)).toContainText('8 changed parameters of 66');
 });
 
 test('published transfer lesson shows a zero-contact timeout and an inspectable objective event',async({page})=>{

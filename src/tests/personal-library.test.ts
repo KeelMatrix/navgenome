@@ -36,6 +36,22 @@ function challenge(design?: Blueprint) {
 }
 
 describe('durable personal Garage', () => {
+  it('adopts an exported investigation atomically as imported evidence with zero earned milestones', async () => {
+    const db = new MemoryStore(), lib = await shelf(db);
+    const incoming = JSON.parse(JSON.stringify(challenge()));
+    db.quota = true;
+    await expect(lib.importAcademy(incoming)).rejects.toThrow(/quota/i);
+    expect(lib.data.investigations).toHaveLength(0);
+    expect(lib.data.attempts).toHaveLength(0);
+    db.quota = false;
+    await lib.retry();
+    await lib.importAcademy(incoming);
+    expect(lib.data.investigations).toMatchObject([{origin:'imported', earned:false}]);
+    expect(lib.data.attempts).toHaveLength(1);
+    expect(lib.records()).toEqual([]);
+    const copy = await shelf(db);
+    expect(copy.outcome(copy.data.investigations[0].id)).toEqual(incoming);
+  });
   it('saves a flight and revision together, keeping independent names, finishes, stable identities and archived evidence', async () => {
     const db = new MemoryStore(), lib = await shelf(db);
     const report = flight();
