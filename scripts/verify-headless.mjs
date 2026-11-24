@@ -7,10 +7,11 @@ import { dirname, join, resolve } from 'node:path';
 
 const run = args => execFileSync(process.execPath, args, { stdio: 'inherit' });
 const hash = path => createHash('sha256').update(readFileSync(path)).digest('hex');
+const jsonCli = (script, args) => JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', 'scripts/' + script + '.ts', ...args],
+  { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 2 * 1024 * 1024 }));
 
 function verifyMissions(scratch) {
-  const cli = args => JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', 'scripts/mission.ts', ...args],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1024 * 1024 }));
+  const cli = args => jsonCli('mission', args);
   const fixture = JSON.parse(readFileSync('docs/fixtures/mission-outcomes.json', 'utf8'));
   assert.equal(new Set(fixture.cases.filter(row => row.recommended && row.status === 'completed').map(row => row.assignment)).size, 6);
   assert.ok(fixture.cases.some(row => row.reason === 'battery' && !row.recommended));
@@ -35,11 +36,41 @@ function verifyMissions(scratch) {
     assert.equal(report.engineVersion, fixture.engineVersion);
     assert.equal(report.deployment.controller.kind, fixture.controller);
     assert.equal(cli(['replay', file]).comparison, 'exact');
+    if (row.recommended && ['supply-run','power-outage'].includes(row.assignment)) {
+      const trace = join(scratch, row.assignment + '-trace.json');
+      const capture = jsonCli('mission-trace', ['capture', file, '--out', trace]);
+      assert.equal(capture.terminal.comparison, 'exact');
+      assert.equal(capture.ticks, row.measurements.steps);
+      const matched = jsonCli('mission-trace', ['compare', trace]);
+      assert.equal(matched.comparison, 'exact');
+      assert.equal(matched.terminal.discreteAgreement, true);
+      assert.equal(matched.firstDifference, null);
+    }
     const retry = join(scratch, 'mission-retry-' + index + '.json');
     cli([...args, '--out', retry]);
     assert.equal(hash(file), hash(retry), row.assignment + ' retry changed report bytes');
   }
   console.log('Mission CLI verified ' + fixture.cases.length + ' measured cases, exact replays and byte-identical retries.');
+}
+function verifyMissionTraining(scratch) {
+  const file = join(scratch, 'mission-trained-controller.json');
+  const training = args => jsonCli('mission-train', args);
+  const result = training(['train','unfamiliar-territory','--seed','42','--genetic-seed','1','--out',file]);
+  assert.ok(result.champion > result.initial, 'The selected measured training preset must beat the initial generation winner.');
+  assert.ok(result.evaluation.includes('failed'), 'The example must preserve evaluation failures.');
+  const checked = training(['verify',file]);
+  assert.equal(checked.comparison, 'exact');
+  assert.deepEqual(checked.recomputedCounts, checked.recordedCounts);
+  const index = String(result.evaluation.indexOf('failed'));
+  const replay = training(['replay',file,'--group','evaluation','--case',index]);
+  assert.equal(replay.comparison, 'exact');
+  assert.equal(replay.recomputed.status, 'failed');
+  const deployed = join(scratch, 'trained-deployment.json');
+  jsonCli('mission',['run','unfamiliar-territory','--seed','42','--controller',file,'--out',deployed]);
+  const attempt = JSON.parse(readFileSync(deployed,'utf8'));
+  assert.equal(attempt.deployment.controller.training.format, 'navgenome-mission-controller');
+  assert.equal(jsonCli('mission',['replay',deployed]).comparison, 'exact');
+  console.log('Mission-trained controller verified. ' + result.initial + ' → ' + result.champion + ', ' + result.counts.ticks + ' ticks.');
 }
 const lock = readFileSync('package-lock.json', 'utf8');
 const { packages } = JSON.parse(lock);
@@ -75,6 +106,7 @@ try {
     && result.energyUsed === 0.1 && result.steps < result.maxSteps)) throw new Error('Expected three battery-limited completed episodes.');
   run(['--import', 'tsx', 'scripts/benchmark-controller.ts', '--verify', depleted]);
   verifyMissions(scratch);
+  verifyMissionTraining(scratch);
   if (readFileSync('package-lock.json', 'utf8') !== lock) throw new Error('Frozen lockfile changed during verification.');
   console.log('Verified ' + process.platform + '/' + process.arch + ' Node ' + process.version + ' V8 ' + process.versions.v8 + ' report SHA-256 ' + hash(a));
 } finally {

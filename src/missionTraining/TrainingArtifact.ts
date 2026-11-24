@@ -13,7 +13,7 @@ const selectionRule = 'best-complete-training-generation-v1' as const;
 export type EvaluationUse = 'held-out' | 'exploratory';
 export type CaseGroup = 'initial' | 'champion' | 'reference' | 'evaluation';
 export interface ReplaySelection { group: CaseGroup; index: number }
-type CaseRecord = Omit<MissionReport, 'deployment' | 'actions'>;
+type CaseRecord = Omit<MissionReport, 'deployment' | 'actions'> & { scenarioId: string };
 type Candidate = NonNullable<TrainingSnapshot['champion']>;
 export type CandidateRecord = Omit<Candidate, 'cases'> & { cases: CaseRecord[] };
 export interface TrainingArtifact {
@@ -24,7 +24,7 @@ export interface TrainingArtifact {
   continuation: 'champion-only';
   plan: TrainingPlan;
   history: TrainingSnapshot['history'];
-  counts: { candidates: number; episodes: number; ticks: number };
+  counts: { candidates: number; episodes: number; ticks: number; evaluationStartTick: number | null };
   phase: TrainingSnapshot['phase'];
   initial: CandidateRecord;
   champion: CandidateRecord;
@@ -36,7 +36,7 @@ export interface TrainingArtifact {
 // Receipts share the frozen suite and selected genome. They cannot embed another controller file.
 function compact(report: MissionReport): CaseRecord {
   const { deployment: _deployment, actions: _actions, ...raw } = report;
-  return raw;
+  return { ...raw, scenarioId: report.deployment.plan.scenarioId };
 }
 function compactCandidate(candidate: Candidate): CandidateRecord {
   return { ...candidate, cases: candidate.cases.map(compact) };
@@ -46,7 +46,8 @@ export function makeTrainingArtifact(plan: TrainingPlan, snapshot: TrainingSnaps
   if (!snapshot.initial || !snapshot.champion) throw new Error('Finish the initial population before retaining a controller.');
   return validateTrainingArtifact({
     format: 'navgenome-mission-controller', version: 1, coreEngine: ENGINE_VERSION, selectionRule, continuation: 'champion-only',
-    plan, phase: snapshot.phase, counts: { candidates: snapshot.candidates, episodes: snapshot.episodes, ticks: snapshot.ticks },
+    plan, phase: snapshot.phase, counts: { candidates: snapshot.candidates, episodes: snapshot.episodes, ticks: snapshot.ticks,
+      evaluationStartTick: snapshot.evaluationStartTick },
     history: snapshot.history, initial: compactCandidate(snapshot.initial), champion: compactCandidate(snapshot.champion),
     reference: snapshot.reference.map(compact), evaluation: snapshot.evaluation.map(compact), evaluationUse,
   });
@@ -63,9 +64,11 @@ export function artifactReport(file: TrainingArtifact, group: CaseGroup, index: 
   const prepared = preparedDeployments(file.plan);
   const suite = group === 'evaluation' ? prepared.evaluation : prepared.training;
   const record = group === 'reference' || group === 'evaluation' ? file[group][index] : file[group].cases[index];
+  const { scenarioId, ...raw } = record;
+  if (scenarioId !== suite[index].plan.scenarioId) throw new Error('Case identity differs from its position in the frozen suite.');
   const controller: MissionController = group === 'reference' ? { kind: 'reactive', policySeed: file.plan.settings.policySeed }
     : policy(file.plan, group === 'initial' ? file.initial.genome : file.champion.genome);
-  return validateMissionReport({ ...record, actions: [], deployment: withMissionController(suite[index]!, controller) });
+  return validateMissionReport({ ...raw, actions: [], deployment: withMissionController(suite[index]!, controller) });
 }
 
 const trustedArtifacts = new WeakSet<TrainingArtifact>();
@@ -100,9 +103,10 @@ export function validateTrainingArtifact(value: unknown): TrainingArtifact {
   if (!['baseline-complete', 'evolving', 'trained', 'evaluating', 'evaluated', 'cancelled'].includes(f.phase)) return bad('phase');
   if (!Array.isArray(f.reference) || f.reference.length !== trainingCount || !Array.isArray(f.evaluation)
     || f.evaluation.length > plan.evaluation.length) return bad('case counts');
-  if (!fields(f.counts, 'candidates episodes ticks')
+  if (!fields(f.counts, 'candidates episodes ticks evaluationStartTick')
     || !integer(f.counts.candidates, done * population, Math.min(plan.maxCandidates, (done + 1) * population - 1))
-    || !integer(f.counts.episodes, (f.counts.candidates + 1) * trainingCount + f.evaluation.length, plan.maxEpisodes)
+    || !integer(f.counts.episodes, (f.counts.candidates + 1) * trainingCount + f.evaluation.length,
+      Math.min(plan.maxEpisodes, (f.counts.candidates + 2) * trainingCount + f.evaluation.length - 1))
     || !integer(f.counts.ticks, f.counts.episodes, plan.maxTicks)) return bad('work counts');
   const visible: TrainingArtifact = { ...f, plan };
   let best = -Infinity, selectedId = '', selectedGeneration = 0;
@@ -110,8 +114,9 @@ export function validateTrainingArtifact(value: unknown): TrainingArtifact {
   for (const [i, h] of f.history.entries()) {
     if (!fields(h, 'generation winnerId best mean championId successfulEpisodes completedEpisodes physicsTicks')
       || h.generation !== i + 1 || !validId(h.winnerId, h.generation, population) || !finite(h.best) || !finite(h.mean)
-      || h.mean > h.best + 1e-9 || h.completedEpisodes !== population * trainingCount
-      || !integer(h.successfulEpisodes, 0, h.completedEpisodes) || !integer(h.physicsTicks, h.completedEpisodes, plan.maxTicks)) return bad('generation measurements');
+      || h.best > 1e9 || h.mean < 0 || h.mean > h.best + 1e-9 || h.completedEpisodes !== population * trainingCount
+      || !integer(h.successfulEpisodes, 0, h.completedEpisodes)
+      || !integer(h.physicsTicks, h.completedEpisodes, population * plan.training.reduce((sum, mission) => sum + mission.maxSteps, 0))) return bad('generation measurements');
     if (h.best > best) { best = h.best; selectedId = h.winnerId; selectedGeneration = h.generation; }
     if (h.championId !== selectedId) return bad('selection history');
     generationTicks += h.physicsTicks;
@@ -127,23 +132,32 @@ export function validateTrainingArtifact(value: unknown): TrainingArtifact {
       || !Array.isArray(c.cases) || c.cases.length !== trainingCount) return bad(group + ' candidate');
   }
   if (f.champion.generation === 1 && canonical(f.initial) !== canonical(f.champion)) return bad('baseline champion');
-  let nonTrainingTicks = 0;
+  let referenceTicks = 0, evaluationTicks = 0;
   for (const group of ['initial', 'champion', 'reference', 'evaluation'] as const) {
     const cases: MissionReport[] = [];
     for (let i = 0; i < trainingCaseCount(visible, group); i++) {
       const raw = group === 'reference' || group === 'evaluation' ? visible[group][i] : visible[group].cases[i];
-      if (!fields(raw, 'format version engineVersion coreEngine status reason events measurements summary') || raw.coreEngine !== ENGINE_VERSION) return bad('case receipt');
+      if (!fields(raw, 'format version engineVersion coreEngine status reason events measurements summary scenarioId') || raw.coreEngine !== ENGINE_VERSION) return bad('case receipt');
       const report = artifactReport(visible, group, i);
       if (report.status !== 'completed' && report.status !== 'failed') return bad('unfinished case ranked as measured');
       cases.push(report);
-      if (group === 'reference' || group === 'evaluation') nonTrainingTicks += report.measurements.steps;
+      if (group === 'reference') referenceTicks += report.measurements.steps;
+      if (group === 'evaluation') evaluationTicks += report.measurements.steps;
     }
     if ((group === 'initial' || group === 'champion') && candidateFitness(cases) !== f[group].fitness) return bad('recomputed candidate fitness');
   }
-  if (generationTicks + nonTrainingTicks > f.counts.ticks) return bad('elapsed work');
-  if (['trained', 'evaluated', 'baseline-complete'].includes(f.phase) && f.counts.candidates === done * population
-    && f.counts.episodes === (f.counts.candidates + 1) * trainingCount + f.evaluation.length
-    && f.phase !== 'evaluated' && generationTicks + nonTrainingTicks !== f.counts.ticks) return bad('terminal work');
+  const evalStart = f.counts.evaluationStartTick;
+  const trainingTicks = evalStart ?? f.counts.ticks;
+  if (evalStart !== null && (!plan.evaluation.length || !integer(evalStart, generationTicks + referenceTicks, f.counts.ticks - evaluationTicks)
+    || !['evaluating','evaluated','cancelled'].includes(f.phase))) return bad('evaluation start tick');
+  if ((['evaluated','evaluating'].includes(f.phase) || f.evaluation.length > 0) && evalStart === null) return bad('missing evaluation boundary');
+  if (f.phase === 'evaluated' && (f.evaluation.length !== plan.evaluation.length || evalStart! + evaluationTicks !== f.counts.ticks)) return bad('completed evaluation');
+  if (f.phase === 'trained' && done !== generations || f.phase === 'baseline-complete' && done !== 1) return bad('completed generation count');
+  if (trainingTicks < generationTicks + referenceTicks) return bad('elapsed training work');
+  if (done === generations || f.phase === 'baseline-complete') {
+    if (trainingTicks !== generationTicks + referenceTicks || f.counts.candidates !== done * population
+      || f.counts.episodes !== (f.counts.candidates + 1) * trainingCount + f.evaluation.length) return bad('final work counts');
+  }
   const { plan: _validatedPlan, ...payload } = visible;
   const file = Object.freeze({ ...immutableCopy(payload), plan });
   trustedArtifacts.add(file);

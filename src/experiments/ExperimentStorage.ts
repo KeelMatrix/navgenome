@@ -51,6 +51,7 @@ export function controllerFile(champion: Champion, config: ExperimentConfig): Co
 }
 export function parseController(value: unknown): ControllerFile {
   const c = record(value);
+  if (c.format === 'navgenome-mission-controller') throw new Error('Open this controller in Mission training to inspect its mission suite, replay a case or deploy its trained robot.');
   if (c.format !== 'navgenome-controller' || c.version !== 2) throw new Error('Unsupported controller format or version.');
   const a = record(c.architecture);
   const robot = validateRobot(c.robot);
@@ -91,7 +92,8 @@ export function parseExperiment(value: unknown): ExperimentFile {
 export function parseImport(json: string): ControllerFile | ExperimentFile {
   if (json.length > 5_000_000) throw new Error('File exceeds 5 MB limit.');
   const data: unknown = JSON.parse(json);
-  return record(data).format === 'navgenome-controller' ? parseController(data) : parseExperiment(data);
+  const { format } = record(data);
+  return format === 'navgenome-controller' || format === 'navgenome-mission-controller' ? parseController(data) : parseExperiment(data);
 }
 export function experimentFile(config: ExperimentConfig, generation: number, history: GenerationStats[], champion: Champion | null): ExperimentFile {
   return { format: 'navgenome-experiment', version: 2, configuration: cloneConfig(config), generation, history: history.slice(-1000), champion: champion ? controllerFile(champion, config) : null, continuation: 'champion-only' };

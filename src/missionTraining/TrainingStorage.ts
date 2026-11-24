@@ -5,6 +5,14 @@ import { missionTaskIdentity, type TrainingPlan } from './TrainingPlan';
 const SHELF = 'navgenome.mission-trained-controller.v1';
 const INSPECTED = 'navgenome.mission-evaluation-exposure.v1';
 const MAX_IDENTITIES = 128;
+// Physical-task SHA-256 identities of the three published assessment layouts
+// in docs/fixtures/mission-training-examples.json. Relabeling or reordering a
+// published layout cannot turn it into an uninspected case.
+const published = new Set([
+  'dbdae9220ec3a134dbcf9b170e1da052abbdd776a4f9e1d622f94cc5e6298370',
+  '014128abd5c95baeaba1c86d987bdabc9002ade27185d94209b77beaca0e284a',
+  '274f12b02ff1d129b72c1366fdf1135d4b22afb7bf0b90c48136397a7d23895c',
+]);
 type Origin = 'local' | 'imported';
 interface Entry { artifact: TrainingArtifact; selection: ReplaySelection; origin: Origin }
 interface Store { getItem(key: string): string | null; setItem(key: string, value: string): void }
@@ -91,7 +99,7 @@ export class TrainingShelf {
           throw new Error('Invalid evaluation history.');
         }
         const known = new Set<string>(ledger);
-        const overlap = ids.some(id => known.has(id));
+        const overlap = ids.some(id => known.has(id) || published.has(id));
         ids.forEach(id => known.add(id));
         const saturated = known.size > MAX_IDENTITIES;
         this.storage!.setItem(INSPECTED, JSON.stringify(saturated ? 'saturated' : [...known]));

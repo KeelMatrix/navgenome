@@ -13,6 +13,8 @@
     "robust-train": "tsx scripts/robust-train.ts",
     "benchmark": "tsx scripts/benchmark-controller.ts",
     "mission": "tsx scripts/mission.ts",
+    "mission-train": "tsx scripts/mission-train.ts",
+    "mission:trace": "tsx scripts/mission-trace.ts",
     "serve": "node scripts/serve-static.mjs",
     "verify:install": "node scripts/verify-install.mjs",
     "verify:headless": "node scripts/verify-headless.mjs",

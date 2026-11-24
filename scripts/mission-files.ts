@@ -13,7 +13,7 @@ export async function readBounded(path: string, limit: number): Promise<string> 
       if (!bytesRead) break;
       length += bytesRead;
     }
-    if (length > stat.size) throw new Error('Input changed while it was being read.');
+    if (length !== stat.size) throw new Error('Input changed while it was being read.');
     return buffer.toString('utf8', 0, length);
   } finally { await handle.close(); }
 }

@@ -4,9 +4,10 @@ import { MAX_MISSION_REPORT_BYTES, parseMissionReport, replayMission } from '../
 import { MissionRunner, freezeDeployment, type MissionReport } from '../src/missions/MissionRunner';
 import { MISSION_IDS, createMissionPlan, type MissionId } from '../src/missions/Plan';
 import { MAX_BLUEPRINT_BYTES, STARTERS, parseBlueprint } from '../src/garage/Blueprint';
+import { MAX_TRAINING_ARTIFACT_BYTES, missionTrainedPolicy, parseTrainingArtifact } from '../src/missionTraining/TrainingArtifact';
 
 const usage = [
-  'npm run mission -- run <assignment> [--design <starter-id> | --blueprint <file>] [--seed <uint32>] [--out <new-file>]',
+  'npm run mission -- run <assignment> [--design <starter-id> | --blueprint <file>] [--controller <mission-trained-file>] [--seed <uint32>] [--out <new-file>]',
   'npm run mission -- replay <report-file> [--allow-roundoff]',
   'Assignments: ' + MISSION_IDS.join(', '),
   'Designs: ' + STARTERS.map(design => design.id).join(', '),
@@ -18,18 +19,19 @@ function outcome(report: MissionReport) {
 
 async function main() {
   const { positionals, values } = parseArgs({ allowPositionals: true, options: {
-    design: { type: 'string' }, blueprint: { type: 'string' }, seed: { type: 'string' }, out: { type: 'string' },
+    design: { type: 'string' }, blueprint: { type: 'string' }, controller: { type: 'string' }, seed: { type: 'string' }, out: { type: 'string' },
     'allow-roundoff': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
   } });
   if (values.help) { console.log(usage); return; }
   const [command, target] = positionals;
   if (positionals.length !== 2 || !target) throw new Error(usage);
   if (command === 'replay') {
-    if (values.design !== undefined || values.blueprint !== undefined || values.seed !== undefined || values.out !== undefined) throw new Error('Replay uses the settings frozen inside the report.');
+    if (values.design !== undefined || values.blueprint !== undefined || values.controller !== undefined || values.seed !== undefined || values.out !== undefined) throw new Error('Replay uses the settings frozen inside the report.');
     try {
       const report = parseMissionReport(await readBounded(target, MAX_MISSION_REPORT_BYTES));
-      const { comparison, reason, differences, recorded, recomputed } = replayMission(report);
-      console.log(JSON.stringify({ comparison, reason, differences, recorded: outcome(recorded), recomputed: outcome(recomputed) }));
+      const { recorded, recomputed, ...diagnostic } = replayMission(report);
+      const { comparison } = diagnostic;
+      console.log(JSON.stringify({ ...diagnostic, recorded: outcome(recorded), recomputed: outcome(recomputed) }));
       if (comparison !== 'exact' && !(comparison === 'within-roundoff' && values['allow-roundoff'])) process.exitCode = 1;
     } catch (error) {
       console.log(JSON.stringify({ comparison: 'incompatible', reason: error instanceof Error ? error.message : String(error), differences: [] }));
@@ -44,10 +46,11 @@ async function main() {
   if (!/^\d{1,10}$/.test(seed) || Number(seed) > 0xffffffff) throw new Error('Use a seed between 0 and 4294967295 inclusive.');
   const plan = createMissionPlan(target as MissionId, Number(seed));
   if (values.design !== undefined && values.blueprint !== undefined) throw new Error('Choose one design source.');
-  let design = values.design === undefined ? plan.recommended : STARTERS.find(item => item.id === values.design);
+  const file = values.controller === undefined ? null : parseTrainingArtifact(await readBounded(values.controller, MAX_TRAINING_ARTIFACT_BYTES));
+  let design = values.design === undefined ? file?.plan.blueprint ?? plan.recommended : STARTERS.find(item => item.id === values.design);
   if (values.blueprint !== undefined) design = parseBlueprint(await readBounded(values.blueprint, MAX_BLUEPRINT_BYTES));
   if (!design) throw new Error('Unknown starter design.\n' + usage);
-  const report = new MissionRunner(freezeDeployment(plan, design)).finish();
+  const report = new MissionRunner(freezeDeployment(plan, design, file ? missionTrainedPolicy(file) : undefined)).finish();
   if (values.out === undefined) { process.stdout.write(JSON.stringify(report) + '\n'); return; }
   await writeNewJson(values.out, report);
   console.log(JSON.stringify({ file: values.out, assignment: target, scenario: plan.scenarioId, design: design.id, ...outcome(report) }));
