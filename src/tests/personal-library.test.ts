@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AcademySession, prepareAcademy } from '../academy/Academy';
-import { STARTERS, validateBlueprint } from '../garage/Blueprint';
+import { STARTERS, validateBlueprint, type Blueprint } from '../garage/Blueprint';
 import { missionTrainedPolicy, parseTrainingArtifact } from '../missionTraining/TrainingArtifact';
 import { freezeDeployment, MissionRunner } from '../missions/MissionRunner';
 import { replayMission } from '../missions/Evidence';
@@ -29,8 +29,8 @@ const first = createMissionPlan('first-response');
 const design = first.recommended;
 const flight = () => new MissionRunner(freezeDeployment(first,design)).finish();
 const flightId = '12345678123456781234567812345678';
-function challenge() {
-  const run = new AcademySession(prepareAcademy('gate-challenge'));
+function challenge(design?: Blueprint) {
+  const run = new AcademySession(prepareAcademy('gate-challenge',{design}));
   while (!run.result) run.advance(32);
   return run.result;
 }
@@ -168,6 +168,19 @@ describe('durable personal Garage', () => {
     const older = b.previewImport(a.export()), newest = b.previewImport(a.export());
     await expect(b.adopt(older,'keep-both')).rejects.toThrow(/stale/);
     await expect(b.adopt(newest,'keep-both')).resolves.toBeUndefined();
+  });
+
+  it('ranks eligible alternative designs together under the frozen gate rules and keeps their separate measured flights', async () => {
+    const db = new MemoryStore(), lib = await shelf(db);
+    const design = createMissionPlan('narrow-passage').recommended;
+    for (const motor of ['eco','sprint','balanced'] as const) {
+      await lib.saveAcademy(challenge(validateBlueprint({...design,motor})));
+    }
+    const opened = await shelf(db);
+    expect(opened.data.investigations).toHaveLength(3);
+    expect(opened.data.attempts.map(a => a.report.summary.score)).toEqual([1242,1279,1265]);
+    expect(opened.records()).toHaveLength(1);
+    expect(opened.records()[0]).toMatchObject({eligible:3,attempt:{report:{deployment:{blueprint:{motor:'sprint'}},summary:{score:1279}}}});
   });
 
   it('refuses full collections without evicting saved controllers or robot revisions', async () => {
