@@ -1,14 +1,33 @@
-.personal-home { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:0 0 20px; }
-.personal-home-entry { display:flex; align-items:center; gap:12px; border:1px solid #344651; border-radius:8px; padding:13px 16px; min-width:0; background:#18242b; }
-.personal-home-entry>svg,.personal-artifact>svg { color:#ebba7e; width:20px; flex:none; }
-.personal-home-entry>div { min-width:0; flex:1; }
-.personal-home-entry strong,.personal-save-draft strong { font-size:14px; overflow-wrap:anywhere; }
-.personal-home-entry p,.personal-save-draft p { margin:4px 0 0; font-size:12px; }
-.personal-home-entry .button,.personal-tabs .button { white-space:normal; }
-.personal-earned { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#b7d8c8; }
-.personal-home .garage-error { grid-column:1/-1; }
-.personal-save-draft { display:flex; align-items:end; gap:12px; margin-top:14px; padding:14px 18px; }
+.garage-first-run { display:grid; grid-template-columns:96px minmax(0,1fr) auto; align-items:center; gap:18px; border:1px solid #856b45; border-radius:9px; background:linear-gradient(110deg,#322d25,#20282d 54%,#19232b); padding:14px 22px 14px 12px; }
+.garage-first-robot { display:grid; place-items:center; width:96px; height:86px; background:linear-gradient(#a9957114 1px,transparent 1px),linear-gradient(90deg,#a9957114 1px,transparent 1px); background-size:13px 13px; }
+.garage-first-robot .garage-miniature { width:75px; height:75px; }
+.garage .garage-first-copy h2 { margin:2px 0 3px; font-size:clamp(21px,2.3vw,30px); }
+.garage-first-copy p { margin:0; }
+.garage-first-run>.button { justify-self:start; }
+.garage-continue { padding:16px 18px 12px; border:1px solid var(--garage-border); background:#18242b; border-radius:9px; }
+.garage .garage-continue h2 { margin:0 0 12px; }
+.garage-recent-items { display:flex; flex-wrap:wrap; gap:16px; }
+.garage-recent-row { display:flex; align-items:center; gap:10px; min-width:0; flex:1 1 240px; padding:0 0 10px; flex-wrap:wrap; }
+.garage-recent-row>div:not(.garage-recent-robot) { flex:1; min-width:100px; }
+.garage-recent-row strong,.garage-recent-row span,.garage-recent-row small { display:block; overflow-wrap:anywhere; }
+.garage-recent-row strong { font-size:15px; margin:3px 0; }
+.garage-recent-row small,.garage-recent-row span { font-size:12px; color:var(--garage-muted); }
+.garage-recent-robot { display:grid; place-items:center; }
+.garage-next-link { display:inline-flex; align-items:center; gap:8px; text-align:left; color:var(--brass); background:none; border:0; padding:8px 0; }
+.garage-next-link:hover { text-decoration:underline; }
+.garage-session-row { padding-bottom:12px; border-bottom:1px solid var(--garage-border); margin-bottom:12px; }
+@media(max-width:650px){
+ .garage-first-run { grid-template-columns:58px minmax(0,1fr); gap:8px 12px; padding:12px; }
+ .garage-first-robot,.garage-first-robot .garage-miniature { width:58px; height:58px; }
+ .garage-first-run>.button { grid-column:2; }
+ .garage-continue { padding:14px 12px 8px; }
+ .garage-recent-items {display:grid; gap:8px;}
+ .garage-recent-row { border-bottom:1px solid var(--garage-border); gap:8px; }
+ .garage-recent-row .button {white-space:normal; max-width:42%;}
+}
+.personal-save-draft { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-top:14px; padding:14px 18px; }
 .personal-save-draft>div { flex:1; }
+.personal-save-draft>.garage-save-feedback { flex:1 1 100%; font-size:13px; display:flex; align-items:center; gap:12px; }
 .personal-save-draft .garage-field { flex:0 1 210px; }
 .personal-save-draft input { min-height:34px; }
 .personal-collection { overflow-wrap:anywhere; margin:0 0 18px; }
@@ -35,8 +54,7 @@
 .personal-empty>svg { color:#dfb279; }
 .personal-replay { display:grid; gap:10px; }.personal-replay .viewport { height:clamp(220px,28vw,370px); min-height:0; }
 .personal-replay .diagnostic-inspector { min-width:0; }
-@media (max-width:1060px){ .personal-home-entry { flex-wrap:wrap; }.personal-home-entry>.button { margin-left:32px; } }
-@media (max-width:720px){ .personal-home,.personal-robot { grid-template-columns:minmax(0,1fr); }.personal-home-entry>.button { margin-left:0; }
+@media (max-width:720px){ .personal-robot { grid-template-columns:minmax(0,1fr); }
  .personal-save-draft { flex-wrap:wrap; }.personal-save-draft>div { flex:1 1 100%; }.personal-robot-copy,.personal-body,.personal-files,.personal-intro { padding:14px; }
  .personal-tabs { padding:0 14px 12px; }.personal-diagram { min-height:150px; }.personal-collection .button { white-space:normal; }
 }

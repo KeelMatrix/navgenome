@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowDownRight, ArrowUpRight, BatteryCharging, Blocks, Check, ChevronDown, CircleDot, Copy, Download, FolderOpen, Gauge, Paintbrush, PencilRuler, Radar, Save, Trash2, Upload, Wrench } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { ArrowDownRight, ArrowUpRight, BatteryCharging, Blocks, Check, ChevronDown, CircleDot, Copy, Download, FolderOpen, Gauge, Paintbrush, PencilRuler, Radar, Save, Trash2, Upload } from 'lucide-react';
 import { downloadJson } from '../experiments/ExperimentStorage';
 import { energyRate } from '../core/Energy';
 import { cloneBlueprint, deriveDesign, MAX_BLUEPRINT_BYTES, parseBlueprint, STARTERS, validateBlueprint, type Blueprint } from '../garage/Blueprint';
 import { BlueprintShelf } from '../garage/BlueprintStorage';
 import { BlueprintPreview, FINISH_COLORS } from './BlueprintPreview';
 import { TestYard } from './TestYard';
-import { GarageHomeBar, PersonalCollection, type PersonalActions } from './PersonalCollection';
+import { PersonalCollection, type CollectionDestination, type PersonalActions } from './PersonalCollection';
+import { GarageHomeBar, type AcademyReturn } from './GarageHomeBar';
+import { same } from '../personal/LibraryData';
 import './garage.css';
 
-interface Props extends PersonalActions { draft: Blueprint; onDraftChange: (next: Blueprint) => void; onUseDesign: (bp: Blueprint) => void; onMissions: () => void; onTraining: () => void }
+export interface GarageReturn { focusId: string; collection?: CollectionDestination }
+interface Props extends PersonalActions { returnTo: RefObject<GarageReturn | null>; academyReturn?: AcademyReturn; draft: Blueprint; onDraftChange: (next: Blueprint) => void; onUseDesign: (bp: Blueprint) => void; onMissions: () => void; onTraining: () => void }
 type Choice = 'chassis' | 'wheelbase' | 'motor' | 'rays' | 'range' | 'fov' | 'battery' | 'finish';
 const starterNotes = ['Small footprint for tight passages.', 'A broad fan for spotting obstacles.', 'Extra capacity for longer routes.'];
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Operation failed.';
@@ -22,11 +25,13 @@ function ComponentChoice<K extends Choice>({ label, field, options, draft, chang
   }}>{options.map(value => <option key={value} value={value}>{typeof value === 'string' ? value[0]!.toUpperCase() + value.slice(1) : value}{suffix}</option>)}</select></label>;
 }
 
-export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraining, ...personal }: Props) {
-  const [collection,setCollection] = useState(false);
+export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraining, returnTo, academyReturn, ...personal }: Props) {
+  const [collection,setCollection] = useState<CollectionDestination | null>(()=>returnTo.current?.collection ?? null);
+  const collectionTrigger = useRef('open-personal-collection');
+  const focusAfterSwitch = useRef('');
   const [savingRobot,setSavingRobot] = useState(false);
+  const [saveFeedback,setSaveFeedback] = useState<{sequence:number; text:string; error:boolean} | null>(null);
   const personalState = useSyncExternalStore(personal.library.subscribe,personal.library.snapshot);
-  const workshopTitle = useRef<HTMLHeadingElement>(null);
   const [notice, setNotice] = useState({ text: '', error: false, library: false });
   const [saved, setSaved] = useState<Blueprint[]>([]);
   const [shelf] = useState(() => new BlueprintShelf());
@@ -51,6 +56,21 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
     return () => { sequence.current++; };
   }, [shelf]);
   useEffect(()=>{if (deleteTarget) confirmDelete.current?.showModal();},[deleteTarget]);
+  useEffect(()=>{
+    if (!focusAfterSwitch.current) return;
+    (document.getElementById(focusAfterSwitch.current) ?? document.getElementById('workshop-title'))?.focus();
+    focusAfterSwitch.current = '';
+  },[collection]);
+  const openCollection = (destination: CollectionDestination, triggerId: string) => {
+    pauseTest.current?.(); sequence.current++;
+    collectionTrigger.current = triggerId;
+    focusAfterSwitch.current = 'personal-collection-title';
+    setCollection(destination);
+  };
+  const closeCollection = (focusId: string) => {
+    focusAfterSwitch.current = focusId;
+    setCollection(null);
+  };
   const msg = (text: string, error = false, library = false) => setNotice({ text, error, library });
   const localMsg = (text: string, error = false) => msg(text,error,true);
   const write = async (deletion?: Blueprint) => {
@@ -72,7 +92,7 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
     const candidate = name.trim();
     if (candidate !== draft.name) {
       try { const valid = namedDraft(draft); sequence.current++; onDraftChange(valid); }
-      catch (error) { localMsg(errorText(error),true); }
+      catch (error) { msg(errorText(error),true); }
     }
     setNameEdit(null);
   };
@@ -87,31 +107,45 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
     } catch (error) { if (current === sequence.current) localMsg(errorText(error),true); }
   };
   const {robot, cost, budget} = deriveDesign(draft);
+  const existing = personalState.data.robots.find(r=>r.id===draft.id && !r.archived);
+  const matchesSaved = existing && same(existing.blueprint,draft) && name.trim() === draft.name;
   const chosen = saved.find(item=>item.id === savedId);
   const choice = {draft,change:update};
   const saveRobot = async () => {
+    if (savingRobot) return;
+    const savedSequence = sequence.current;
     setSavingRobot(true);
     try {
       const design = namedDraft(draft);
       const id = await personal.library.saveRobot(design);
       const card = personal.library.data.robots.find(r=>r.id===id);
-      msg('Saved '+design.name+' · hardware revision '+card?.currentRevision+'.');
-    } catch (error) { msg(errorText(error),true); }
+      setSaveFeedback({sequence:savedSequence,text:'Saved '+design.name+' · hardware revision '+card?.currentRevision+'.',error:false});
+    } catch (error) { setSaveFeedback({sequence:savedSequence,text:errorText(error),error:true}); }
     finally { setSavingRobot(false); }
   };
   return <div className="garage">
-    <section className="garage-heading"><div><span className="garage-kicker"><Wrench size={14}/> Design workshop</span><h1 tabIndex={-1} ref={workshopTitle}>Robot garage</h1><p>Build a robot, measure a flight and return to its evidence.</p></div>
-      <div className="garage-library-row">{!collection && <a className="garage-jump" href="#garage-yard">Go to test yard <ArrowDownRight size={17}/></a>}<button className="button" onClick={onTraining}>Train this robot</button><button className="button button-primary" onClick={onMissions}>Choose rescue mission <ArrowUpRight size={16}/></button></div></section>
-    <GarageHomeBar library={personal.library} onAcademy={personal.onAcademy} collection={collection} onSwitch={()=>{pauseTest.current?.();sequence.current++;setCollection(!collection);}}/>
-    {collection && <PersonalCollection {...personal} draft={draft} onEdit={b=>{replace(b,'Opened '+b.name+' in the workshop.');setCollection(false);workshopTitle.current?.focus();}}/>}
-    <div hidden={collection}>
+    <header className="garage-heading"><h1 id="workshop-title" tabIndex={-1}>Robot garage</h1>
+      {collection ? <button className="button" onClick={()=>closeCollection(collectionTrigger.current)}>Return to workshop</button> :
+        <button id="open-personal-collection" className="button" onClick={()=>openCollection({section:'Robots'},'open-personal-collection')}><FolderOpen size={15}/> Open personal collection</button>}
+    </header>
+    {collection && <PersonalCollection {...personal} destination={collection} onLeave={(destination, focusId)=>{returnTo.current={collection:destination,focusId};}} draft={draft}
+      onEdit={b=>{replace(b,'Opened '+b.name+' in the workshop.');closeCollection('workshop-title');}}/>}
+    <div hidden={!!collection}>
+    {!collection && <GarageHomeBar library={personal.library} academyReturn={academyReturn && {...academyReturn, open:()=>{
+      returnTo.current={focusId:'garage-open-experiment'}; academyReturn.open();
+    }}} onAcademy={(activity,outcome,origin)=>{
+      returnTo.current={focusId:outcome?'garage-recent-comparison':'garage-next-activity'};
+      personal.onAcademy(activity,outcome,origin);
+    }} onOpen={openCollection}/>}
+    {personalState.warning && !collection && <p className="garage-error" role="alert">Your saved work needs attention. Open your personal collection to recover or export it.</p>}
+    <div className="garage-build-heading"><h2>Your workbench</h2><p>Choose a starter or adjust your current robot below.</p></div>
     <div className="garage-starters" role="group" aria-label="Starter designs">{STARTERS.map((bp,i) => <button type="button" key={bp.id} className="garage-starter" aria-pressed={draft.id === bp.id} onClick={()=>replace(bp,`${bp.name} loaded into the workshop.`)}>
       <span className="garage-starter-icon" style={{background: FINISH_COLORS[bp.finish]+'12'}}><BlueprintPreview design={bp} miniature/></span>
       <span><strong>{bp.name}</strong><small>{starterNotes[i]}</small></span>{draft.id === bp.id && <Check size={16}/>}</button>)}</div>
     {notice.text && !notice.library && <div className={`garage-message ${notice.error?'garage-error':''}`} role={notice.error ? 'alert':'status'}>{notice.text}</div>}
     <div className="garage-bench">
       <section className="garage-panel garage-preview" aria-label="Live design preview">
-        <div className="garage-preview-head"><span className="garage-kicker"><PencilRuler size={15}/> Design preview</span><h2>{draft.name}</h2></div>
+        <div className="garage-preview-head"><span className="garage-kicker"><PencilRuler size={15}/> {matchesSaved?'Saved robot · revision '+existing.currentRevision:'Current draft'}</span><h2>{name.trim() || draft.name}</h2></div>
         <div className="garage-drawing"><BlueprintPreview design={draft} fan={previewFan} footprint={previewFootprint}/>
           <div className="garage-ruler"><span/><small>Body Ø {robot.radius*2} u</small></div><div className="garage-schematic">Schematic · true ray range in test yard</div></div>
         <div className="garage-preview-options">
@@ -138,12 +172,18 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
         </details>
       </section>
     </div>
-    <div className="personal-save-draft garage-panel"><div><strong>Save this robot</strong><p>Keep its design revisions, controllers and flights together in your personal collection.</p></div>
-      <label className="garage-field">Blueprint name<input maxLength={48} value={name} onChange={e=>setNameEdit({id:draft.id,value:e.target.value})} onBlur={commitName} onKeyDown={e=>{if(e.key==='Enter') e.currentTarget.blur();}}/></label>
-      <button className="button button-primary" disabled={savingRobot || !personalState.ready} onClick={()=>void saveRobot()}><Save size={15}/> Save robot</button>
+    <div className="personal-save-draft garage-panel"><div><strong>{matchesSaved?'Saved in your garage':'Keep this design'}</strong><p>{matchesSaved?'This draft matches saved revision '+existing.currentRevision+'.':existing?'Save your edits to '+existing.blueprint.name+'. Earlier runs keep the robot that made them.':'Save your robot here to keep its parts, controllers and runs together.'}</p></div>
+      <label className="garage-field">Robot name<input maxLength={48} value={name} onChange={e=>setNameEdit({id:draft.id,value:e.target.value})} onBlur={commitName} onKeyDown={e=>{if(e.key==='Enter') e.currentTarget.blur();}}/></label>
+      <button className="button button-primary" disabled={savingRobot || !personalState.ready} onClick={()=>void saveRobot()}><Save size={15}/> {savingRobot?'Saving…':'Save robot'}</button>
+      {saveFeedback?.sequence===sequence.current && <div className={'garage-save-feedback'+(saveFeedback.error?' garage-error':'')} role={saveFeedback.error?'alert':'status'}>{saveFeedback.text}
+        {saveFeedback.error && personalState.warning && <button className="button" id="garage-save-recovery" onClick={()=>openCollection({section:'Robots'},'garage-save-recovery')}>Open save recovery</button>}
+      </div>}
     </div>
+    <div className="garage-draft-actions"><a className="button" href="#garage-yard">Go to test yard <ArrowDownRight size={15}/></a>
+      <button className="button" onClick={onMissions}>Choose rescue mission <ArrowUpRight size={15}/></button><button className="button" onClick={onTraining}>Train this robot</button></div>
     <TestYard draft={draft} pauseRef={pauseTest}/>
-    <section className="garage-panel garage-library" aria-labelledby="blueprint-heading"><div><span className="garage-kicker"><FolderOpen size={14}/> Component files</span><h2 id="blueprint-heading">Blueprints</h2><p>These portable designs contain parts and finish. Existing blueprint saves stay on this shelf. Open one and choose Save robot to keep it with personal evidence. Up to 12 blueprints share 8 KiB.</p></div>
+    <details className="garage-panel garage-library"><summary><FolderOpen size={16}/> Blueprint files and shelf</summary>
+      <p>Open or export a parts-only file here. To keep a shelf design with your runs, open it in the workshop and choose Save robot. The separate shelf holds 12 blueprints within 8 KiB.</p>
       <div className="garage-library-row">
         <button className="button" disabled={writing} onClick={()=>void write()}><Save size={15}/> Save blueprint</button>
         <button className="button" onClick={()=>{try {const copy=cloneBlueprint(draft);replace(copy,`Editing ${copy.name}. Save to add it to your collection.`,true);}catch(error){localMsg(errorText(error),true);}}}><Copy size={15}/> Clone design</button>
@@ -157,9 +197,9 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
       {notice.error && notice.library && <button className="button" onClick={() => { try {
         showCollection(shelf.reload(), savedId); localMsg('Reloaded saved blueprints. Your draft stays open. Open a saved version to review it, or save your draft to retry.');
       } catch (error) { localMsg(errorText(error), true); } }}>Reload saved blueprints</button>}
-      <div className="garage-handoff"><p>Use the frozen component settings for a new Evolution population.</p><button className="button" onClick={()=>{pauseTest.current?.();onUseDesign({...draft});}}>Use this design in Lab <ArrowUpRight size={16}/></button></div>
       <dialog className="benchmark-leave" ref={confirmDelete} aria-labelledby="delete-blueprint-title" onClose={()=>setDeleteTarget(null)}><h2 id="delete-blueprint-title">Delete saved blueprint?</h2><p>Remove {deleteTarget?.name} from this browser’s collection. Your open draft stays available.</p><div className="benchmark-actions"><button autoFocus className="button" onClick={()=>confirmDelete.current?.close()}>Keep blueprint</button><button className="button" disabled={writing} onClick={()=>{if(deleteTarget) void write(deleteTarget);confirmDelete.current?.close();}}>Delete blueprint</button></div></dialog>
-    </section>
+    </details>
+    <div className="garage-handoff"><p>Start a research population with this robot’s parts.</p><button className="button" onClick={()=>{pauseTest.current?.();onUseDesign({...draft});}}>Use this design in Lab <ArrowUpRight size={16}/></button></div>
     </div>
   </div>;
 }

@@ -8,6 +8,19 @@
 }
 .garage-heading,.garage-panel-head,.garage-parts-heading,.garage-handoff,.garage-yard-tools { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .garage-heading { margin: 0 0 20px; }
+.garage-heading h1 { margin: 0; }
+.garage-build-heading { display: flex; align-items: baseline; gap: 12px; margin: 18px 0 10px; }
+.garage .garage-build-heading h2,.garage .garage-build-heading p { margin:0; }
+.garage-draft-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.garage-library summary { display:flex; gap:8px; align-items:center; cursor:pointer; font-weight:600; }
+.garage-library summary::after { content:'+'; margin-left:auto; }
+.garage-library[open] summary::after { content:'−'; }
+.garage-library summary:focus-visible { outline:2px solid var(--brass); outline-offset:4px; }
+@media (max-width:650px) {
+  .garage-build-heading { display:block; }
+  .garage .garage-heading { flex-direction:row; align-items:center; gap:8px; }
+  .garage-heading .button { white-space:normal; }
+}
 .garage-kicker { display: inline-flex; gap: 7px; align-items: center; color: var(--brass); font: 10px/1.5 var(--mono); text-transform: uppercase; letter-spacing: 1.25px; }
 .garage h1 { margin: 5px 0 3px; font-size: clamp(32px, 3.4vw, 49px); line-height: 1.05; letter-spacing: -.055em; font-weight: 650; }
 .garage h2 { font-size: 20px; line-height: 1.25; letter-spacing: -.035em; }
