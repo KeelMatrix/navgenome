@@ -70,6 +70,10 @@ The browser’s saved 243-tick sprint run replayed exactly through the real Acad
 
 The frozen install and checks used the existing npm and Playwright entry points. The final Windows browser output directory was removed by the verifier. The two task-owned preview builds and their capture helper were removed after screenshots were checked. The failed intermediate narrow-reload test’s own output was inspected and removed.
 
+## Linux verification
+
+Docker ran the frozen source at `5469d40` with native Linux Chromium. Frozen install preserved its lockfile. All 315 tests, the production build, headless CLI checks and 43/43 browser journeys passed. A second 43/43 run exercised the read-only UID 1000 release under `/navgenome/`. Replaying serialized champion weights reproduced the recorded evaluation failure within roundoff. Full genetic regeneration reported its strict genome mismatch and exited 1. Cleanup removed all four verified task containers, four unused tagged images and the temporary source/result copies. [Commands, per-case drift, runtime and cleanup inventory](FLUENCY_LINUX.md)
+
 ## Remote status on 2026-11-24
 
 `git ls-remote --heads origin main` returned `64db180b7609db4b3573ba37ee5075ed3c20fc0b`. The repository API showed private visibility, Actions disabled, Pages inactive, zero repository webhooks, zero workflows and zero check suites on that commit. The repository installation API returned HTTP 401 with the existing credential. The private installed-apps page returned GitHub’s signed-out 404 in the available browser. Third-party push subscriptions therefore remain unverified. The new commits were retained on local `main` under the push condition for this cycle.
