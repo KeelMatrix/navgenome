@@ -77,12 +77,20 @@ describe('mission-trained controller files', () => {
       (f: typeof original) => { f.history[0].championId = 'g7-r7'; },
       (f: typeof original) => { f.champion.genome.push(0); },
       (f: typeof original) => { f.evaluation.reverse(); },
+      (f: typeof original) => { f.phase = 'cancelled'; },
       (f: typeof original) => { f.evaluation[0].events.push({kind:'complete',tick:2,objectiveId:null}); },
       (f: typeof original) => { Object.assign(f.evaluation[0], { deployment:{ controller:{ training:f } } }); },
     ];
     for (const corrupt of corruptions) {
       const f = structuredClone(original); corrupt(f); expect(() => validateTrainingArtifact(f)).toThrow();
     }
+  });
+
+  it('rejects nested receipts before resolving the attached training plan', () => {
+    const nested = structuredClone(original);
+    Object.assign(nested.reference[0], { deployment:{ controller:{ training:nested } } });
+    nested.plan.version = 2 as never;
+    expect(() => validateTrainingArtifact(nested)).toThrow(/case receipt/);
   });
 
   it('keeps a claimed outcome distinct from a recomputation', () => {
@@ -107,6 +115,30 @@ describe('mission-trained controller files', () => {
     const result = verifyTrainingArtifact(file);
     expect(result.comparison).toBe('exact');
     expect(result.recomputedCounts).toEqual(file.counts);
+
+    const badEvaluation = structuredClone(file);
+    badEvaluation.counts.ticks = badEvaluation.counts.evaluationStartTick! + plan.evaluation[0].maxSteps;
+    expect(() => validateTrainingArtifact(badEvaluation)).toThrow(/evaluation prefix/);
+    const badTraining = structuredClone(file);
+    badTraining.counts.evaluationStartTick! += plan.training[0].maxSteps;
+    badTraining.counts.ticks += plan.training[0].maxSteps;
+    expect(() => validateTrainingArtifact(badTraining)).toThrow(/training prefix/);
+  });
+
+  it('exports and verifies the completed assessment prefix after cancelling in the following case', () => {
+    const trainer = baseline();
+    trainer.startEvaluation();
+    while (trainer.snapshot().evaluation.length === 0) trainer.advance(64);
+    trainer.advance(1);
+    trainer.cancel();
+    const file = parseTrainingArtifact(JSON.stringify(makeTrainingArtifact(plan,trainer.snapshot())));
+    const first = artifactReport(file, 'evaluation', 0);
+    expect(file.phase).toBe('cancelled');
+    expect(file.evaluation).toHaveLength(1);
+    expect(first.measurements.steps).toBeLessThan(file.counts.ticks - file.counts.evaluationStartTick!);
+    expect(file.counts.episodes).toBe((1 + plan.settings.populationSize) * plan.training.length + 1);
+    expect(() => artifactReport(file, 'evaluation', 1)).toThrow(/completed case/);
+    expect(verifyTrainingArtifact(file)).toMatchObject({comparison:'exact', recomputedCounts:file.counts});
   });
 });
 

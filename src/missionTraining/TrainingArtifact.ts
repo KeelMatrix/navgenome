@@ -5,7 +5,7 @@ import { withMissionController, type MissionController, type MissionReport } fro
 import { ENGINE_VERSION } from '../robust/CompletedEpisode';
 import { immutableCopy } from '../robust/Evaluation';
 import { candidateFitness } from './Fitness';
-import { preparedDeployments, validateTrainingPlan, type TrainingPlan } from './TrainingPlan';
+import { MAX_EVALUATION_CASES, MAX_TRAINING_CASES, preparedDeployments, validateTrainingPlan, type TrainingPlan } from './TrainingPlan';
 import type { TrainingSnapshot } from './Training';
 
 export const MAX_TRAINING_ARTIFACT_BYTES = 384 * 1024;
@@ -88,7 +88,7 @@ function fields(value: unknown, names: string): boolean {
 }
 function validId(value: string, generation: number, population: number): boolean {
   if (typeof value !== 'string' || value.length > 24) return false;
-  const match = /^g(\d+)-r(\d+)$/.exec(value);
+  const match = /^g([1-9]\d*)-r([1-9]\d*)$/.exec(value);
   return !!match && Number(match[1]) === generation && integer(Number(match[2]), 1, population);
 }
 
@@ -101,6 +101,16 @@ export function validateTrainingArtifact(value: unknown): TrainingArtifact {
     || f.format !== 'navgenome-mission-controller' || f.version !== 1 || f.coreEngine !== ENGINE_VERSION
     || f.selectionRule !== selectionRule || f.continuation !== 'champion-only'
     || !['held-out', 'exploratory'].includes(f.evaluationUse)) return bad('format, engine or selection rule');
+  // Reject nested deployments and oversized lists before regenerating a suite or checking clearance.
+  for (const group of ['initial', 'champion', 'reference', 'evaluation'] as const) {
+    const rows = group === 'initial' || group === 'champion' ? f[group]?.cases : f[group];
+    const limit = group === 'evaluation' ? MAX_EVALUATION_CASES : MAX_TRAINING_CASES;
+    if (!Array.isArray(rows) || rows.length > limit) return bad('case counts');
+    for (const receipt of rows) {
+      if (!fields(receipt, 'format version engineVersion coreEngine status reason events measurements summary scenarioId')
+        || receipt.coreEngine !== ENGINE_VERSION) return bad('case receipt');
+    }
+  }
   const plan = validateTrainingPlan(f.plan);
   const { generations, populationSize: population } = plan.settings;
   const trainingCount = plan.training.length;
@@ -137,13 +147,10 @@ export function validateTrainingArtifact(value: unknown): TrainingArtifact {
       || !c.genome.every(v => finite(v) && Math.abs(v) <= 10)
       || !Array.isArray(c.cases) || c.cases.length !== trainingCount) return bad(group + ' candidate');
   }
-  if (f.champion.generation === 1 && canonical(f.initial) !== canonical(f.champion)) return bad('baseline champion');
   let referenceTicks = 0, evaluationTicks = 0;
   for (const group of ['initial', 'champion', 'reference', 'evaluation'] as const) {
     const cases: MissionReport[] = [];
     for (let i = 0; i < trainingCaseCount(visible, group); i++) {
-      const raw = group === 'reference' || group === 'evaluation' ? visible[group][i] : visible[group].cases[i];
-      if (!fields(raw, 'format version engineVersion coreEngine status reason events measurements summary scenarioId') || raw.coreEngine !== ENGINE_VERSION) return bad('case receipt');
       const report = artifactReport(visible, group, i);
       if (report.status !== 'completed' && report.status !== 'failed') return bad('unfinished case ranked as measured');
       cases.push(report);
@@ -152,17 +159,30 @@ export function validateTrainingArtifact(value: unknown): TrainingArtifact {
     }
     if ((group === 'initial' || group === 'champion') && candidateFitness(cases) !== f[group].fitness) return bad('recomputed candidate fitness');
   }
+  if (f.champion.generation === 1 && canonical(f.initial) !== canonical(f.champion)) return bad('baseline champion');
   const evalStart = f.counts.evaluationStartTick;
   const trainingTicks = evalStart ?? f.counts.ticks;
   if (evalStart !== null && (!plan.evaluation.length || !integer(evalStart, generationTicks + referenceTicks, f.counts.ticks - evaluationTicks)
     || !['evaluating','evaluated','cancelled'].includes(f.phase))) return bad('evaluation start tick');
   if ((['evaluated','evaluating'].includes(f.phase) || f.evaluation.length > 0) && evalStart === null) return bad('missing evaluation boundary');
-  if (f.phase === 'evaluated' && (f.evaluation.length !== plan.evaluation.length || evalStart! + evaluationTicks !== f.counts.ticks)) return bad('completed evaluation');
-  if (f.phase === 'trained' && done !== generations || f.phase === 'baseline-complete' && done !== 1) return bad('completed generation count');
-  if (trainingTicks < generationTicks + referenceTicks) return bad('elapsed training work');
+  if (evalStart !== null) {
+    const next = plan.evaluation[f.evaluation.length];
+    const extraTicks = f.counts.ticks - evalStart - evaluationTicks;
+    if ((f.phase === 'evaluated') !== !next || !integer(extraTicks, 0, next ? next.maxSteps - 1 : 0)) return bad('evaluation prefix');
+  }
+  if (f.phase === 'trained' && done !== generations || f.phase === 'evolving' && done >= generations
+    || f.phase === 'baseline-complete' && done !== 1) return bad('completed generation count');
+  const extraTrainingTicks = trainingTicks - generationTicks - referenceTicks;
   if (done === generations || f.phase === 'baseline-complete') {
-    if (trainingTicks !== generationTicks + referenceTicks || f.counts.candidates !== done * population
+    if (extraTrainingTicks !== 0 || f.counts.candidates !== done * population
       || f.counts.episodes !== (f.counts.candidates + 1) * trainingCount + f.evaluation.length) return bad('final work counts');
+  } else {
+    const extraCandidates = f.counts.candidates - done * population;
+    const prefixCases = f.counts.episodes - (f.counts.candidates + 1) * trainingCount - f.evaluation.length;
+    const fullSuiteTicks = plan.training.reduce((sum, mission) => sum + mission.maxSteps, 0);
+    const prefixTicks = plan.training.slice(0, prefixCases).reduce((sum, mission) => sum + mission.maxSteps, 0);
+    const maxTicks = extraCandidates * fullSuiteTicks + prefixTicks + plan.training[prefixCases].maxSteps - 1;
+    if (!integer(extraTrainingTicks, extraCandidates * trainingCount + prefixCases, maxTicks)) return bad('training prefix');
   }
   const { plan: _validatedPlan, ...payload } = visible;
   const file = Object.freeze({ ...immutableCopy(payload), plan });

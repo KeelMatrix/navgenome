@@ -17,6 +17,8 @@ export const DEFAULT_TRAINING_SETTINGS: Readonly<TrainingSettings> = Object.free
   eliteFraction: 0.2, tournamentSize: 3, trainingCases: 2, evaluationCases: 3,
 });
 export const MAX_TRAINING_TICKS = 1_200_000;
+export const MAX_TRAINING_CASES = 3;
+export const MAX_EVALUATION_CASES = 5;
 export interface TrainingPlan {
   version: 1; fitnessVersion: 1; blueprint: Blueprint; robot: RobotConfig; architecture: NetworkArchitecture;
   settings: TrainingSettings; training: readonly MissionPlan[]; evaluation: readonly MissionPlan[];
@@ -39,7 +41,7 @@ function checkSettings(settings: TrainingSettings, procedural: boolean): void {
   for (const [key, low, high, integral] of [
     ['seed', 0, 0xffffffff, true], ['evaluationSeed', 0, 0xffffffff, true], ['policySeed', 0, 0xffffffff, true],
     ['populationSize', 2, 24, true], ['generations', 2, 12, true], ['hiddenSize', 2, 16, true],
-    ['trainingCases', 1, 3, true], ['evaluationCases', procedural ? 1 : 0, 5, true],
+    ['trainingCases', 1, MAX_TRAINING_CASES, true], ['evaluationCases', procedural ? 1 : 0, MAX_EVALUATION_CASES, true],
     ['mutationRate', 0, 1, false], ['mutationSigma', 0, 2, false], ['crossoverRate', 0, 1, false],
     ['eliteFraction', 0.01, 0.5, false], ['tournamentSize', 2, 12, true],
   ] as const) {
@@ -98,8 +100,8 @@ export function validateTrainingPlan(value: unknown): TrainingPlan {
   if (!value || typeof value !== 'object') throw new Error('Missing mission training plan.');
   const p = value as TrainingPlan;
   if (prepared.has(p)) return p;
-  if (p.version !== 1 || p.fitnessVersion !== 1 || !Array.isArray(p.training) || p.training.length < 1 || p.training.length > 3
-    || !Array.isArray(p.evaluation) || p.evaluation.length > 5 || !p.settings || typeof p.settings !== 'object') throw new Error('Invalid or unsupported training plan.');
+  if (p.version !== 1 || p.fitnessVersion !== 1 || !Array.isArray(p.training) || p.training.length < 1 || p.training.length > MAX_TRAINING_CASES
+    || !Array.isArray(p.evaluation) || p.evaluation.length > MAX_EVALUATION_CASES || !p.settings || typeof p.settings !== 'object') throw new Error('Invalid or unsupported training plan.');
   const checked = createTrainingPlan(p.training[0], p.blueprint, p.settings);
   if (canonical(checked) !== canonical(p)) throw new Error('Training plan differs from its frozen geometry, settings or budgets.');
   return checked;

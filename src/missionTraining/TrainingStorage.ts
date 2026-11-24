@@ -1,4 +1,4 @@
-import { MAX_TRAINING_ARTIFACT_BYTES, parseTrainingArtifact, trainingCaseCount, validateTrainingArtifact,
+import { MAX_TRAINING_ARTIFACT_BYTES, trainingCaseCount, validateTrainingArtifact,
   type EvaluationUse, type ReplaySelection, type TrainingArtifact } from './TrainingArtifact';
 import { missionTaskIdentity, type TrainingPlan } from './TrainingPlan';
 
@@ -28,10 +28,11 @@ function selectedCase(file: TrainingArtifact, selection: ReplaySelection): Repla
 }
 
 function readEntry(raw: string): Entry {
-  if (raw.length > MAX_TRAINING_ARTIFACT_BYTES + 1024) throw new Error('Retained training data exceeds its limit.');
+  const limit = MAX_TRAINING_ARTIFACT_BYTES + 1024;
+  if (raw.length > limit || new TextEncoder().encode(raw).length > limit) throw new Error('Retained training data exceeds its limit.');
   const value = JSON.parse(raw);
-  if (value?.version !== 1 || !['local', 'imported', 'example'].includes(value.origin)) throw new Error('Unrecognized training shelf.');
-  const artifact = parseTrainingArtifact(JSON.stringify(value.artifact));
+  if (value?.version !== 1 || Object.keys(value).length !== 4 || !['local', 'imported', 'example'].includes(value.origin)) throw new Error('Unrecognized training shelf.');
+  const artifact = validateTrainingArtifact(value.artifact);
   return { artifact, selection: selectedCase(artifact, value.selection), origin: value.origin };
 }
 
