@@ -21,13 +21,14 @@ const msg = (e: unknown) => e instanceof Error ? e.message : 'Mission operation 
 interface Props {
   draft: Blueprint; onDraftChange: (b: Blueprint) => void; onGarage: () => void;
   campaign: CampaignSession; champion: ControllerFile | null;
+  onTraining: (mission: MissionId, seed: number) => void; trainedPolicy: MissionController | null;
 }
 
-export function Missions({ draft, onDraftChange, onGarage, campaign, champion }: Props) {
+export function Missions({ draft, onDraftChange, onGarage, campaign, champion, onTraining, trainedPolicy }: Props) {
   const [assignment, setAssignment] = useState(campaign.data.selectedMission);
   const [seed, setSeed] = useState(campaign.data.seed);
-  const [controllerKind, setControllerKind] = useState<MissionController['kind']>('reactive');
-  const [archivedNeural, setArchivedNeural] = useState<MissionController | null>(null);
+  const [controllerKind, setControllerKind] = useState<MissionController['kind']>(trainedPolicy ? 'neural' : 'reactive');
+  const [archivedNeural, setArchivedNeural] = useState<MissionController | null>(trainedPolicy);
   const [imported, setImported] = useState<MissionReport | null>(null);
   const [archive, setArchive] = useState<CampaignData | null>(null);
   const [notice, setNotice] = useState('');
@@ -43,12 +44,12 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion }:
   const plan = useMemo(() => createMissionPlan(assignment, seed), [assignment, seed]);
   const preflight = useMemo(() => {
     try {
-      const policy = controllerKind === 'neural' ? archivedNeural ?? (champion && missionNeuralController(champion)) : { kind: controllerKind, policySeed: 0 };
+      const policy = controllerKind === 'neural' ? archivedNeural ?? trainedPolicy ?? (champion && missionNeuralController(champion)) : { kind: controllerKind, policySeed: 0 };
       if (!policy) throw new Error('Open a compatible trained controller in Evolution, or choose reactive control.');
       const deployment = freezeDeployment(plan, draft, policy);
       return { deployment, preview: new MissionRunner(deployment).snapshot(), error: '' };
     } catch (e) { return { deployment: null, preview: null, error: msg(e) }; }
-  }, [plan, draft, controllerKind, archivedNeural, champion]);
+  }, [plan, draft, controllerKind, archivedNeural, trainedPolicy, champion]);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; readSequence.current++; };
@@ -179,9 +180,11 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion }:
           if (choice) configure(assignment, seed, choice);
         }}><option value="draft">{draft.name} · Garage draft</option>{STARTERS.map(b => <option key={b.id} value={b.id}>{b.name} · starter</option>)}</select></label>
         <button className="button" onClick={onGarage}><Wrench size={14}/> Revise in Garage</button>
+        <button className="button" disabled={!editable} onClick={() => onTraining(assignment, seed)}>Train on this mission</button>
         <label>Drive controller<select value={controllerKind} disabled={!editable} onChange={e => {
           readSequence.current++; setControllerKind(e.target.value as MissionController['kind']); run.resetView(); setShowPrevious(false); setNotice('');
-        }}><option value="reactive">Autonomous · reactive</option><option value="neural" disabled={!champion && !archivedNeural}>Autonomous · trained Lab controller</option><option value="manual">Practice · manual</option></select></label>
+        }}><option value="reactive">Autonomous · reactive</option><option value="neural" disabled={!champion && !archivedNeural && !trainedPolicy}>Autonomous · {archivedNeural || trainedPolicy ? 'selected neural controller' : 'trained Lab controller'}</option><option value="manual">Practice · manual</option></select></label>
+        {preflight.deployment?.controller.kind === 'neural' && preflight.deployment.controller.training && <p>Mission-trained {preflight.deployment.controller.training.champion.id} · selected on {preflight.deployment.controller.training.plan.training[0].title}.</p>}
         <p>{isPractice ? 'Focus the field and drive with WASD or arrow keys. Practice earns no campaign credit.' : 'The controller steers from its scanner, velocity and current target. Playback runs at 4×.'}</p>
         <dl className="mission-checks mission-specs">
           <div><dt>Body diameter</dt><dd>{2 * robot.radius} u</dd></div><div><dt>Parts budget</dt><dd>{cost} / {plan.constraints.maxDesignCost} credits</dd></div>

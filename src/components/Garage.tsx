@@ -8,7 +8,7 @@ import { BlueprintPreview, FINISH_COLORS } from './BlueprintPreview';
 import { TestYard } from './TestYard';
 import './garage.css';
 
-interface Props { draft: Blueprint; onDraftChange: (next: Blueprint) => void; onUseDesign: (bp: Blueprint) => void; onMissions: () => void }
+interface Props { draft: Blueprint; onDraftChange: (next: Blueprint) => void; onUseDesign: (bp: Blueprint) => void; onMissions: () => void; onTraining: () => void }
 type Choice = 'chassis' | 'wheelbase' | 'motor' | 'rays' | 'range' | 'fov' | 'battery' | 'finish';
 const starterNotes = ['Small footprint for tight passages.', 'A broad fan for spotting obstacles.', 'Extra capacity for longer routes.'];
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Operation failed.';
@@ -21,7 +21,7 @@ function ComponentChoice<K extends Choice>({ label, field, options, draft, chang
   }}>{options.map(value => <option key={value} value={value}>{typeof value === 'string' ? value[0]!.toUpperCase() + value.slice(1) : value}{suffix}</option>)}</select></label>;
 }
 
-export function Garage({ draft, onDraftChange, onUseDesign, onMissions }: Props) {
+export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraining }: Props) {
   const [notice, setNotice] = useState({ text: '', error: false, library: false });
   const [saved, setSaved] = useState<Blueprint[]>([]);
   const [savedId, setSavedId] = useState('');
@@ -71,7 +71,7 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions }: Props)
   const choice = {draft,change:update};
   return <div className="garage">
     <section className="garage-heading"><div><span className="garage-kicker"><Wrench size={14}/> Design workshop</span><h1>Robot garage</h1><p>Build a robot for a rescue assignment or take it around the test yard.</p></div>
-      <div className="garage-library-row"><a className="garage-jump" href="#garage-yard">Go to test yard <ArrowDownRight size={17}/></a><button className="button button-primary" onClick={onMissions}>Choose rescue mission <ArrowUpRight size={16}/></button></div></section>
+      <div className="garage-library-row"><a className="garage-jump" href="#garage-yard">Go to test yard <ArrowDownRight size={17}/></a><button className="button" onClick={onTraining}>Train this robot</button><button className="button button-primary" onClick={onMissions}>Choose rescue mission <ArrowUpRight size={16}/></button></div></section>
     <div className="garage-starters" role="group" aria-label="Starter designs">{STARTERS.map((bp,i) => <button type="button" key={bp.id} className="garage-starter" aria-pressed={draft.id === bp.id} onClick={()=>replace(bp,`${bp.name} loaded into the workshop.`)}>
       <span className="garage-starter-icon" style={{background: FINISH_COLORS[bp.finish]+'12'}}><BlueprintPreview design={bp} miniature/></span>
       <span><strong>{bp.name}</strong><small>{starterNotes[i]}</small></span>{draft.id === bp.id && <Check size={16}/>}</button>)}</div>

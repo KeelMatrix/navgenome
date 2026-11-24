@@ -1,0 +1,20 @@
+.training-layout { display: grid; grid-template-columns: minmax(250px,.95fr) minmax(0,2fr); gap: 16px; align-items: start; }
+.training-setup, .training-controls { display: grid; gap: 12px; }
+.training-workspace label { display: grid; gap: 5px; color: #b9cbd7; font-size: 12px; }
+.training-workspace input[type=number] { width: 100%; min-width: 0; padding: 7px; border: 1px solid #3b4d5b; border-radius: 4px; background: #111b24; color: #e2edf3; }
+.training-workspace summary { cursor: pointer; color: #bdd4d8; font-size: 13px; }
+.training-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 12px 0; }
+.training-setup p, .training-controls p { margin: 0; }
+.training-counts { display: grid; gap: 6px; margin: 0; border-block: 1px solid var(--line); padding: 12px 0; }
+.training-counts > div { display: flex; justify-content: space-between; gap: 5px; font-size: 12px; }
+.training-counts dd { margin: 0; font-family: var(--mono); color: #a9e8d9; }
+.training-evidence { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.15fr); gap: 16px; align-items: start; }
+.training-workspace caption { text-align: left; margin: 8px 0; font-weight: 600; }
+.training-workspace table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.training-workspace th, .training-workspace td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+.training-evidence .mission-stats { padding-inline: 0; }
+.training-case { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--line); padding: 9px 0; }
+.training-case strong { overflow-wrap: anywhere; font: 12px var(--mono); }
+.training-case p { margin: 3px 0; }
+.training-library .mission-actions, .training-evidence label { margin-top: 12px; }
+@media(max-width:760px) { .training-layout, .training-evidence { grid-template-columns: minmax(0,1fr); } }

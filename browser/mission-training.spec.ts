@@ -1,0 +1,106 @@
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { test, expect, type Page, type TestInfo } from '@playwright/test';
+import type { TrainingArtifact } from '../src/missionTraining/TrainingArtifact';
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const status = (page: Page) => page.getByTestId('training-status');
+const errors = new WeakMap<Page, string[]>();
+
+test.beforeEach(async ({ page }) => {
+  const messages: string[] = [];
+  errors.set(page, messages);
+  page.on('pageerror', e => messages.push(e.message));
+  await page.goto('./');
+});
+test.afterEach(({ page }) => expect(errors.get(page)).toEqual([]));
+
+async function download(page: Page, name: string, info: TestInfo, filename: string) {
+  const pending = page.waitForEvent('download');
+  await button(page, name).click();
+  const path = info.outputPath(filename);
+  await (await pending).saveAs(path);
+  return path;
+}
+function cli(script: string, args: string[]) {
+  return JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', 'scripts/' + script, ...args],
+    { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, timeout: 45_000 }));
+}
+
+test('train a mission robot, inspect an evaluation failure and fly the portable champion', async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button(page, 'Train this robot').press('Enter');
+  await expect(page.getByLabel('Training mission')).toHaveValue('unfamiliar-territory');
+  await page.getByLabel('Training preset').selectOption('diagnosis');
+  await button(page, 'Run initial generation').press('Enter');
+  await expect(status(page)).toHaveText('Initial generation measured');
+  const initial = Number(await page.getByTestId('training-initial').innerText());
+  expect(initial).toBeGreaterThan(0);
+  await expect(page.getByTestId('training-work')).toContainText('8 / 40');
+  await expect(page.getByLabel('Evidence to inspect')).toHaveValue('initial');
+  await button(page, 'Inspect case 1').click();
+  await expect(page.getByRole('heading', { name: 'Tick inspector' })).toBeVisible();
+  await button(page, 'Evolve controllers').click();
+  await expect(status(page)).toHaveText('Evolution complete', { timeout: 25_000 });
+  expect(Number(await page.getByTestId('training-best').innerText())).toBeGreaterThan(initial);
+  await expect(page.getByTestId('training-work')).toContainText('40 / 40');
+  await button(page, 'Inspect case 1').click();
+  await expect(page.getByText('Training champion · completed case replay')).toBeVisible();
+  await button(page, 'Evaluate unfamiliar layouts').click();
+  await expect(status(page)).toHaveText('Evaluation complete');
+  await expect(page.getByText(/3 of 3 cases finished · 1 successful/)).toBeVisible();
+  const failed = page.locator('.training-case').filter({ hasText: 'failed' });
+  await expect(failed).toHaveCount(2);
+  await failed.first().getByRole('button').click();
+  await expect(page.getByRole('heading', { name: 'Tick inspector' })).toBeVisible();
+  await page.getByText('Pre-action sensor readings').click();
+  await expect(page.getByText(/^Ray 1 ·/)).toBeVisible();
+  await expect(page.getByText('Wheel commands', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await button(page, 'Retain controller and case').click();
+  await expect(page.getByText('Controller and selected case retained on this browser.')).toBeVisible();
+  const path = await download(page, 'Export trained controller', info, 'trained.json');
+  const artifact: TrainingArtifact = JSON.parse(await readFile(path, 'utf8'));
+  expect(artifact.champion.fitness).toBeGreaterThan(artifact.initial.fitness);
+  expect(artifact.evaluation.map(r => r.status)).toEqual(['completed', 'failed', 'failed']);
+  expect(artifact.evaluationUse).toBe('exploratory');
+  const result = cli('mission-train.ts', ['replay', path, '--group', 'evaluation', '--case', '1', '--allow-roundoff']);
+  expect(['exact', 'within-roundoff']).toContain(result.comparison);
+  expect(result.recomputed.events).toEqual(artifact.evaluation[1].events);
+  expect(result.recomputed.status).toBe('failed');
+  await page.reload();
+  await button(page, 'Mission training').click();
+  await button(page, 'Open retained controller').click();
+  await expect(page.getByLabel('Evidence to inspect')).toHaveValue('evaluation');
+  await expect(button(page, 'Inspect case 2')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByLabel('Mission-trained controller JSON').setInputFiles(path);
+  await expect(page.getByRole('heading', { name: 'Imported controller' })).toBeVisible();
+  await button(page, 'Use champion in Missions').click();
+  await expect(page.getByTestId('mission-progress')).toContainText('0 of 6');
+  await expect(page.getByLabel('Drive controller')).toHaveValue('neural');
+  await button(page, 'Deploy autonomously').click();
+  await expect(page.getByRole('region', { name: 'Mission debrief' })).toBeVisible({ timeout: 20_000 });
+  const attempt = await download(page, 'Download attempt', info, 'deployment.json');
+  const deployed = JSON.parse(await readFile(attempt, 'utf8'));
+  expect(deployed.deployment.controller.training.champion.genome).toEqual(artifact.champion.genome);
+  expect(deployed.deployment.robot).toEqual(artifact.plan.robot);
+  const replay = cli('mission.ts', ['replay', attempt, '--allow-roundoff']);
+  expect(['exact', 'within-roundoff']).toContain(replay.comparison);
+});
+
+test('mission handoff preserves an authored task and worker failure can restart locally', async ({ page }) => {
+  await button(page, 'Missions').click();
+  await button(page, 'Supply Run').click();
+  await button(page, 'Train on this mission').click();
+  await expect(page.getByLabel('Training mission')).toHaveValue('supply-run');
+  await expect(page.getByText(/Single-scenario training/)).toBeVisible();
+  await page.route('**/MissionTrainingWorker-*.js', route => route.abort());
+  await button(page, 'Run initial generation').click();
+  await expect(page.getByRole('alert')).toContainText('Restart');
+  await page.unroute('**/MissionTrainingWorker-*.js');
+  await button(page, 'Review setup and restart').click();
+  await button(page, 'Run initial generation').click();
+  await expect(status(page)).toHaveText('Initial generation measured');
+  await expect(button(page, 'Evolve controllers')).toBeEnabled();
+});
