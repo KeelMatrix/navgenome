@@ -28,6 +28,7 @@ describe('plain-language run results', () => {
     expect(describeRun(stopped.report())).not.toContain('time limit');
   });
   it('compares the actual time and energy deltas of the scanner and motor trials', () => {
+    expect(lessonExplanation(measure('fit')).comparison).toContain('With the balanced motor, the robot used 10.073 energy units.');
     const scan = measure('scan'), power = measure('power');
     expect(lessonExplanation(scan).comparison).toContain('Both finished in 7.88 seconds');
     expect(lessonExplanation(scan).comparison).toContain('0.639 more energy units');

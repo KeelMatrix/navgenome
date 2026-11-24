@@ -6,7 +6,7 @@ export function lessonExplanation(outcome: AcademyOutcome) {
   const shape = first.deployment.blueprint;
   switch (outcome.activity) {
     case 'fit': case 'gate-challenge':
-      return { comparison: 'This ' + shape.chassis + ' body is ' + first.deployment.robot.radius * 2 + ' units across. The opening is 24 units wide.',
+      return { comparison: 'This ' + shape.chassis + ' body is ' + first.deployment.robot.radius * 2 + ' units across. The opening is 24 units wide. With the ' + shape.motor + ' motor, the robot used ' + first.measurements.energyUsed.toFixed(3) + ' energy units.',
         next:'Keep the chassis and try a different motor to compare time and energy on this route.' };
     case 'scan':
       return { comparison:measuredDifference(first, second, 'The ' + second.deployment.blueprint.fov + '° fan', 'The ' + shape.fov + '° reference'),
