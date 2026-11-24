@@ -1,0 +1,9 @@
+.diagnostic-inspector { min-width: 0; }
+.diagnostic-inspector .diagnostic-map { margin: 12px 0; overflow: hidden; border-radius: 6px; }
+.diagnostic-inspector .viewport { height: clamp(210px, 25vw, 390px); }
+.diagnostic-inspector label { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin: 10px 0; }
+.diagnostic-inspector .diagnostic-tick input { flex: 1; min-width: 80px; }
+.diagnostic-inspector output, .diagnostic-rays { font: 12px var(--mono); }
+.diagnostic-rays { display: flex; flex-wrap: wrap; gap: 8px 15px; padding: 0; margin: 8px 0; list-style: none; }
+.diagnostic-inspector summary { cursor: pointer; color: var(--cyan); }
+.diagnostic-inspector select { width: auto; max-width: 100%; }

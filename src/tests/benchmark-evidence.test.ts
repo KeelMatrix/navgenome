@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import bundled from '../../public/examples/generalist-controller.json';
-import { BenchmarkRunner, createBenchmarkPlan, createBenchmarkReport } from '../benchmark/Benchmark';
+import { BenchmarkRunner, createBenchmarkPlan, createBenchmarkReport, parseBenchmarkReport } from '../benchmark/Benchmark';
 import { NOTEBOOK_BYTES, NOTEBOOK_KEY, NOTEBOOK_LIMIT, listNotebook, openNotebook, removeNotebook, saveNotebook } from '../benchmark/Notebook';
 import { BENCHMARK_ROUNDOFF_LIMIT as LIMIT, diagnoseReplay } from '../benchmark/ReplayDiagnostic';
 import { parseController } from '../experiments/ExperimentStorage';
@@ -14,6 +14,14 @@ function fixture(count = 2, prefix = count) {
 }
 
 describe('shared replay diagnostics', () => {
+  it('retains the engine and integrity of archived notebook evidence during import and export', async () => {
+    const caseData = fixture(1);
+    const old = await createBenchmarkReport(caseData.plan, caseData.rows, 'complete', 'navgenome-fixed-step-v2');
+    const opened = await parseBenchmarkReport(JSON.stringify(old));
+    expect(opened).toEqual(old);
+    expect(diagnoseReplay(opened,caseData).comparison).toBe('incompatible');
+    expect(await createBenchmarkReport(opened.plan,opened.rows,opened.status,opened.engine)).toEqual(old);
+  });
   it('distinguishes exact results, no recomputation, and a completed prefix', () => {
     const recorded = fixture(2, 1);
     expect(diagnoseReplay(recorded).comparison).toBe('not-recomputed');

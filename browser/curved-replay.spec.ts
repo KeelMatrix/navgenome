@@ -1,0 +1,54 @@
+import { spawnSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+import { BENCHMARK_ROUNDOFF_LIMIT } from '../src/benchmark/ReplayDiagnostic';
+import { createMissionPlan } from '../src/missions/Plan';
+import { MissionRunner, freezeDeployment } from '../src/missions/MissionRunner';
+import { parseTrace } from '../src/missions/TraceFile';
+
+for (const id of ['supply-run','power-outage'] as const) {
+  test(id + ' curved flight retains discrete events and diagnoses the first divergent input', async ({ page }, info) => {
+    const errors: string[] = [];
+    page.on('pageerror',error => errors.push(error.message));
+    const plan = createMissionPlan(id);
+    const nodeReport = new MissionRunner(freezeDeployment(plan,plan.recommended)).finish();
+    await page.goto('./');
+    await page.getByRole('button',{name:'Missions',exact:true}).click();
+    const file = (name: string, data: unknown) => ({ name, mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data)) });
+    await page.getByLabel('Attempt JSON file').setInputFiles(file('node-attempt.json',nodeReport));
+    await page.getByRole('button',{name:'Replay imported attempt'}).click();
+    await page.getByRole('button',{name:'Inspect flight ticks'}).click({timeout:20_000});
+    const inspector = page.getByRole('region',{name:'Tick inspector'});
+    await expect(inspector).toContainText('Discrete outcomes agree.');
+    const downloading = page.waitForEvent('download');
+    await inspector.getByRole('button',{name:'Download diagnostic trace'}).click();
+    const path = info.outputPath(id + '-chromium-trace.json');
+    await (await downloading).saveAs(path);
+    const raw = await readFile(path,'utf8');
+    const original = parseTrace(raw);
+    expect(original.report.events).toEqual(nodeReport.events);
+    expect(original.report.status).toBe(nodeReport.status);
+    expect(original.report.reason).toBe(nodeReport.reason);
+    expect(original.report.summary).toEqual(nodeReport.summary);
+    const args = ['--import','tsx','scripts/mission-trace.ts','compare',path];
+    const strict = spawnSync(process.execPath,args,{encoding:'utf8'});
+    const comparison = JSON.parse(strict.stdout);
+    expect(comparison.terminal.discreteAgreement).toBe(true);
+    expect(comparison.terminal.maxDrift).toBeLessThanOrEqual(BENCHMARK_ROUNDOFF_LIMIT);
+    expect(comparison.maxContinuousDelta).toBeLessThanOrEqual(BENCHMARK_ROUNDOFF_LIMIT);
+    expect(comparison.firstOutside).toBeNull();
+    expect(['exact','within-roundoff']).toContain(comparison.comparison);
+    expect(strict.status).toBe(comparison.comparison === 'exact' ? 0 : 1);
+    expect(spawnSync(process.execPath,[...args,'--allow-roundoff']).status).toBe(0);
+    await info.attach(id + '-runtime-diagnostic',{body:JSON.stringify(comparison),contentType:'application/json'});
+    const input = inspector.getByLabel('Diagnostic trace JSON');
+    await input.setInputFiles(path);
+    await expect(inspector.getByRole('status').filter({hasText:'Imported trajectory'})).toContainText('Imported trajectory · exact');
+    original.samples[10].observation.goalBearing += .001;
+    await input.setInputFiles(file('changed-input.json',original));
+    await expect(inspector).toContainText('First difference outside allowance · tick 11 · observation · goalBearing');
+    await inspector.getByRole('button',{name:'Inspect divergence'}).click();
+    await expect(inspector.getByRole('slider')).toHaveValue('11');
+    expect(errors).toEqual([]);
+  });
+}

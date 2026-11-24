@@ -4,7 +4,7 @@ export { canonicalScientificJson } from '../core/CanonicalJson';
 import type { RobotConfig } from '../core/types';
 import { ReactiveController } from '../controllers/ReactiveController';
 import { RandomController } from '../controllers/RandomController';
-import { ENGINE_VERSION, parseCompletedEpisode } from './CompletedEpisode';
+import { ENGINE_VERSION, isRecordedEngine, parseCompletedEpisode, type RecordedEngine } from './CompletedEpisode';
 import { parseController, type ControllerFile } from '../experiments/ExperimentStorage';
 import { instantiateEnvironment, parseEnvironmentDefinition } from '../environments/ProceduralCourse';
 import { aggregateEvaluation, evaluateController, evaluateGenome, summarizeEvaluations } from './Evaluation';
@@ -21,7 +21,7 @@ export interface RobustAssessment {
 export interface RobustScientificResults {
   configuration: RobustExperimentConfig;
   generatorVersion: 'slalom-v1';
-  engine: { physics: typeof ENGINE_VERSION; controller: 'tanh-feedforward-v1'; randomBaselineSeedDomain: 'navgenome-validation-random-v1' };
+  engine: { physics: RecordedEngine; controller: 'tanh-feedforward-v1'; randomBaselineSeedDomain: 'navgenome-validation-random-v1' };
   aggregation: { formula: '0.7 * meanFitness + 0.3 * worstFitness'; meanWeight: 0.7; worstWeight: 0.3 };
   trainingEnvironments: EnvironmentInstance[];
   validationEnvironments: EnvironmentInstance[];
@@ -192,7 +192,9 @@ export function parseRobustReport(value: unknown): RobustReport {
   const configuration = validateRobustConfig(s.configuration);
   same(configuration, s.configuration, 'Experiment configuration');
   same(s.generatorVersion, 'slalom-v1', 'Generator version');
-  same(s.engine, { physics: ENGINE_VERSION, controller: 'tanh-feedforward-v1', randomBaselineSeedDomain: 'navgenome-validation-random-v1' }, 'Engine configuration');
+  const engine = record(s.engine, 'engine configuration');
+  if (!isRecordedEngine(engine.physics)) throw new Error('Unsupported recorded physics engine.');
+  same(engine, { physics: engine.physics, controller: 'tanh-feedforward-v1', randomBaselineSeedDomain: 'navgenome-validation-random-v1' }, 'Engine configuration');
   same(s.aggregation, { formula: '0.7 * meanFitness + 0.3 * worstFitness', meanWeight: .7, worstWeight: .3 }, 'Aggregation definition');
   if (!Array.isArray(s.trainingEnvironments) || s.trainingEnvironments.length > 20 || !Array.isArray(s.validationEnvironments) || s.validationEnvironments.length > 32) throw new Error('Invalid environment suites.');
   const reconstruct = (value: unknown) => parseEnvironmentInstance(value, configuration.evolution.robot.radius);

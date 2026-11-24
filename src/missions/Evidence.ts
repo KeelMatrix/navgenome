@@ -136,12 +136,12 @@ export function compareMissionDesigns(left: MissionReport, right: MissionReport)
 type Comparison = 'exact' | 'within-roundoff' | 'mismatch' | 'incompatible';
 const continuous = ['x', 'y', 'heading', 'energyUsed', 'energyRemaining', 'distanceTraveled'] as const;
 
-export function diagnoseMissionReplay(recorded: MissionReport, recomputed: MissionReport): {comparison: Comparison; reason: string; differences: string[]} {
+export function diagnoseMissionReplay(recorded: MissionReport, recomputed: MissionReport): {comparison: Comparison; reason: string; differences: string[]; discreteAgreement: boolean | null; maxDrift: number | null} {
   const commonActions = Math.min(recorded.actions.length, recomputed.actions.length);
   if (recorded.version !== recomputed.version || recorded.engineVersion !== recomputed.engineVersion || recorded.coreEngine !== recomputed.coreEngine
     || canonical(recorded.deployment) !== canonical(recomputed.deployment)
     || canonical(recorded.actions.slice(0, commonActions)) !== canonical(recomputed.actions.slice(0, commonActions))) {
-    return { comparison: 'incompatible', reason: 'Frozen deployment, engine, or Practice inputs differ.', differences: [] };
+    return { comparison: 'incompatible', reason: 'Frozen deployment, engine, or Practice inputs differ.', differences: [], discreteAgreement: null, maxDrift: null };
   }
   const differences: string[] = [];
   if (recorded.status !== recomputed.status) differences.push('status');
@@ -149,9 +149,11 @@ export function diagnoseMissionReplay(recorded: MissionReport, recomputed: Missi
   if (recorded.summary.score !== recomputed.summary.score) differences.push('campaign score');
   if (canonical(recorded.events) !== canonical(recomputed.events)) differences.push('objective events (kind, order, ID or tick)');
   for (const field of ['steps', 'collisions', 'dwellTicks'] as const) if (recorded.measurements[field] !== recomputed.measurements[field]) differences.push(field);
-  let significant = differences.length > 0;
+  const discreteAgreement = differences.length === 0;
+  let significant = !discreteAgreement, maxDrift = 0;
   for (const field of continuous) {
     const delta = Math.abs(recorded.measurements[field] - recomputed.measurements[field]);
+    maxDrift = Math.max(maxDrift, delta);
     if (delta === 0) continue;
     if (!Number.isFinite(delta) || delta > BENCHMARK_ROUNDOFF_LIMIT) significant = true;
     differences.push(field);
@@ -160,7 +162,7 @@ export function diagnoseMissionReplay(recorded: MissionReport, recomputed: Missi
   const reason = significant ? 'Recomputed objectives or measurements differ.' : differences.length
     ? 'Discrete events and outcomes agree. Continuous measurements differ by at most 1e-7.'
     : 'Every objective event and terminal measurement matches exactly.';
-  return { comparison, reason, differences };
+  return { comparison, reason, differences, discreteAgreement, maxDrift };
 }
 
 /** Advance a validated replay on the same schedule as live playback. */

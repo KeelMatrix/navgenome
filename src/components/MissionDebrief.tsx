@@ -1,4 +1,6 @@
 import { Download, Play, RotateCcw } from 'lucide-react';
+import { useState } from 'react';
+import { MissionTraceInspector } from './MissionTraceInspector';
 import { downloadJson } from '../experiments/ExperimentStorage';
 import type { CampaignSession } from '../missions/CampaignStorage';
 import { compareMissionDesigns } from '../missions/Evidence';
@@ -27,6 +29,7 @@ export function saveAttempt(report: MissionReport) {
 }
 
 export function MissionDebrief({ report, source }: { report: MissionReport; source: string }) {
+  const [inspecting, setInspecting] = useState<MissionReport | null>(null);
   const { deployment: d, measurements: m, summary } = report;
   return <section className={'mission-debrief mission-card ' + report.status} aria-label="Mission debrief">
     <div className="mission-heading"><div><span className="mission-kicker">{source}</span><h2>{resultTitle(report)}</h2></div>
@@ -44,6 +47,8 @@ export function MissionDebrief({ report, source }: { report: MissionReport; sour
       const event = report.events.find(e => e.objectiveId === o.id);
       return <li key={o.id}>{o.label}<strong>{event ? 'Done · tick ' + event.tick : 'Remaining'}</strong></li>;
     })}</ol>
+    <button className="button" aria-expanded={inspecting === report} onClick={() => setInspecting(inspecting === report ? null : report)}>{inspecting === report ? 'Close tick inspector' : 'Inspect flight ticks'}</button>
+    {inspecting === report && <MissionTraceInspector report={report}/>}
   </section>;
 }
 
