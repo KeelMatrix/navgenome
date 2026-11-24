@@ -3,7 +3,7 @@ import { ArrowDownRight, ArrowUpRight, BatteryCharging, Blocks, Check, ChevronDo
 import { downloadJson } from '../experiments/ExperimentStorage';
 import { energyRate } from '../core/Energy';
 import { cloneBlueprint, deriveDesign, MAX_BLUEPRINT_BYTES, parseBlueprint, STARTERS, validateBlueprint, type Blueprint } from '../garage/Blueprint';
-import { listBlueprints, removeBlueprint, saveBlueprint } from '../garage/BlueprintStorage';
+import { BlueprintShelf } from '../garage/BlueprintStorage';
 import { BlueprintPreview, FINISH_COLORS } from './BlueprintPreview';
 import { TestYard } from './TestYard';
 import './garage.css';
@@ -24,6 +24,8 @@ function ComponentChoice<K extends Choice>({ label, field, options, draft, chang
 export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraining }: Props) {
   const [notice, setNotice] = useState({ text: '', error: false, library: false });
   const [saved, setSaved] = useState<Blueprint[]>([]);
+  const [shelf] = useState(() => new BlueprintShelf());
+  const [writing, setWriting] = useState(false);
   const [savedId, setSavedId] = useState('');
   const [name, setName] = useState(draft.name);
   const [previewFan, setPreviewFan] = useState(true);
@@ -33,18 +35,28 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
   const pauseTest = useRef<(() => void) | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const sequence = useRef(0);
-  const refresh = (preferred = '') => {
-    const collection = listBlueprints(); setSaved(collection);
+  const showCollection = (collection: Blueprint[], preferred = '') => {
+    setSaved(collection);
     setSavedId(collection.find(item=>item.id === preferred)?.id ?? collection[0]?.id ?? '');
   };
   useEffect(() => {
-    try { refresh(); } catch(error) { setNotice({ text: errorText(error), error:true, library:true }); }
+    try { showCollection(shelf.reload()); } catch(error) { setNotice({ text: errorText(error), error:true, library:true }); }
     return () => { sequence.current++; };
-  }, []);
+  }, [shelf]);
   useEffect(()=>setName(draft.name), [draft.name, draft.id]);
   useEffect(()=>{if (deleteTarget) confirmDelete.current?.showModal();},[deleteTarget]);
   const msg = (text: string, error = false, library = false) => setNotice({ text, error, library });
   const localMsg = (text: string, error = false) => msg(text,error,true);
+  const write = async (deletion?: Blueprint) => {
+    if (writing) return;
+    setWriting(true);
+    try {
+      const items = deletion ? await shelf.remove(deletion.id) : await shelf.save(draft);
+      showCollection(items, draft.id);
+      localMsg(deletion ? 'Deleted ' + deletion.name + '.' : 'Saved ' + draft.name + ' in this browser.');
+    } catch (error) { localMsg(errorText(error), true); }
+    finally { setWriting(false); }
+  };
   const update = (next: Blueprint) => {
     sequence.current++;
     try { const valid = validateBlueprint(next); deriveDesign(valid); onDraftChange(valid); msg(''); }
@@ -108,7 +120,7 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
     <TestYard draft={draft} pauseRef={pauseTest}/>
     <section className="garage-panel garage-library" aria-labelledby="blueprint-heading"><div><span className="garage-kicker"><FolderOpen size={14}/> Local collection</span><h2 id="blueprint-heading">Blueprints</h2><p>A blueprint stores components and finish. Neural weights belong to a trained Lab controller. Keep up to 12 designs (8 KiB total) in this browser on this site, or export JSON.</p></div>
       <div className="garage-library-row"><label className="garage-field">Blueprint name<input maxLength={48} value={name} onChange={e=>setName(e.target.value)} onBlur={commitName} onKeyDown={e=>{if(e.key === 'Enter')e.currentTarget.blur();}}/></label>
-        <button className="button" onClick={()=>{try { saveBlueprint(draft); refresh(draft.id); localMsg(`Saved ${draft.name} in this browser.`); }catch(error){localMsg(errorText(error),true);}}}><Save size={15}/> Save blueprint</button>
+        <button className="button" disabled={writing} onClick={()=>void write()}><Save size={15}/> Save blueprint</button>
         <button className="button" onClick={()=>{try {const copy=cloneBlueprint(draft);replace(copy,`Editing ${copy.name}. Save to add it to your collection.`,true);}catch(error){localMsg(errorText(error),true);}}}><Copy size={15}/> Clone design</button>
         <button className="button" onClick={()=>downloadJson(draft,`navgenome-blueprint-${draft.id}.json`)}><Download size={15}/> Export JSON</button>
         <button className="button" onClick={()=>{pauseTest.current?.();fileInput.current?.click();}}><Upload size={15}/> Import blueprint</button>
@@ -117,8 +129,11 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
         <button className="button" disabled={!chosen} onClick={()=>{if(chosen)replace(chosen,`Opened saved blueprint ${chosen.name}.`,true);}}><FolderOpen size={15}/> Open saved</button>
         <button className="button" disabled={!chosen} onClick={()=>{if(chosen){pauseTest.current?.();setDeleteTarget(chosen);}}}><Trash2 size={15}/> Delete saved</button></div> : <p className="garage-empty">No saved blueprints in this browser. Export JSON for a portable copy.</p>}
       {notice.text && notice.library && <div className={`garage-message ${notice.error?'garage-error':''}`} role={notice.error ? 'alert':'status'}>{notice.text}</div>}
+      {notice.error && notice.library && <button className="button" onClick={() => { try {
+        showCollection(shelf.reload(), savedId); localMsg('Reloaded saved blueprints. Your draft stays open. Open a saved version to review it, or save your draft to retry.');
+      } catch (error) { localMsg(errorText(error), true); } }}>Reload saved blueprints</button>}
       <div className="garage-handoff"><p>Use the frozen component settings for a new Evolution population.</p><button className="button" onClick={()=>{pauseTest.current?.();onUseDesign({...draft});}}>Use this design in Lab <ArrowUpRight size={16}/></button></div>
-      <dialog className="benchmark-leave" ref={confirmDelete} aria-labelledby="delete-blueprint-title" onClose={()=>setDeleteTarget(null)}><h2 id="delete-blueprint-title">Delete saved blueprint?</h2><p>Remove {deleteTarget?.name} from this browser’s collection. Your open draft stays available.</p><div className="benchmark-actions"><button autoFocus className="button" onClick={()=>confirmDelete.current?.close()}>Keep blueprint</button><button className="button" onClick={()=>{if(!deleteTarget)return;try{removeBlueprint(deleteTarget.id);refresh();localMsg(`Deleted ${deleteTarget.name}.`);}catch(error){localMsg(errorText(error),true);}confirmDelete.current?.close();}}>Delete blueprint</button></div></dialog>
+      <dialog className="benchmark-leave" ref={confirmDelete} aria-labelledby="delete-blueprint-title" onClose={()=>setDeleteTarget(null)}><h2 id="delete-blueprint-title">Delete saved blueprint?</h2><p>Remove {deleteTarget?.name} from this browser’s collection. Your open draft stays available.</p><div className="benchmark-actions"><button autoFocus className="button" onClick={()=>confirmDelete.current?.close()}>Keep blueprint</button><button className="button" disabled={writing} onClick={()=>{if(deleteTarget) void write(deleteTarget);confirmDelete.current?.close();}}>Delete blueprint</button></div></dialog>
     </section>
   </div>;
 }
