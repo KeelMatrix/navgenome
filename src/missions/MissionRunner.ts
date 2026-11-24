@@ -91,6 +91,16 @@ export function validateDeployment(value: unknown): FrozenDeployment {
   return checked;
 }
 
+/** Keep a suite's trusted geometry and hardware; validate and detach each new policy. */
+export function withMissionController(base: FrozenDeployment, controller: MissionController): FrozenDeployment {
+  const trusted = validateDeployment(base);
+  const policy = immutableCopy(validatePolicy(controller, trusted.robot));
+  const result: FrozenDeployment = Object.freeze({ ...trusted, controller: policy,
+    mode: policy.kind === 'manual' ? 'practice' : 'autonomous' });
+  preflighted.add(result);
+  return result;
+}
+
 export function missionStartingEnergy({ robot, plan }: FrozenDeployment): number {
   return Math.min(robot.batteryCapacity, plan.energyLimit ?? robot.batteryCapacity);
 }
@@ -139,6 +149,7 @@ export class MissionRunner {
     return terminationReason === null ? 'running' : 'failed';
   }
   get progress() { return this.objectives.progress; }
+  get steps(): number { return this.simulation.state.steps; }
 
   advance(ticks: number, manualAction?: RobotAction): void {
     if (!Number.isSafeInteger(ticks) || ticks < 0 || ticks > this.deployment.plan.maxSteps) throw new RangeError('Tick count exceeds the mission budget.');
