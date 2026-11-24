@@ -47,6 +47,7 @@ export function AcademyResults({ outcome:o, observed, archived }: {outcome:Acade
         <p>The exported investigation includes every full-precision weight.</p>
       </details></>}
     {o.activity==='generalization' && <p>Both flights used the same selected weights. A controller can fit its training layouts closely and perform differently elsewhere. This pair measures coverage of two layouts. The unfinished objective and contact counter show what happened on this flight.</p>}
-    {selected!==null && <PersonalReplay key={selected} report={o.reports[selected]}/>}
+    {selected!==null && <PersonalReplay key={selected} report={o.reports[selected]}
+      trainingSuccess={o.activity==='generalization' && selected===1 && o.reports[0].status==='completed'}/>}
   </section>;
 }
