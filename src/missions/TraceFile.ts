@@ -25,6 +25,8 @@ export function parseTrace(text: string): MissionTrace {
   const exemplars = new MissionRunner(report.deployment).snapshot();
   const postKeys = Object.keys(exemplars.state);
   let stage = 0, dwell = 0;
+  const terminalReason = report.reason === 'objectives' ? 'goal' :
+    report.reason === 'battery' || report.reason === 'step-budget' ? report.reason : null;
   for (const [index,item] of value.samples.entries()) {
     const row = fields(item,['tick','stage','dwellBefore','observation','action','post','stageAfter','dwellAfter','cargoAfter','events']);
     const tick = index+1;
@@ -42,6 +44,8 @@ export function parseTrace(text: string): MissionTrace {
     const post = fields(row.post,postKeys);
     if (post.id !== exemplars.state.id || post.steps !== tick || typeof post.done !== 'boolean' || typeof post.goalReached !== 'boolean' ||
       ![null,'goal','step-budget','battery'].includes(post.terminationReason as string | null)) throw new Error('Invalid post-step state.');
+    const reason = tick === report.measurements.steps ? terminalReason : null;
+    if (post.terminationReason !== reason || post.done !== (reason !== null) || post.goalReached !== (reason === 'goal')) throw new Error('Trace contains an inconsistent terminal tick.');
     number(post.x,0,plan.world.width); number(post.y,0,plan.world.height); number(post.heading,-Math.PI,Math.PI);
     number(post.linearVelocity,-robot.maxWheelSpeed-1e-7,robot.maxWheelSpeed+1e-7); number(post.angularVelocity,-robot.maxAngularSpeed,robot.maxAngularSpeed);
     number(post.leftWheel,-1,1); number(post.rightWheel,-1,1);
@@ -54,6 +58,12 @@ export function parseTrace(text: string): MissionTrace {
     const expected = report.events.filter(e => e.tick===tick);
     if (canonicalScientificJson(row.events) !== canonicalScientificJson(expected) ||
         row.stageAfter !== stage + expected.filter(e => e.kind !== 'complete').length) throw new Error('Trace objective events disagree with its report.');
+    if (tick === report.measurements.steps) {
+      for (const key of ['x','y','heading','distanceTraveled','collisions','energyRemaining','energyUsed'] as const) {
+        if (post[key] !== report.measurements[key]) throw new Error('Last trace sample disagrees with terminal measurements.');
+      }
+      if (row.dwellAfter !== report.measurements.dwellTicks) throw new Error('Last trace sample disagrees with terminal dwell.');
+    }
     stage = row.stageAfter; dwell = row.dwellAfter;
   }
   return { format: value.format, version: 1, report, runtime: runtime as unknown as MissionTrace['runtime'], samples: value.samples as MissionTrace['samples'] };

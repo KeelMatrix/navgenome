@@ -1,5 +1,7 @@
 # Rescue campaign validation
 
+This record describes the v2 physics engine. The v3 investigation reproduced its two curved-route discrepancies, located the first divergent ticks, and corrected the wheel-arc calculation. [Aligned replay measurements](MISSION_DIAGNOSTICS.md)
+
 The checkout started clean at the reviewed baseline `25f4902e181bd469d1a19c4c89ad5fa9c8c51a06`. The production bundle, runner, tests and fixtures described here are from `ac2916b93784de0eb11c8e852c2c7590087dd949`. Measurements were taken on November 24, 2026. The existing Garage yard and its historical three unsuccessful reactive runs remain documented separately. [Garage validation](GARAGE_VALIDATION.md)
 
 ## Measured assignments

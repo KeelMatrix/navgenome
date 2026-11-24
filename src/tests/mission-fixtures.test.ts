@@ -15,6 +15,7 @@ it.each(measured.cases)('reproduces $assignment with $blueprint.name and $bluepr
   if (recorded.recommended) expect(plan.recommended).toEqual(recorded.blueprint);
   const attempt = new MissionRunner(freezeDeployment(plan, validateBlueprint(recorded.blueprint))).finish();
   expect(attempt.engineVersion).toBe(measured.engineVersion);
+  expect(attempt.coreEngine).toBe(measured.coreEngine);
   expect(attempt.deployment.controller.kind).toBe(measured.controller);
   expect(attempt.status).toBe(recorded.status);
   expect(attempt.reason).toBe(recorded.reason);

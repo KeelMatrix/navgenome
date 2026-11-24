@@ -34,7 +34,10 @@ describe('arc numerics and per-tick replay', () => {
       status: row.chromiumStatus, reason: row.chromiumReason });
     expect(diagnoseMissionReplay(node,browser)).toMatchObject({ comparison: 'mismatch', discreteAgreement: true, maxDrift: row.terminalMaxDifference });
     expect(row.firstOutside.delta).toBeGreaterThan(BENCHMARK_ROUNDOFF_LIMIT);
-    expect(diagnoseMissionReplay(node,run(row.assignment as MissionId)).comparison).toBe('incompatible');
+    const current = traceMission(node, runtime);
+    expect(compareTraces({ ...current, report: node }, current)).toMatchObject({
+      comparison: 'incompatible', maxContinuousDelta: null, terminal: { comparison: 'incompatible', discreteAgreement: null }
+    });
   });
 
   it('aligns the causal input, command, charged state and stage change on the pickup tick', () => {
@@ -63,6 +66,15 @@ describe('arc numerics and per-tick replay', () => {
     b.samples[6].post.x += 1e-5;
     expect(compareTraces(a,b)).toMatchObject({comparison:'mismatch',terminal:{comparison:'exact'},
       firstDifference:{tick:5,phase:'observation',field:'LiDAR 1'},firstOutside:{tick:6,phase:'action',field:'rightWheel'}});
+  });
+
+  it('detaches observer data from the mission and controller', () => {
+    const reference=run('supply-run');
+    const replay=new MissionRunner(reference.deployment,sample => {
+      sample.observation.lidar.fill(0); sample.action.leftWheel=0; sample.post.x=0;
+      sample.events.forEach(e=>{ e.tick=1; });
+    });
+    expect(replay.finish()).toEqual(reference);
   });
 
   it('bounds imports and rejects impossible sensor counts, stage references and tick order', () => {

@@ -73,7 +73,8 @@ export function compareTraces(a: MissionTrace, b: MissionTrace) {
     : firstOutside || terminal.comparison === 'mismatch' ? 'mismatch'
     : firstDifference || terminal.comparison === 'within-roundoff' ? 'within-roundoff' : 'exact';
   return { comparison, terminal, firstDifference: firstDifference as Divergence | null, firstOutside: firstOutside as Divergence | null,
-    maxContinuousDelta, recordedRuntime: a.runtime, recomputedRuntime: b.runtime };
+    maxContinuousDelta: comparison === 'incompatible' ? null : maxContinuousDelta,
+    recordedRuntime: a.runtime, recomputedRuntime: b.runtime };
 }
 
 export interface Finding { kind: 'contact'|'oscillation'|'inspection'|'unfinished'|'battery'|'transfer'; tick: number; text: string }
