@@ -1,10 +1,14 @@
 # Robotics Academy
 
-Open **Garage → Start first lesson**, or choose **Academy** to pick any lesson or challenge. The question and field stay together throughout a trial. Set one design choice, select **Run experiment**, and watch the actual autonomous robot. **Pause experiment** keeps its position, controller memory and charge. **Resume experiment** continues that flight. Leaving the activity discards its unfinished run.
+From Garage, choose **Try the gate**. Gate Scout’s compact body fits the 24-unit opening. Choose **Run experiment** to watch its built-in driving program steer toward the crew. Start with the balanced motor. After the run, read which target it reached, the time and energy it took, and whether it touched anything. **Change setup** lets you try another motor on the same route.
 
-Each flight has the original mission geometry, ordered objectives and continuous battery. A comparison runs one robot at a time. Changing the controls prepares another experiment. **Save investigation** pins the finished flights and records a qualifying milestone in Personal Garage. Repeating the same saved experiment retains one investigation. An unsuccessful challenge can be saved for diagnosis. Campaign completion still requires a separate mission deployment.
+The field shows the active robot, target and run number. **1× · Real time** follows simulation time, with **4×** and **8×** available for observation. Every physics tick still runs. A frame can catch up at most 0.1 seconds of real time. **Pause experiment**, switching workspaces or hiding the tab pauses the robot with its position, charge and controller memory intact. **Resume experiment** continues the locked setup. **Cancel experiment** ends the unfinished run.
 
-**Garage → Open personal collection → Milestones → Open investigation** shows the original receipts. **Inspect flight → Verify and inspect replay** runs the frozen controller in a separate cancellable job and opens the tick inspector. **Export investigation** writes the recorded flights, exact hardware, weights where applicable and mutation seed. Opening a collection or recomputing a saved flight earns no new milestone.
+Editing the next setup or visiting another activity keeps the last measured result in this tab. Before replacing it, choose **Save and run**, **Discard and run** or **Keep result**. **Save result and robot** keeps the measured design and its comparison together in Garage. **Save and continue** takes you to the following activity after the write succeeds. A failed write leaves **Retry save** and **Export result** available. Save or export before closing the tab.
+
+On return to Garage, **Reopen saved comparison** opens the recorded result. If you previously saved another local result in that activity, the comparison shows differences in time, energy, parts and run conditions. **Watch replay** shows the frozen robot again. **Check result** compares a new execution against the original measurements and lets you inspect individual ticks. **Export result** includes the original mission, hardware, driving program, reports and mutation seed when applicable.
+
+Saved runs retain their original measurements after hardware changes. Repeated saves of an identical experiment retain one comparison. Only qualifying, locally run experiments earn milestones. Campaign completion requires a mission deployment.
 
 ![Published floodplain evaluation with the recorded trail, completed radio and unfinished evacuation beacon](images/academy-floodplain.png)
 
@@ -14,7 +18,7 @@ Measured with the recommended defaults on fixed-step engine v3. Each comparison 
 
 | Lesson | User action | Measured feedback |
 | --- | --- | --- |
-| Fit through the route | Choose the chassis for Gate Scout's 24-unit gate. | The 34-unit wide body fails geometric preflight. The 18-unit compact body reaches the crew at tick 333, consuming 10.073 EU with zero contact steps. |
+| Fit through the route | Choose the chassis for Gate Scout’s 24-unit gate, then change the motor on the same body. | The 34-unit wide body fails the clearance check. The 18-unit body completes the route with balanced, eco and sprint motors in 5.55, 8.08 and 4.05 seconds (333, 485 and 243 ticks). Energy use is 10.073, 11.438 and 9.295 units respectively. All three runs register zero contact steps. |
 | See the problem | Compare the 90° reference fan against another angle, keeping nine rays and the same reactive driver. | Both the 90° and 270° flights deliver the medical kit at tick 473. Ray spacing changes from 11.25° to 33.75°. The wider fan leaves 90° outside coverage and draws more power. The flights consume 14.743 and 15.381 EU respectively. |
 | Power is not everything | Compare Longhaul Rover's eco motor with a faster motor. | The eco/sprint pair completes three 30-tick inspections at 774/520 total ticks and uses 17.129/18.810 EU. Both register zero contacts and zero interrupted holds. Clock time alone would hide the extra charge spent. |
 | What evolution changed | Enter a mutation seed. Refly the initial generation winner, the selected parent and a freshly mutated offspring. | On training floodplain 42 the initial winner times out at tick 1,300. Parent g3-r4 finishes at 895 ticks with zero contacts. Mutation seed 7 changes 8/66 weights. The offspring finishes at tick 1,066 with 187 contact steps. |
@@ -48,4 +52,4 @@ node --import tsx scripts/academy.ts run energy-challenge --blueprint saved-desi
 node --import tsx scripts/academy.ts measure --out results/academy-measurements.json
 ```
 
-The busiest lesson runs three flights of at most 1,300 fixed ticks each. A single investigation export is limited to 512 KiB on import. The collection references its pinned, immutable flights. Removing a card leaves the recorded configuration with the attempt. Opening a stored investigation displays recorded measurements until you explicitly run replay verification.
+The longest lesson runs three cases of at most 1,300 fixed ticks each. A single comparison export is limited to 512 KiB on import. The collection references its immutable, pinned runs. Removing a card leaves the recorded configuration with the attempt.
