@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadJson } from '../experiments/ExperimentStorage';
-import { MAX_TRACE_BYTES, browserTraceRuntime, compareTraces, traceFindings, traceMission } from '../missions/DiagnosticTrace';
+import { MAX_TRACE_BYTES, browserTraceRuntime, compareTraces, traceFindings, traceMission, type MissionTrace } from '../missions/DiagnosticTrace';
 import { parseTrace } from '../missions/TraceFile';
 import { diagnoseMissionReplay } from '../missions/Evidence';
 import type { MissionReport } from '../missions/MissionRunner';
@@ -8,8 +8,8 @@ import { lidarRayAngles } from '../sensors/LidarSensor';
 import { SimulationViewport } from './SimulationViewport';
 import './mission-trace.css';
 
-export function MissionTraceInspector({ report, trainingSuccess = false }: { report: MissionReport; trainingSuccess?: boolean }) {
-  const trace = useMemo(() => traceMission(report, browserTraceRuntime()), [report]);
+export function MissionTraceInspector({ report, trainingSuccess = false, completedTrace }: { report: MissionReport; trainingSuccess?: boolean; completedTrace?: MissionTrace }) {
+  const trace = useMemo(() => completedTrace ?? traceMission(report, browserTraceRuntime()), [report, completedTrace]);
   const findings = useMemo(() => traceFindings(trace, trainingSuccess), [trace,trainingSuccess]);
   const [selection, setSelection] = useState<{ report: MissionReport; tick: number }>();
   const [imported, setImported] = useState<{report: MissionReport; result: ReturnType<typeof compareTraces>}>();

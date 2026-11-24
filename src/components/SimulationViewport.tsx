@@ -9,8 +9,21 @@ export function SimulationViewport({ world, robots, robotConfig, selectedId, onS
   const [size, setSize] = useState({ width: 800, height: 500 });
   const [camera, setCamera] = useState<Camera>({ x: 30, y: 30, scale: .7 });
   const pointer = useRef<{ x: number; y: number; moved: boolean } | null>(null);
-  const fit = useCallback(() => { const scale = Math.min((size.width - 64) / world.width, (size.height - 62) / world.height); setCamera({ scale, x: (size.width - world.width * scale) / 2, y: (size.height - world.height * scale) / 2 }); }, [size, world.width, world.height]);
-  useEffect(() => { if (!container.current) return; const observer = new ResizeObserver(entries => { const rect = entries[0]?.contentRect; if (rect) setSize({ width: rect.width, height: rect.height }); }); observer.observe(container.current); return () => observer.disconnect(); }, []);
+  const fit = useCallback(() => {
+    const width = size.width - Math.min(64, size.width / 2);
+    const height = size.height - Math.min(62, size.height / 2);
+    const scale = Math.min(width / world.width, height / world.height);
+    setCamera({ scale, x: (size.width - world.width * scale) / 2, y: (size.height - world.height * scale) / 2 });
+  }, [size, world.width, world.height]);
+  useEffect(() => {
+    if (!container.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const rect = entry?.contentRect;
+      if (rect && rect.width > 0 && rect.height > 0) setSize({ width: rect.width, height: rect.height });
+    });
+    observer.observe(container.current);
+    return () => observer.disconnect();
+  }, []);
   useEffect(fit, [fit, world.id]);
   useEffect(() => { const element = canvas.current; if (!element) return; const ratio = window.devicePixelRatio || 1; element.width = Math.round(size.width * ratio); element.height = Math.round(size.height * ratio); const ctx = element.getContext('2d'); if (!ctx) return; ctx.setTransform(ratio, 0, 0, ratio, 0, 0); drawWorld(ctx, size.width, size.height, world, robots, robotConfig, camera, { selectedId, showSensors, showFootprint, showTrails, showLabels, robotColors, referenceRoute, markers }); }, [size, world, robots, robotConfig, camera, selectedId, showSensors, showFootprint, showTrails, showLabels, robotColors, referenceRoute, markers]);
   const zoom = useCallback((factor: number, x = size.width / 2, y = size.height / 2) => setCamera(previous => { const scale = Math.min(4, Math.max(.15, previous.scale * factor)); const ratio = scale / previous.scale; return { scale, x: x - (x - previous.x) * ratio, y: y - (y - previous.y) * ratio }; }), [size]);

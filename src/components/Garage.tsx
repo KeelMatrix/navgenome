@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowDownRight, ArrowUpRight, BatteryCharging, Blocks, Check, ChevronDown, CircleDot, Copy, Download, FolderOpen, Gauge, Paintbrush, PencilRuler, Radar, Save, Trash2, Upload, Wrench } from 'lucide-react';
 import { downloadJson } from '../experiments/ExperimentStorage';
 import { energyRate } from '../core/Energy';
@@ -6,9 +6,10 @@ import { cloneBlueprint, deriveDesign, MAX_BLUEPRINT_BYTES, parseBlueprint, STAR
 import { BlueprintShelf } from '../garage/BlueprintStorage';
 import { BlueprintPreview, FINISH_COLORS } from './BlueprintPreview';
 import { TestYard } from './TestYard';
+import { GarageHomeBar, PersonalCollection, type PersonalActions } from './PersonalCollection';
 import './garage.css';
 
-interface Props { draft: Blueprint; onDraftChange: (next: Blueprint) => void; onUseDesign: (bp: Blueprint) => void; onMissions: () => void; onTraining: () => void }
+interface Props extends PersonalActions { draft: Blueprint; onDraftChange: (next: Blueprint) => void; onUseDesign: (bp: Blueprint) => void; onMissions: () => void; onTraining: () => void }
 type Choice = 'chassis' | 'wheelbase' | 'motor' | 'rays' | 'range' | 'fov' | 'battery' | 'finish';
 const starterNotes = ['Small footprint for tight passages.', 'A broad fan for spotting obstacles.', 'Extra capacity for longer routes.'];
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Operation failed.';
@@ -21,7 +22,11 @@ function ComponentChoice<K extends Choice>({ label, field, options, draft, chang
   }}>{options.map(value => <option key={value} value={value}>{typeof value === 'string' ? value[0]!.toUpperCase() + value.slice(1) : value}{suffix}</option>)}</select></label>;
 }
 
-export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraining }: Props) {
+export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraining, ...personal }: Props) {
+  const [collection,setCollection] = useState(false);
+  const [savingRobot,setSavingRobot] = useState(false);
+  const personalState = useSyncExternalStore(personal.library.subscribe,personal.library.snapshot);
+  const workshopTitle = useRef<HTMLHeadingElement>(null);
   const [notice, setNotice] = useState({ text: '', error: false, library: false });
   const [saved, setSaved] = useState<Blueprint[]>([]);
   const [shelf] = useState(() => new BlueprintShelf());
@@ -81,9 +86,21 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
   const {robot, cost, budget} = deriveDesign(draft);
   const chosen = saved.find(item=>item.id === savedId);
   const choice = {draft,change:update};
+  const saveRobot = async () => {
+    setSavingRobot(true);
+    try {
+      const id = await personal.library.saveRobot(draft);
+      const card = personal.library.data.robots.find(r=>r.id===id);
+      msg('Saved '+draft.name+' · hardware revision '+card?.currentRevision+'.');
+    } catch (error) { msg(errorText(error),true); }
+    finally { setSavingRobot(false); }
+  };
   return <div className="garage">
-    <section className="garage-heading"><div><span className="garage-kicker"><Wrench size={14}/> Design workshop</span><h1>Robot garage</h1><p>Build a robot for a rescue assignment or take it around the test yard.</p></div>
-      <div className="garage-library-row"><a className="garage-jump" href="#garage-yard">Go to test yard <ArrowDownRight size={17}/></a><button className="button" onClick={onTraining}>Train this robot</button><button className="button button-primary" onClick={onMissions}>Choose rescue mission <ArrowUpRight size={16}/></button></div></section>
+    <section className="garage-heading"><div><span className="garage-kicker"><Wrench size={14}/> Design workshop</span><h1 tabIndex={-1} ref={workshopTitle}>Robot garage</h1><p>Build a robot, measure a flight and return to its evidence.</p></div>
+      <div className="garage-library-row">{!collection && <a className="garage-jump" href="#garage-yard">Go to test yard <ArrowDownRight size={17}/></a>}<button className="button" onClick={onTraining}>Train this robot</button><button className="button button-primary" onClick={onMissions}>Choose rescue mission <ArrowUpRight size={16}/></button></div></section>
+    <GarageHomeBar library={personal.library} onAcademy={personal.onAcademy} collection={collection} onSwitch={()=>{pauseTest.current?.();sequence.current++;setCollection(!collection);}}/>
+    {collection && <PersonalCollection {...personal} draft={draft} onEdit={b=>{replace(b,'Opened '+b.name+' in the workshop.');setCollection(false);workshopTitle.current?.focus();}}/>}
+    <div hidden={collection}>
     <div className="garage-starters" role="group" aria-label="Starter designs">{STARTERS.map((bp,i) => <button type="button" key={bp.id} className="garage-starter" aria-pressed={draft.id === bp.id} onClick={()=>replace(bp,`${bp.name} loaded into the workshop.`)}>
       <span className="garage-starter-icon" style={{background: FINISH_COLORS[bp.finish]+'12'}}><BlueprintPreview design={bp} miniature/></span>
       <span><strong>{bp.name}</strong><small>{starterNotes[i]}</small></span>{draft.id === bp.id && <Check size={16}/>}</button>)}</div>
@@ -117,9 +134,13 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
         </details>
       </section>
     </div>
+    <div className="personal-save-draft garage-panel"><div><strong>Save this robot</strong><p>Keep its design revisions, controllers and flights together in your personal collection.</p></div>
+      <label className="garage-field">Blueprint name<input maxLength={48} value={name} onChange={e=>setName(e.target.value)} onBlur={commitName} onKeyDown={e=>{if(e.key==='Enter') e.currentTarget.blur();}}/></label>
+      <button className="button button-primary" disabled={savingRobot || !personalState.ready} onClick={()=>void saveRobot()}><Save size={15}/> Save robot</button>
+    </div>
     <TestYard draft={draft} pauseRef={pauseTest}/>
-    <section className="garage-panel garage-library" aria-labelledby="blueprint-heading"><div><span className="garage-kicker"><FolderOpen size={14}/> Local collection</span><h2 id="blueprint-heading">Blueprints</h2><p>A blueprint stores components and finish. Neural weights belong to a trained Lab controller. Keep up to 12 designs (8 KiB total) in this browser on this site, or export JSON.</p></div>
-      <div className="garage-library-row"><label className="garage-field">Blueprint name<input maxLength={48} value={name} onChange={e=>setName(e.target.value)} onBlur={commitName} onKeyDown={e=>{if(e.key === 'Enter')e.currentTarget.blur();}}/></label>
+    <section className="garage-panel garage-library" aria-labelledby="blueprint-heading"><div><span className="garage-kicker"><FolderOpen size={14}/> Component files</span><h2 id="blueprint-heading">Blueprints</h2><p>These portable designs contain parts and finish. Existing blueprint saves stay on this shelf. Open one and choose Save robot to keep it with personal evidence. Up to 12 blueprints share 8 KiB.</p></div>
+      <div className="garage-library-row">
         <button className="button" disabled={writing} onClick={()=>void write()}><Save size={15}/> Save blueprint</button>
         <button className="button" onClick={()=>{try {const copy=cloneBlueprint(draft);replace(copy,`Editing ${copy.name}. Save to add it to your collection.`,true);}catch(error){localMsg(errorText(error),true);}}}><Copy size={15}/> Clone design</button>
         <button className="button" onClick={()=>downloadJson(draft,`navgenome-blueprint-${draft.id}.json`)}><Download size={15}/> Export JSON</button>
@@ -135,5 +156,6 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
       <div className="garage-handoff"><p>Use the frozen component settings for a new Evolution population.</p><button className="button" onClick={()=>{pauseTest.current?.();onUseDesign({...draft});}}>Use this design in Lab <ArrowUpRight size={16}/></button></div>
       <dialog className="benchmark-leave" ref={confirmDelete} aria-labelledby="delete-blueprint-title" onClose={()=>setDeleteTarget(null)}><h2 id="delete-blueprint-title">Delete saved blueprint?</h2><p>Remove {deleteTarget?.name} from this browser’s collection. Your open draft stays available.</p><div className="benchmark-actions"><button autoFocus className="button" onClick={()=>confirmDelete.current?.close()}>Keep blueprint</button><button className="button" disabled={writing} onClick={()=>{if(deleteTarget) void write(deleteTarget);confirmDelete.current?.close();}}>Delete blueprint</button></div></dialog>
     </section>
+    </div>
   </div>;
 }
