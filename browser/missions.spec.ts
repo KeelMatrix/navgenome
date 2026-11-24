@@ -88,7 +88,7 @@ test('a newcomer reaches the beacon using keyboard controls and returns to saved
   await page.reload();
   await button(page, 'Open personal collection').click();
   await button(page, 'Pinned flights').click();
-  await expect(page.getByLabel('Pinned flight', { exact: true })).toContainText('First beacon');
+  await expect(page.getByRole('combobox', { name: 'Pinned flight', exact: true })).toContainText('First beacon');
   await button(page, 'Missions').click();
   await expect(page.getByTestId('mission-progress')).toContainText('1 of 6');
 
