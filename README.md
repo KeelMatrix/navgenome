@@ -29,8 +29,8 @@ Build a ground robot, watch it drive, and keep the design with the result. The G
 
 1. Start the app using the local commands below. Open **Missions** from **Garage**.
 2. Leave **First Response** selected. Choose **Use recommended design**, then **Deploy autonomously**. Pocket Navigator drives to the marked beacon using its own sensors.
-3. Read the flight debrief. The reference run traveled 296.53 units in 278 ticks, used 8.91 EU and completed the rescue with zero contact steps.
-4. Try **Power Outage** with the recommended Longhaul Rover. Choose **Revise in Garage**, change only its battery to **Light**, then return to Missions. Compare that flight with the extended battery on the identical assignment.
+3. Read the debrief. The reference robot reached the beacon in 4.63 seconds with zero contacts, using 8.91 energy units over 278 ticks.
+4. Try **Power Outage** with the recommended Longhaul Rover. Choose **Revise in Garage**, change only its battery to **Light**, then return to Missions. Compare that run with the extended battery on the identical assignment.
 
 Progress stays on this browser origin. Download an attempt for standalone replay or export the campaign to keep its retained evidence. Simulator results describe this model and its fixed assignments. Physical operation and safety-critical use have not been validated. [Campaign guide](docs/MISSIONS.md) · [Measured outcomes and local verification](docs/MISSION_VALIDATION.md)
 
@@ -39,7 +39,7 @@ Progress stays on this browser origin. Download an attempt for standalone replay
 1. Open **Garage** and choose Pocket Navigator, Panorama Scout, or Longhaul Rover. The disk shows the collision body. The fan shows rays from a single scanner at its center.
 2. Change the motor, scanner, or battery and inspect the parts budget. A wider scan costs more energy each simulated second. A longer wheelbase turns less sharply at the same wheel speeds until the motor's turn limit applies.
 3. Start a manual or reactive test. Watch energy, contacts, and distance. Pause to inspect the result. Reset and change one part to make a fair comparison.
-4. Name and save your blueprint in this browser, clone it to try a variation, or export its JSON. A blueprint holds parts and appearance. Controller files hold trained neural weights and their original robot configuration.
+4. Name the robot and choose **Save robot**. To exchange just the parts and appearance, open **Blueprint files and shelf** and export JSON. A trained controller file includes the neural weights and their original robot configuration.
 5. Select **Use this design in Lab** to review the exact configuration. Applying it prepares a new Evolution population. Starting training is a separate action. Visiting the Garage during training pauses the existing run.
 
 ![Pocket Navigator with its collision disk, scanner fan, parts panel and test-yard controls](docs/images/garage-workshop.png)
