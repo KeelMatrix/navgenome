@@ -27,7 +27,7 @@ import { TrainingClient } from './missionTraining/TrainingClient';
 import { missionTrainedPolicy, type TrainingArtifact } from './missionTraining/TrainingArtifact';
 import type { MissionController, MissionReport } from './missions/MissionRunner';
 import type { MissionPlan } from './missions/Plan';
-import { activityDefinition, type ActivityId, type AcademyOutcome } from './academy/Academy';
+import { activityDefinition, type ActivityId } from './academy/Academy';
 import { AcademyDesk } from './academy/AcademyDesk';
 import { usePersonalGarage } from './personal/usePersonalGarage';
 import type { Origin } from './personal/LibraryData';
@@ -273,8 +273,11 @@ export default function App() {
     setMissionPreset(plan); setMissionPolicy(controller); setDraft(blueprint);
     openWorkspace('missions');
   };
-  const openAcademy = (activity?: ActivityId, saved?: AcademyOutcome, origin?: 'local' | 'imported') => {
-    academyDesk.select(activity ?? 'fit', saved ?? null, origin);
+  const openAcademy = (activity?: ActivityId, savedId?: string) => {
+    if (savedId) {
+      const saved = library.savedComparison(savedId);
+      academyDesk.select(saved.outcome.activity,saved.outcome,saved.origin,saved.previous);
+    } else academyDesk.select(activity ?? 'fit');
     openWorkspace('academy');
   };
 

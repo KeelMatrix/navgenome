@@ -47,7 +47,7 @@ export interface Measurement extends Run {
 /** Bounded, tab-session workbench. Durable evidence still belongs to the personal Garage. */
 export class AcademyDesk {
   activity: ActivityId = 'fit';
-  archive: {outcome:AcademyOutcome; origin:ResultOrigin; key:number; draft:AcademyDraft} | null = null;
+  archive: {outcome:AcademyOutcome; origin:ResultOrigin; key:number; draft:AcademyDraft; previous?:AcademyOutcome} | null = null;
   measured: Measurement | null = null;
   job: Run | null = null;
   playing = false;
@@ -75,12 +75,12 @@ export class AcademyDesk {
   }
   get draft() { return this.drafts.get(this.activity) ?? defaults; }
   get locked() { return !!this.job && this.job.session.setup.activity === this.activity && !this.archive; }
-  select(activity:ActivityId, outcome:AcademyOutcome | null = null, origin:ResultOrigin = 'local') {
+  select(activity:ActivityId, outcome:AcademyOutcome | null = null, origin:ResultOrigin = 'local', previous?:AcademyOutcome) {
     this.context++;
     this.playing = false;
     this.activity = activity;
     if (outcome) this.drafts.set(activity, recordedDraft(outcome));
-    this.archive = outcome ? {outcome,origin,key:this.context,draft:this.draft} : null;
+    this.archive = outcome ? {outcome,origin,key:this.context,draft:this.draft,previous} : null;
     this.changed();
   }
   edit(change:Partial<AcademyDraft>) {

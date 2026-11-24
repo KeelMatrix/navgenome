@@ -133,9 +133,9 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
     <div hidden={!!collection}>
     {!collection && <GarageHomeBar library={personal.library} academyReturn={academyReturn && {...academyReturn, open:()=>{
       returnTo.current={focusId:'garage-open-experiment'}; academyReturn.open();
-    }}} onAcademy={(activity,outcome,origin)=>{
-      returnTo.current={focusId:outcome?'garage-recent-comparison':'garage-next-activity'};
-      personal.onAcademy(activity,outcome,origin);
+    }}} onAcademy={(activity,savedId)=>{
+      returnTo.current={focusId:savedId?'garage-recent-comparison':'garage-next-activity'};
+      personal.onAcademy(activity,savedId);
     }} onOpen={openCollection}/>}
     {personalState.warning && !collection && <p className="garage-error" role="alert">Your saved work needs attention. Open your personal collection to recover or export it.</p>}
     <div className="garage-build-heading"><h2>Your workbench</h2><p>Choose a starter or adjust your current robot below.</p></div>

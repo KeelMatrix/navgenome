@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CircuitBoard, Copy, Download, Trash2, Wrench } from 'lucide-react';
-import { ACTIVITIES, activityDefinition, type AcademyOutcome, type ActivityId } from '../academy/Academy';
+import { ACTIVITIES, activityDefinition, type ActivityId } from '../academy/Academy';
 import { deriveDesign, type Blueprint } from '../garage/Blueprint';
 import type { TrainingArtifact } from '../missionTraining/TrainingArtifact';
 import { compareEvidenceVersions } from '../missions/Evidence';
@@ -17,7 +17,7 @@ import './personal-garage.css';
 
 export interface PersonalActions {
   library: PersonalLibrary;
-  onAcademy: (activity?: ActivityId, outcome?: AcademyOutcome, origin?: 'local'|'imported') => void;
+  onAcademy: (activity?: ActivityId, savedId?: string) => void;
   onOpenController: (artifact: TrainingArtifact, origin: Origin) => void;
   onRetryAttempt: (report: MissionReport) => void;
 }
@@ -133,7 +133,7 @@ export function PersonalCollection({ library, draft, onEdit, onAcademy, onOpenCo
       <p>{ACTIVITIES.filter(a=>a.kind==='lesson' && earned.has(a.id)).length} of 5 lessons · {ACTIVITIES.filter(a=>a.kind==='challenge' && earned.has(a.id)).length} of 3 challenges earned here.</p>
       {next && <button className="button" id="next-collection-activity" onClick={()=>{remember('next-collection-activity');onAcademy(next.id);}}>Try {next.title}</button>}
       {data.investigations.map(i=><div className="personal-row" key={i.id}><div><strong>{activityDefinition(i.activity).title}</strong><p>{i.earned?'Earned here':describeOrigin(i)+' · saved comparison'} · {i.attemptIds.length} recorded runs · rules v{i.rulesVersion}</p></div>
-        <button className="button" id={'open-comparison-'+i.id} onClick={()=>{try{const outcome=library.outcome(i.id); remember('open-comparison-'+i.id); onAcademy(i.activity,outcome,i.origin==='local'?'local':'imported');}catch(e){setError(message(e));}}}>Open saved comparison</button>
+        <button className="button" id={'open-comparison-'+i.id} onClick={()=>{try{remember('open-comparison-'+i.id); onAcademy(i.activity,i.id);}catch(e){setError(message(e));}}}>Open saved comparison</button>
         <button className="button" onClick={()=>setConfirm({title:'Remove comparison?',detail:'Its runs stay pinned. If this is your last qualifying comparison, removing it also removes the milestone.',action:'Remove comparison',run:()=>library.deleteInvestigation(i.id)})}>Remove comparison</button></div>)}
       <h3>Personal challenge records</h3>
       {records.length ? records.map(({investigation,attempt,eligible})=><div className="personal-row" key={investigation.id}><div><strong>{activityDefinition(investigation.activity).title} · {attempt.report.summary.score} points</strong>

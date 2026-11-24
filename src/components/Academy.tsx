@@ -164,7 +164,7 @@ export function Academy({draft,desk,completed,onGarage,onSave,onInspect}:Academy
   const stage = reviewingArchive ? 'Saved comparison' : owned ? desk.playing ? 'Running' : 'Paused' : active ? 'Finished' : 'Ready check';
   const resultView = retained && !owned && <div ref={summary} tabIndex={-1} id="academy-result">
     <AcademyResults key={archive ? 'saved-'+archive.key : 'measured-'+selectedMeasured?.key} outcome={retained} observed={archive ? undefined : selectedMeasured?.session.observations}
-      archived={!!archive} previous={archive ? undefined : selectedMeasured?.previous} actions={actions}/>
+      archived={!!archive} previous={archive ? archive.previous : selectedMeasured?.previous} actions={actions}/>
   </div>;
   return <div className="missions academy"><header className="mission-heading"><h1>Robotics Academy</h1>
     <button className="button" onClick={onGarage}>Back to Garage</button></header>
@@ -199,8 +199,10 @@ export function Academy({draft,desk,completed,onGarage,onSave,onInspect}:Academy
       </section>}
       <section className="mission-card academy-field" aria-label="Experiment field">
         <header><div><strong>{field.title} · {displayed?.blueprint.name ?? mission.recommended.name}</strong>
-          <p>{count > 1 ? 'Run '+(runIndex+1)+' of '+count+' · ' : ''}{label ?? driver}</p></div>
-          <strong role="status" className="academy-run-state">{stage}</strong></header>
+          <p>{count > 1 ? 'Run '+(runIndex+1)+' of '+count+' · ' : ''}{label ?? driver}
+            {owned && activity === 'fit' && displayed && ' · '+displayed.blueprint.chassis+' body · '+displayed.blueprint.motor+' motor'}</p></div>
+          <div className="academy-field-status"><strong role="status" className="academy-run-state">{stage}</strong>
+            {retained && !owned && <a href="#academy-result">Review result</a>}</div></header>
         <div className="academy-drive"><div className="mission-actions">
           <button ref={primary} className="button button-primary" disabled={(!setup && !owned) || saving} onClick={requestStart}>
             {desk.playing && owned ? <Pause size={15}/> : <Play size={15}/>}
@@ -220,7 +222,7 @@ export function Academy({draft,desk,completed,onGarage,onSave,onInspect}:Academy
           {previousPart && runIndex > 0 && <span>Previous run · {previousPart.status} in {previousPart.summary.elapsedSeconds.toFixed(1)} s</span>}</div>
         {retained && !owned && <p className="academy-field-outcome"><strong>{archive ? 'Recorded result' : 'Measured result'}</strong>
           {' · '}{retained.reports.filter(r => r.status === 'completed').length}/{retained.reports.length} runs completed
-          {' · '}{archive || measured?.saveState === 'saved' ? 'Saved' : 'Unsaved'} <a href="#academy-result">Review result</a></p>}
+          {' · '}{archive || measured?.saveState === 'saved' ? 'Saved' : 'Unsaved'}</p>}
       </section>
       {intent && <div ref={boundary} className="mission-card academy-decision" tabIndex={-1} role="group" aria-label="Resolve earlier work">
         <h3>{unsaved ? 'Keep the measured result?' : 'End the paused run?'}</h3>

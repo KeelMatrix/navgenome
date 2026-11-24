@@ -36,6 +36,22 @@ function challenge(design?: Blueprint) {
 }
 
 describe('durable personal Garage', () => {
+  it('reopens the preceding saved local result for the same activity, skipping imported history and other activities', async () => {
+    const db = new MemoryStore(), lib = await shelf(db);
+    const first = challenge(), priorId = await lib.saveAcademy(first);
+    const imported = await lib.importAcademy(JSON.parse(JSON.stringify(first)));
+    const other = new AcademySession(prepareAcademy('scan'));
+    while (!other.result) other.advance(32);
+    await lib.saveAcademy(other.result);
+    const second = challenge({...first.reports[0].deployment.blueprint,motor:'sprint'});
+    const currentId = await lib.saveAcademy(second);
+    const reopened = await shelf(db);
+    expect(reopened.savedComparison(priorId).previous).toBeUndefined();
+    expect(reopened.savedComparison(imported)).toMatchObject({origin:'imported',previous:undefined});
+    expect(reopened.savedComparison(currentId)).toEqual({origin:'local',outcome:second,previous:first});
+    await reopened.deleteInvestigation(priorId);
+    expect(reopened.savedComparison(currentId).previous).toBeUndefined();
+  });
   it('retries only the pending Academy result and selects its measured revision atomically', async () => {
     const db = new MemoryStore(), lib = await shelf(db);
     const measured = challenge(), other = challenge();

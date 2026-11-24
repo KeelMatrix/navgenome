@@ -255,6 +255,15 @@ export class PersonalLibrary {
     if (!row) throw new Error('Investigation is missing.');
     return investigationOutcome(this.data,row);
   }
+  savedComparison(id:string) {
+    const index = this.data.investigations.findIndex(row => row.id === validId(id));
+    const row = this.data.investigations[index];
+    if (!row) throw new Error('Saved comparison is missing.');
+    const previous = row.origin === 'local' ? this.data.investigations.slice(0,index).reverse()
+      .find(other => other.origin === 'local' && other.activity === row.activity) : undefined;
+    return {outcome:investigationOutcome(this.data,row),origin:row.origin,
+      previous:previous && investigationOutcome(this.data,previous)};
+  }
   deleteInvestigation(id:string) { return this.change(data => { data.investigations = data.investigations.filter(r => r.id !== id); }); }
   records() {
     const best = new Map<string,{investigation:Investigation;attempt:SavedAttempt;eligible:number}>();

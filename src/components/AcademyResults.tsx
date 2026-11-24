@@ -39,12 +39,12 @@ export function AcademyResults({ outcome, observed, archived, active = true, act
     {mutation && <p>The seeded mutation changed {mutation.changed.length} of {mutation.parent.length} weights. The parent and offspring ran on the same robot and field.</p>}
     <p><strong>Try next.</strong> {explanation.next}</p>
     {actions}
-    {prior && <section className="personal-compare"><h3>Compared with your earlier run</h3>
-      <MissionComparisonDetails left={prior} right={report}/></section>}
     {outcome.reports.length > 1 && <label className="garage-field">Run to review<select value={index} onChange={e => setSelection({outcome, index:Number(e.target.value)})}>
       {outcome.labels.map((label,i) => <option value={i} key={label}>{label} · {outcome.reports[i].status}</option>)}
     </select></label>}
     <PersonalReplay key={index} report={report} active={active} trainingSuccess={outcome.activity==='generalization' && index===1 && outcome.reports[0].status==='completed'}/>
+    {prior && <section className="personal-compare"><h3>{archived ? 'Compared with the previous saved result in this activity' : 'Compared with your earlier run'}</h3>
+      <MissionComparisonDetails left={prior} right={report}/></section>}
     <details><summary>Measurements and technical details</summary>
       <div className="academy-cases">{outcome.reports.map((r,i) => {
         const reading=observed?.[i];

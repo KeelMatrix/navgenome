@@ -45,7 +45,7 @@ export function GarageHomeBar({library,onAcademy,onOpen,academyReturn}: Pick<Per
       {comparison && <div className="garage-recent-row"><div><small>Last saved comparison</small><strong>{activityDefinition(comparison.activity).title}</strong>
         <span>{comparison.origin==='local'?'Measured here':'Imported history'} · {comparison.attemptIds.length} {comparison.attemptIds.length===1?'run':'runs'}</span></div>
         <button className={'button'+(academyReturn?'':' button-primary')} id="garage-recent-comparison" onClick={()=>{
-          try { onAcademy(comparison.activity,library.outcome(comparison.id),comparison.origin==='local'?'local':'imported'); }
+          try { onAcademy(comparison.activity,comparison.id); }
           catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not open this saved comparison.'); }
         }}>Reopen saved comparison</button>
       </div>}
