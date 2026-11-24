@@ -1,0 +1,105 @@
+import { MAX_TRAINING_ARTIFACT_BYTES, parseTrainingArtifact, trainingCaseCount, validateTrainingArtifact,
+  type EvaluationUse, type ReplaySelection, type TrainingArtifact } from './TrainingArtifact';
+import { missionTaskIdentity, type TrainingPlan } from './TrainingPlan';
+
+const SHELF = 'navgenome.mission-trained-controller.v1';
+const INSPECTED = 'navgenome.mission-evaluation-exposure.v1';
+const MAX_IDENTITIES = 128;
+type Origin = 'local' | 'imported';
+interface Entry { artifact: TrainingArtifact; selection: ReplaySelection; origin: Origin }
+interface Store { getItem(key: string): string | null; setItem(key: string, value: string): void }
+interface Locks { request<T>(name: string, task: () => T): Promise<T> }
+interface Options { storage?: Store; locks?: Locks | null }
+
+function selectedCase(file: TrainingArtifact, selection: ReplaySelection): ReplaySelection {
+  if (!selection || !['initial','champion','reference','evaluation'].includes(selection.group)
+    || !Number.isInteger(selection.index) || selection.index < 0 || selection.index >= trainingCaseCount(file, selection.group)) {
+    throw new Error('Select a measured case before retaining this controller.');
+  }
+  return { group: selection.group, index: selection.index };
+}
+
+function readEntry(raw: string): Entry {
+  if (raw.length > MAX_TRAINING_ARTIFACT_BYTES + 1024) throw new Error('Retained training data exceeds its limit.');
+  const value = JSON.parse(raw);
+  if (value?.version !== 1 || !['local', 'imported'].includes(value.origin)) throw new Error('Unrecognized training shelf.');
+  const artifact = parseTrainingArtifact(JSON.stringify(value.artifact));
+  return { artifact, selection: selectedCase(artifact, value.selection), origin: value.origin };
+}
+
+async function identityHashes(plan: TrainingPlan) {
+  return Promise.all(plan.evaluation.map(async scenario => {
+    const bytes = new TextEncoder().encode(missionTaskIdentity(scenario));
+    const hash = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+  }));
+}
+
+export class TrainingShelf {
+  entry: Entry | null = null;
+  warning: string | null = null;
+  private storage?: Store;
+  private locks?: Locks;
+  private previous: string | null = null;
+  private canSave = false;
+
+  constructor(options: Options = {}) {
+    try {
+      this.storage = options.storage ?? globalThis.localStorage;
+      this.locks = options.locks === undefined ? globalThis.navigator?.locks : options.locks ?? undefined;
+      this.previous = this.storage.getItem(SHELF);
+      if (this.previous !== null) this.entry = readEntry(this.previous);
+      if (!this.locks) throw new Error('This browser cannot coordinate safe writes across tabs.');
+      this.canSave = true;
+    } catch (error) {
+      this.warning = 'Local retention unavailable. Export the selected controller. ' + (error instanceof Error ? error.message : '');
+    }
+  }
+
+  async save(value: TrainingArtifact, selection: ReplaySelection, origin: Origin): Promise<void> {
+    if (!this.canSave || !this.storage || !this.locks) throw new Error(this.warning ?? 'Storage unavailable. Export the selected controller.');
+    if (origin !== 'local' && origin !== 'imported') throw new Error('Unknown controller origin.');
+    const artifact = validateTrainingArtifact(value);
+    const entry = { artifact, selection: selectedCase(artifact, selection), origin };
+    const raw = JSON.stringify({ version: 1, ...entry });
+    if (new TextEncoder().encode(raw).length > MAX_TRAINING_ARTIFACT_BYTES + 1024) throw new Error('Controller exceeds the local retention limit.');
+    try {
+      await this.locks.request(SHELF, () => {
+        if (this.storage!.getItem(SHELF) !== this.previous) throw new Error('Another tab changed the retained controller. Export your work, then reload.');
+        this.storage!.setItem(SHELF, raw);
+        this.previous = raw;
+        this.entry = entry;
+        this.warning = null;
+      });
+    } catch (error) {
+      this.warning = 'Could not retain this version. Export the controller. ' + (error instanceof Error ? error.message : '');
+      throw new Error(this.warning);
+    }
+  }
+
+  /** Called before exposing evaluation outcomes. Overlap on even one case makes suite reuse exploratory. */
+  async markInspected(plan: TrainingPlan): Promise<EvaluationUse> {
+    if (!plan.evaluation.length || !this.storage || !this.locks) return 'exploratory';
+    try {
+      const ids = await identityHashes(plan);
+      return await this.locks.request(INSPECTED, () => {
+        const raw = this.storage!.getItem(INSPECTED);
+        if (raw !== null && raw.length > 9000) throw new Error('Invalid evaluation history.');
+        const ledger: unknown = raw === null ? [] : JSON.parse(raw);
+        if (ledger === 'saturated') return 'exploratory';
+        if (!Array.isArray(ledger) || ledger.length > MAX_IDENTITIES || ledger.some(v => typeof v !== 'string' || !/^[a-f0-9]{64}$/.test(v))) {
+          throw new Error('Invalid evaluation history.');
+        }
+        const known = new Set<string>(ledger);
+        const overlap = ids.some(id => known.has(id));
+        ids.forEach(id => known.add(id));
+        const saturated = known.size > MAX_IDENTITIES;
+        this.storage!.setItem(INSPECTED, JSON.stringify(saturated ? 'saturated' : [...known]));
+        return overlap || saturated ? 'exploratory' : 'held-out';
+      });
+    } catch {
+      this.warning = 'Evaluation exposure could not be saved. This evaluation is exploratory.';
+      return 'exploratory';
+    }
+  }
+}
