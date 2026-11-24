@@ -24,6 +24,9 @@ NavGenome evolves small neural driving policies in a fixed-step 2D robotics simu
 
 | Task | Primary files | Focused tests |
 | --- | --- | --- |
+| Personal Garage records, immutable revisions, import previews and transactional writes | `src/personal/PersonalLibrary.ts`, `LibraryData.ts`, `LibraryMerge.ts`, `LibraryStore.ts`, `src/components/PersonalCollection.tsx` | `personal-library.test.ts`, `personal-capacity.test.ts`, `browser/personal-storage.spec.ts`, `browser/personal-garage.spec.ts` |
+| Academy flights, actions and earned challenge predicates | `src/academy/Academy.ts`, `AcademyEvidence.ts`, `src/components/Academy.tsx`, `scripts/academy.ts` | `academy.test.ts`, `browser/academy.spec.ts` |
+| Frozen flight comparisons and portable investigation replay | `src/missions/Evidence.ts`, `src/components/MissionDebrief.tsx`, `PersonalReplay.tsx`, `scripts/personal.ts` | `mission-evidence.test.ts`, `browser/comparison.spec.ts` |
 | Rescue assignments, seed identity, geometry and preflight | `src/missions/Plan.ts`, `MissionRunner.ts` | `src/tests/mission-plan.test.ts`, `mission-fixtures.test.ts` |
 | Continuous mission stepping, inspection, cargo and scoring | `src/core/Simulation.ts`, `src/missions/MissionObjectives.ts`, `MissionRunner.ts` | `src/tests/mission-runner.test.ts` |
 | Campaign saves, comparisons, portable evidence and replay | `src/missions/CampaignStorage.ts`, `Evidence.ts`, `scripts/mission.ts` | `src/tests/mission-storage.test.ts`, `mission-evidence.test.ts` |

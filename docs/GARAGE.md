@@ -1,6 +1,8 @@
 # Build and test a robot
 
-The Garage opens with Pocket Navigator on the workbench. The body outline shows its circular collision footprint. Its scanner casts an evenly spaced fan from the center. The workbench magnifies the robot so you can see the components. The test yard displays the actual sensing distances and collision geometry.
+The Garage opens with Pocket Navigator on a first visit and restores the selected personal robot on return. The body outline shows its circular collision footprint. Its scanner casts an evenly spaced fan from the center. The workbench magnifies the robot so you can see the components. The test yard displays the actual sensing distances and collision geometry.
+
+**Save robot** retains the current parts as a hardware revision. **Open personal collection** links revisions, trained controllers, pinned flights and saved Academy investigations. The portable blueprint shelf remains available for individual blueprint files. [Personal Garage records, limits and recovery](PERSONAL_GARAGE.md)
 
 The **Choose rescue mission** button takes your current draft to preflight. **First Response** is a short autonomous beacon rescue for Pocket Navigator. **Revise in Garage** returns to the same draft and preserves the mission scenario for a hardware comparison. Returning to Missions after a page reload restores the campaign selection and its last selected robot. [Campaign guide](MISSIONS.md)
 

@@ -49,6 +49,8 @@ First inspection of a separate, locally unexposed suite may be labeled held out 
 
 The versioned controller file includes frozen layouts and objectives, hardware and scanner dimensions, network and genome, seeds, fitness version, counts, selected candidates, training history, and per-case reference/training/evaluation measurements. The import limit is 384 KiB. The maximum training plan is 1,200,000 fixed ticks. Saved data contains the selected weights and evidence. Resuming the population requires the live worker.
 
+**Save controller to Garage** retains a named champion alongside its exact hardware revision. Open **Controllers** in the personal collection to review the scanner, architecture, genome size, origin and genetic seed before reopening it in training. Mission deployments from this record freeze the saved weights. Viewing Academy cases or importing previously inspected layouts contributes to the same conservative exposure ledger. [Personal Garage](PERSONAL_GARAGE.md)
+
 Run these standalone commands from the checkout. Choose a fresh output filename when repeating a run. CLI case indices are zero-based. To consume machine-readable stdout directly, invoke the TypeScript entry point with Node as in the last command.
 
 ```powershell

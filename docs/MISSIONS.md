@@ -56,3 +56,5 @@ Campaign scoring lives in `summarizeMission`. A failed autonomous run earns the 
 To evolve a controller on the selected assignment and design, choose **Train on this mission**. **Use champion in Missions** restores its exact hardware and mission to preflight. Deploying starts a new campaign flight. Viewing imported results and inspecting a training case earn no campaign credit. [Mission training](MISSION_TRAINING.md)
 
 These scenarios test the simulated designs under the stated budgets. Fresh variations can share geometry or resemble previously experienced courses. They provide no held-out provenance or evidence of physical rescue capability. [Measured fixtures and platform verification](MISSION_VALIDATION.md)
+
+For a flight you want to revisit, choose **Save robot and flight** in its debrief. **Garage → Open personal collection → Pinned flights** keeps the frozen deployment and links its hardware revision. Select another flight to review parts, actual physical parameters, scenario, budgets, controller and engine versions. Historical physics remains visible in the comparison and its export. [Personal Garage guide](PERSONAL_GARAGE.md)

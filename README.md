@@ -1,6 +1,18 @@
 # NavGenome
 
-Build a robot in **Garage** and send it on six autonomous rescue assignments in **Missions**. Watch it scan sites, carry a medical kit and manage its battery. **Mission training** evolves a neural controller for that robot and assignment. Inspect a failed flight, then deploy the selected controller on the same hardware. **Evolution** and **Transfer lab** support single-goal navigation experiments. All workspaces share the fixed-step simulator.
+Build a robot, send it to a rescue beacon, and keep the flight with the hardware that flew it. Your **Garage** holds design revisions, named neural controllers and pinned flights. **Robotics Academy** uses the same simulator to teach clearance, sensing, power, mutation and evaluation. **Missions**, **Mission training**, **Evolution** and **Transfer lab** are available from the start.
+
+## Take a first flight and keep it
+
+1. Open **Garage** and choose **Pocket Navigator**. Its compact chassis is 18 units across. **Choose rescue mission** opens **First Response** with the current design.
+2. Choose **Deploy autonomously**. The reactive controller drives from its sensors. After reaching the beacon, inspect the objective tick, elapsed time, energy and contacts. Choose **Save robot and flight**.
+3. For a hardware comparison, open **Power Outage** with the recommended Longhaul Rover. Use **Revise in Garage** to fit the light battery. Fly it, inspect the tick where the charge runs out, and save that flight. Fit the extended pack and **Retry same scenario**. Compare both results and save the revision.
+4. On a later visit, choose **Open personal collection**. Compare saved hardware revisions, open a compatible controller in training, or verify a pinned flight. **Milestones** reopens saved investigations. **Files** exports the collection and previews imports.
+5. Choose **Start first lesson** to drive through a 24-unit gate. The five Academy experiments and three engineering challenges use measured flights. Each saved investigation keeps its frozen inputs and results.
+
+[Personal Garage and recovery](docs/PERSONAL_GARAGE.md) · [Academy experiments and challenge rules](docs/ACADEMY.md) · [Phase 4 measurements and platform checks](docs/PHASE4_VALIDATION.md)
+
+![Saved robot, hardware revisions and related controllers in the production Garage](docs/images/personal-garage-desktop.png)
 
 ## Train a rescue robot
 
@@ -8,7 +20,7 @@ Build a robot in **Garage** and send it on six autonomous rescue assignments in 
 2. Choose **Run initial generation**. Inspect the best of the eight initial controllers and the reactive reference. Choose **Evolve controllers** to run four more generations.
 3. Choose **Evaluate unfamiliar layouts**. On the recorded configuration the best initial controller solved 0/2 training layouts. The selected champion solved 2/2 training layouts and 3/3 separate evaluation layouts.
 4. To investigate a miss, choose **Open recorded failure example**. Its champion reached the first of two posts and ran out of time on two evaluation layouts. Select a finding in the tick inspector to see the sensor readings and wheel outputs. **Rerun this configuration** opens the exact settings for a new live experiment.
-5. Choose **Use champion in Missions** and **Deploy autonomously**. **Retain controller and case** keeps one controller and replay selection across reloads. **Export trained controller** saves the complete portable evidence.
+5. Choose **Save controller to Garage** to name the measured champion, or **Use champion in Missions** to deploy it. **Retain controller and case** keeps a quick-access copy with the selected case. **Export trained controller** saves the complete portable evidence.
 
 [Mission training and CLI guide](docs/MISSION_TRAINING.md) · [Training measurements and verification](docs/TRAINING_VALIDATION.md) · [Diagnostic thresholds and replay contract](docs/MISSION_DIAGNOSTICS.md)
 
