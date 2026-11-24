@@ -1,18 +1,19 @@
 # NavGenome
 
-Build a robot, send it to a rescue beacon, and keep the flight with the hardware that flew it. Your **Garage** holds design revisions, named neural controllers and pinned flights. **Robotics Academy** uses the same simulator to teach clearance, sensing, power, mutation and evaluation. **Missions**, **Mission training**, **Evolution** and **Transfer lab** are available from the start.
+Build a ground robot, watch it drive, and keep the design with the result. The Garage opens to your work. Rescue missions, five Academy experiments, three engineering challenges and the research tools are available from the start.
 
-## Take a first flight and keep it
+## Try the gate
 
-1. Open **Garage** and choose **Pocket Navigator**. Its compact chassis is 18 units across. **Choose rescue mission** opens **First Response** with the current design.
-2. Choose **Deploy autonomously**. The reactive controller drives from its sensors. After reaching the beacon, inspect the objective tick, elapsed time, energy and contacts. Choose **Save robot and flight**.
-3. For a hardware comparison, open **Power Outage** with the recommended Longhaul Rover. Use **Revise in Garage** to fit the light battery. Fly it, inspect the tick where the charge runs out, and save that flight. Fit the extended pack and **Retry same scenario**. Compare both results and save the revision.
-4. On a later visit, choose **Open personal collection**. Compare saved hardware revisions, open a compatible controller in training, or verify a pinned flight. **Milestones** reopens saved investigations. **Files** exports the collection and previews imports.
-5. Choose **Start first lesson** to drive through a 24-unit gate. The five Academy experiments and three engineering challenges use measured flights. Each saved investigation keeps its frozen inputs and results.
+1. In **Garage**, choose **Try the gate**. Gate Scout has an 18-unit body. Compare its footprint with the 24-unit opening and choose **Run experiment**.
+2. Watch at **1×**. The built-in driving program steers from the robot’s sensors. The target, pause control and speed selector are beside the field. **Review result** shows what the robot reached, how long it took, energy used and contacts.
+3. Change **Trial motor**. The first result stays available. Choose **Run experiment → Save and run** to keep that design and test your change on the same field. The second debrief compares the measured runs. **Save and continue** keeps the new robot and result together and opens the next activity.
+4. On a later visit, **Reopen saved comparison** goes straight to the result. **Watch replay** shows the run. **Check result** recomputes it and opens the tick inspector. **Open saved robot** goes to the physical revision. **Open pinned run** keeps the original run and its diagnostics together.
 
-[Personal Garage and recovery](docs/PERSONAL_GARAGE.md) · [Academy experiments and challenge rules](docs/ACADEMY.md) · [Phase 4 measurements and platform checks](docs/PHASE4_VALIDATION.md)
+**Save robot** in the workshop also saves into your personal Garage. The optional **Blueprint files and shelf** section is for parts-only files. **Research tools** opens mission training, Evolution and Transfer.
 
-![Saved robot, hardware revisions and related controllers in the production Garage](docs/images/personal-garage-desktop.png)
+[Personal Garage and recovery](docs/PERSONAL_GARAGE.md) · [Academy rules](docs/ACADEMY.md) · [Production walkthrough and platform checks](docs/FLUENCY_VALIDATION.md)
+
+![The first gate experiment running in the production Academy](docs/images/loop-active-laptop.png)
 
 ## Train a rescue robot
 

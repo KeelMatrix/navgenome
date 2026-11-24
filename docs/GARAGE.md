@@ -2,13 +2,13 @@
 
 The Garage opens with Pocket Navigator on a first visit and restores the selected personal robot on return. The body outline shows its circular collision footprint. Its scanner casts an evenly spaced fan from the center. The workbench magnifies the robot so you can see the components. The test yard displays the actual sensing distances and collision geometry.
 
-**Save robot** retains the current parts as a hardware revision. **Open personal collection** links revisions, trained controllers, pinned flights and saved Academy investigations. The portable blueprint shelf remains available for individual blueprint files. [Personal Garage records, limits and recovery](PERSONAL_GARAGE.md)
+**Save robot** retains the current parts as a hardware revision. **Open personal collection** links revisions, trained controllers, pinned runs and saved Academy comparisons. On return, **Continue your work** opens a saved robot, pinned run or latest comparison directly. **Blueprint files and shelf** holds the optional parts-only tools. [Personal Garage records, limits and recovery](PERSONAL_GARAGE.md)
 
-The **Choose rescue mission** button takes your current draft to preflight. **First Response** is a short autonomous beacon rescue for Pocket Navigator. **Revise in Garage** returns to the same draft and preserves the mission scenario for a hardware comparison. Returning to Missions after a page reload restores the campaign selection and its last selected robot. [Campaign guide](MISSIONS.md)
+The **Choose rescue mission** button takes your current draft to the mission ready check. **First Response** is a short autonomous beacon rescue for Pocket Navigator. **Revise in Garage** returns to the same draft and preserves the mission scenario for a hardware comparison. Returning to Missions after a page reload restores the campaign selection and its last selected robot. [Campaign guide](MISSIONS.md)
 
-## Try the gate
+## Drive in the test yard
 
-Start a **Manual drive** test. Focus the yard and hold the up arrow or W to drive forward. Left and right arrows turn. Release the keys to stop the wheels. The first gate is 30 units wide. Pocket Navigator is 18 units across and Panorama Scout is 26. Longhaul Rover is 34 units across and must go around. The outside lane remains available to each starter.
+**Try the gate** opens the Academy’s autonomous 24-unit clearance experiment. For hands-on driving, choose **Go to test yard** and start **Manual drive**. Focus the yard and hold the up arrow or W to drive forward. Left and right arrows turn. Release the keys to stop the wheels. The test yard’s first gate is 30 units wide. Pocket Navigator is 18 units across and Panorama Scout is 26. Longhaul Rover is 34 units across and must go around. The outside lane remains available to each starter.
 
 The goal is the green target. Use the range overlay to see nearby obstacles and watch the contact-step counter when a wheel command pushes against a wall. **Reactive drive** uses the same scanner and goal observations. It can stall or choose a poor route. A geometrically reachable target still requires a controller that can find it.
 
