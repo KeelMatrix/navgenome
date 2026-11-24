@@ -49,13 +49,16 @@ test('garage design preview, finite battery and manual and reactive test drives'
 });
 
 test('saved blueprints reopen, import races preserve the latest choice and Lab transfer needs confirmation',async ({page}) => {
+  await expect(button(page,'Save blueprint')).toBeHidden();
+  await page.getByText('Blueprint files and shelf',{exact:true}).click();
   await button(page,'Clone design').click();
-  await page.getByLabel('Blueprint name').fill('Yard prototype');
+  await page.getByLabel('Robot name').fill('Yard prototype');
   await button(page,'Save blueprint').click();
   await expect(page.getByText('Saved Yard prototype in this browser.')).toBeVisible();
   await page.reload();
+  await page.getByText('Blueprint files and shelf',{exact:true}).click();
   await button(page,'Open saved').click();
-  await expect(page.getByLabel('Blueprint name')).toHaveValue('Yard prototype');
+  await expect(page.getByLabel('Robot name')).toHaveValue('Yard prototype');
   const downloading=page.waitForEvent('download'); await button(page,'Export JSON').click();
   const exported=JSON.parse(await readFile((await (await downloading).path())!,'utf8'));
   expect(exported.name).toBe('Yard prototype'); expect(exported.id).not.toBe(STARTERS[0]!.id);
@@ -63,11 +66,11 @@ test('saved blueprints reopen, import races preserve the latest choice and Lab t
   const input=page.getByLabel('Blueprint JSON file');
   await input.setInputFiles(file('slow.json',STARTERS[1]));
   await input.setInputFiles(file('latest.json',{...exported,name:'Imported build'}));
-  await expect(page.getByLabel('Blueprint name')).toHaveValue('Imported build');
+  await expect(page.getByLabel('Robot name')).toHaveValue('Imported build');
   await page.waitForTimeout(350);
   await input.setInputFiles(file('broken.json',{version:1}));
   await expect(page.getByRole('alert')).toContainText('Unsupported blueprint');
-  await expect(page.getByLabel('Blueprint name')).toHaveValue('Imported build');
+  await expect(page.getByLabel('Robot name')).toHaveValue('Imported build');
   await button(page,'Use this design in Lab').click();
   const dialog=page.getByRole('dialog',{name:'Use this design in Evolution?'});
   await expect(dialog).toContainText('Imported build');
@@ -76,7 +79,8 @@ test('saved blueprints reopen, import races preserve the latest choice and Lab t
   await button(page,'Use this design in Lab').click(); await button(page,'Apply design to Evolution').click();
   await expect(button(page,'Start Evolution')).toBeVisible();
   await button(page,'Garage').click();
-  await expect(page.getByLabel('Blueprint name')).toHaveValue('Imported build');
+  await expect(page.getByLabel('Robot name')).toHaveValue('Imported build');
+  await page.getByText('Blueprint files and shelf',{exact:true}).click();
   await button(page,'Delete saved').click(); await button(page,'Delete blueprint').click();
   await expect(page.locator('.garage-empty')).toContainText('No saved blueprints');
 });
@@ -86,7 +90,7 @@ test('garage controls fit a narrow viewport and release keyboard input on focus 
   await page.getByRole('link',{name:'Go to test yard'}).focus(); await page.keyboard.press('Enter');
   await button(page,'Start test').click(); await page.keyboard.down('KeyW');
   await expect.poll(async()=>parseFloat(await page.getByTestId('garage-distance').innerText())).toBeGreaterThan(1);
-  const name=page.getByLabel('Blueprint name'); await name.focus(); await page.keyboard.up('KeyW'); await name.fill('wwww');
+  const name=page.getByLabel('Robot name'); await name.focus(); await page.keyboard.up('KeyW'); await name.fill('wwww');
   await expect(speedReading(page)).toHaveText('0.0 u/s');
   const distance=await page.getByTestId('garage-distance').innerText(); await page.waitForTimeout(100);
   await expect(page.getByTestId('garage-distance')).toHaveText(distance);

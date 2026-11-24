@@ -9,8 +9,8 @@ async function workshop(p:Page) {
   await expect(button(p,'Save robot')).toBeEnabled();
 }
 async function rename(p:Page,name:string) {
-  await p.getByLabel('Blueprint name').fill(name);
-  await p.getByLabel('Blueprint name').press('Enter');
+  await p.getByLabel('Robot name').fill(name);
+  await p.getByLabel('Robot name').press('Enter');
 }
 async function saveCard(p:Page,name:string) {
   await rename(p,name);
@@ -80,7 +80,8 @@ test('Garage recovers a quota-aborted transaction and preserves damaged IndexedD
     };
   });
   await rename(page,'Saved after retry'); await button(page,'Save robot').click();
-  await button(page,'Open personal collection').click();
+  await expect(page.locator('.garage-save-feedback')).toContainText('quota');
+  await button(page,'Open save recovery').click();
   await expect(page.locator('.personal-recovery')).toContainText('quota');
   expect(await stored(page)).toEqual(before);
   await button(page,'Retry pending save').click();
@@ -109,6 +110,7 @@ test('Garage recovers a quota-aborted transaction and preserves damaged IndexedD
 test('portable blueprint shelf rejects a stale tab and reload keeps the edited draft available', async ({page,context}) => {
   const stale = await context.newPage();
   await workshop(page); await workshop(stale);
+  for (const tab of [page,stale]) await tab.getByText('Blueprint files and shelf',{exact:true}).click();
   await rename(page,'First workshop'); await button(page,'Save blueprint').click();
   await expect(page.getByText('Saved First workshop in this browser.')).toBeVisible();
   await rename(stale,'Second workshop'); await button(stale,'Save blueprint').click();
@@ -116,7 +118,7 @@ test('portable blueprint shelf rejects a stale tab and reload keeps the edited d
   const exported = JSON.parse(await exportFile(stale,'Export JSON'));
   expect(exported.name).toBe('Second workshop');
   await button(stale,'Reload saved blueprints').click();
-  await expect(stale.getByLabel('Blueprint name')).toHaveValue('Second workshop');
+  await expect(stale.getByLabel('Robot name')).toHaveValue('Second workshop');
   await expect(stale.getByLabel('Saved blueprints')).toContainText('First workshop');
   await button(stale,'Save blueprint').click();
   await expect(stale.getByText('Saved Second workshop in this browser.')).toBeVisible();
