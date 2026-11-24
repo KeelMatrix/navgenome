@@ -29,7 +29,7 @@ export function TrainingPreflight({ setup, garage, change, plan, error, start }:
       onChange={e => change({ ...setup, settings: { ...DEFAULT_TRAINING_SETTINGS, seed: e.target.value === 'diagnosis' ? 1 : 42 } })}>
       <option value="guided">Guided evolution</option><option value="diagnosis">Failure analysis</option><option value="custom" disabled>Adjusted configuration</option>
     </select></label>
-    <p>With Pocket Navigator on floodplain 42, Guided evolution solved both training layouts. Failure analysis produced a champion that missed two evaluation relays.</p>
+    <p>With Pocket Navigator on floodplain 42, Guided evolution solved both training layouts. The Failure analysis champion missed the evacuation beacon on two evaluation layouts.</p>
     <details><summary>Advanced configuration</summary><div className="training-fields">
       {setup.mission === 'unfamiliar-territory' && <label>First layout seed<input type="number" min={0} max={4294967295} step={1} value={Number.isNaN(setup.seed) ? '' : setup.seed} onChange={e => change({ ...setup, seed: e.target.valueAsNumber })}/></label>}
       {fields.map(([field, label, min, max, step]) => <label key={field}>{label}<input type="number" min={min} max={max} step={step}

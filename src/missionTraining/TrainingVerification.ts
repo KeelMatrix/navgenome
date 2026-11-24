@@ -52,10 +52,14 @@ export function verifyTrainingArtifact(input: TrainingArtifact) {
     }
     for (const key of ['best','mean'] as const) continuous('history[' + i + '].' + key, row[key], measured[key]);
   }
+  const genomes = [];
   for (const group of ['initial','champion'] as const) {
     const actual = recomputed[group];
     if (!actual) { differences.push(group + ' missing'); mismatch = true; continue; }
     const candidate = file[group];
+    const weights = candidate.genome.map((value, i) => Math.abs(value - actual.genome[i]));
+    genomes.push({ group, recordedId: candidate.id, recomputedId: actual.id,
+      differingWeights: weights.filter(delta => delta !== 0).length, maxAbsoluteDifference: Math.max(...weights) });
     discrete(group + '.id', candidate.id, actual.id);
     discrete(group + '.genome', candidate.genome, actual.genome);
     continuous(group + '.fitness', candidate.fitness, actual.fitness);
@@ -73,6 +77,6 @@ export function verifyTrainingArtifact(input: TrainingArtifact) {
     }
   }
   return { comparison: mismatch ? 'mismatch' : differences.length ? 'within-roundoff' : 'exact',
-    differences, maxDrift, cases, recordedCounts: file.counts, recomputedCounts: { candidates: recomputed.candidates,
+    differences, maxDrift, cases, genomes, recordedCounts: file.counts, recomputedCounts: { candidates: recomputed.candidates,
       episodes: recomputed.episodes, ticks: recomputed.ticks, evaluationStartTick: recomputed.evaluationStartTick } };
 }

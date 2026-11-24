@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import type { TrainingArtifact } from '../src/missionTraining/TrainingArtifact';
@@ -66,6 +66,26 @@ test('train a mission robot, inspect an evaluation failure and fly the portable 
   expect(artifact.champion.fitness).toBeGreaterThan(artifact.initial.fitness);
   expect(artifact.evaluation.map(r => r.status)).toEqual(['completed', 'failed', 'failed']);
   expect(artifact.evaluationUse).toBe('exploratory');
+  const check = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/mission-train.ts', 'verify', path, '--allow-roundoff'], { encoding: 'utf8', timeout: 45_000 });
+  const verification = JSON.parse(check.stdout);
+  const regenerated: TrainingArtifact = cli('mission-train.ts', ['train', 'unfamiliar-territory', '--seed', '42', '--genetic-seed', '1']);
+  const discrete = (f: TrainingArtifact) => f.history.map(h => [h.winnerId, h.championId, h.successfulEpisodes, h.completedEpisodes, h.physicsTicks]);
+  expect(discrete(regenerated)).toEqual(discrete(artifact));
+  for (const group of ['reference', 'evaluation'] as const) {
+    expect(regenerated[group].map(r => [r.events, r.status, r.reason, r.measurements.steps, r.measurements.collisions]))
+      .toEqual(artifact[group].map(r => [r.events, r.status, r.reason, r.measurements.steps, r.measurements.collisions]));
+  }
+  const differentGenome = (['initial', 'champion'] as const).some(group => regenerated[group].genome.some((weight, i) => weight !== artifact[group].genome[i]));
+  expect(verification.genomes.some((g: { differingWeights: number }) => g.differingWeights > 0)).toBe(differentGenome);
+  if (differentGenome) {
+    expect(verification.comparison).toBe('mismatch');
+    expect(check.status).toBe(1);
+  } else {
+    expect(['exact', 'within-roundoff']).toContain(verification.comparison);
+    expect(check.status).toBe(0);
+  }
+  expect(verification.recomputedCounts).toEqual(verification.recordedCounts);
+  console.log('Browser training export / CLI selection verification', verification.comparison, verification.genomes);
   const result = cli('mission-train.ts', ['replay', path, '--group', 'evaluation', '--case', '1', '--allow-roundoff']);
   expect(['exact', 'within-roundoff']).toContain(result.comparison);
   expect(result.recomputed.events).toEqual(artifact.evaluation[1].events);
