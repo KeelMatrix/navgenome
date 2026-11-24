@@ -2,6 +2,8 @@
 
 The Garage opens with Pocket Navigator on the workbench. The body outline shows its circular collision footprint. Its scanner casts an evenly spaced fan from the center. The workbench magnifies the robot so you can see the components. The test yard displays the actual sensing distances and collision geometry.
 
+The **Choose rescue mission** button takes your current draft to preflight. **First Response** is a short autonomous beacon rescue for Pocket Navigator. **Revise in Garage** returns to the same draft and preserves the mission scenario for a hardware comparison. Returning to Missions after a page reload restores the campaign selection and its last selected robot. [Campaign guide](MISSIONS.md)
+
 ## Try the gate
 
 Start a **Manual drive** test. Focus the yard and hold the up arrow or W to drive forward. Left and right arrows turn. Release the keys to stop the wheels. The first gate is 30 units wide. Pocket Navigator is 18 units across and Panorama Scout is 26. Longhaul Rover is 34 units across and must go around. The outside lane remains available to each starter.

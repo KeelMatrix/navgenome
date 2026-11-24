@@ -1,6 +1,15 @@
 # NavGenome
 
-NavGenome is an experimental robot workshop. Build a differential-drive robot in **Garage**, try its scanner and motors on the test track, then train a neural controller in **Evolution** and inspect its failures in **Transfer lab**. All three workspaces use the same fixed-step simulator. These measurements describe simulated robots. Physical operation and safety-critical use have not been validated.
+Build a robot in **Garage** and send it on six autonomous rescue assignments in **Missions**. Watch it scan sites, carry a medical kit and manage its battery. Revise one component, retry the same field and compare the measurements. **Evolution** trains neural controllers and **Transfer lab** evaluates them. All four workspaces share the fixed-step simulator.
+
+## Play First Response
+
+1. Start the app using the local commands below. Open **Missions** from **Garage**.
+2. Leave **First Response** selected. Choose **Use recommended design**, then **Deploy autonomously**. Pocket Navigator drives to the marked beacon using its own sensors.
+3. Read the flight debrief. The reference run traveled 296.53 units in 278 ticks, used 8.91 EU and completed the rescue with zero contact steps.
+4. Try **Power Outage** with the recommended Longhaul Rover. Choose **Revise in Garage**, change only its battery to **Light**, then return to Missions. Compare that flight with the extended battery on the identical assignment.
+
+Progress stays on this browser origin. Download an attempt for standalone replay or export the campaign to keep its retained evidence. Simulator results describe this model and its fixed assignments. Physical operation and safety-critical use have not been validated. [Campaign guide](docs/MISSIONS.md) · [Measured outcomes and local verification](docs/MISSION_VALIDATION.md)
 
 ## Build your first robot
 

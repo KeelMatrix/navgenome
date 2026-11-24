@@ -23,6 +23,10 @@ NavGenome evolves small neural driving policies in a fixed-step 2D robotics simu
 
 | Task | Primary files | Focused tests |
 | --- | --- | --- |
+| Rescue assignments, seed identity, geometry and preflight | `src/missions/Plan.ts`, `MissionRunner.ts` | `src/tests/mission-plan.test.ts`, `mission-fixtures.test.ts` |
+| Continuous mission stepping, inspection, cargo and scoring | `src/core/Simulation.ts`, `src/missions/MissionObjectives.ts`, `MissionRunner.ts` | `src/tests/mission-runner.test.ts` |
+| Campaign saves, comparisons, portable evidence and replay | `src/missions/CampaignStorage.ts`, `Evidence.ts`, `scripts/mission.ts` | `src/tests/mission-storage.test.ts`, `mission-evidence.test.ts` |
+| Mission deployment, controls and workspace departure | `src/components/Missions.tsx`, `MissionDebrief.tsx`, `src/missions/useMissionFlight.ts` | `browser/missions.spec.ts` |
 | Blueprint schema, parts, conversion, and bounded local storage | `src/garage/Blueprint.ts`, `BlueprintStorage.ts` | `src/tests/blueprint.test.ts` |
 | Garage workshop, manual input, and test track | `src/components/Garage.tsx`, `src/garage/Playground.ts`; `src/App.tsx` owns draft/navigation and confirms Lab handoff | `browser/garage.spec.ts` and `src/tests/playground.test.ts` |
 | Energy and episode evidence | `src/core/Energy.ts`, `Simulation.ts`; follow recorded results into `Benchmark.ts`, `ReplayDiagnostic.ts`, and `RobustReport.ts` | Core, robust-report, and benchmark-evidence tests |
