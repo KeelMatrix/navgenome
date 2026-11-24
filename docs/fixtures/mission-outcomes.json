@@ -97,13 +97,13 @@
         }
       ],
       "measurements": {
-        "x": 615.897403227093,
-        "y": 170.14123247876051,
-        "heading": -0.5141394653492348,
+        "x": 615.8974032266981,
+        "y": 170.14123247885627,
+        "heading": -0.5141394653700662,
         "steps": 774,
-        "energyUsed": 17.128928596160442,
-        "energyRemaining": 62.87107140383956,
-        "distanceTraveled": 554.5905073458554,
+        "energyUsed": 17.128928596147162,
+        "energyRemaining": 62.87107140385284,
+        "distanceTraveled": 554.5905073450526,
         "collisions": 0,
         "dwellTicks": 0
       },
@@ -153,13 +153,13 @@
         }
       ],
       "measurements": {
-        "x": 567.3977877368493,
-        "y": 282.90227381822166,
-        "heading": 0.38267248382980945,
+        "x": 567.3977790129186,
+        "y": 282.9022634861911,
+        "heading": 0.38267273305761407,
         "steps": 473,
-        "energyUsed": 15.06211873413137,
-        "energyRemaining": 26.93788126586863,
-        "distanceTraveled": 499.62101758950735,
+        "energyUsed": 15.062118762299285,
+        "energyRemaining": 26.937881237700715,
+        "distanceTraveled": 499.6210061402063,
         "collisions": 0,
         "dwellTicks": 0
       },
@@ -260,13 +260,13 @@
         }
       ],
       "measurements": {
-        "x": 607.5326884319928,
-        "y": 177.24501296757205,
-        "heading": -0.012585211788318063,
+        "x": 607.5326894461235,
+        "y": 177.24501721869788,
+        "heading": -0.012585420136092651,
         "steps": 487,
-        "energyUsed": 15.585977838044109,
-        "energyRemaining": 26.41402216195589,
-        "distanceTraveled": 518.34797968758,
+        "energyUsed": 15.585977862073129,
+        "energyRemaining": 26.41402213792687,
+        "distanceTraveled": 518.3479806736239,
         "collisions": 0,
         "dwellTicks": 0
       },
@@ -316,13 +316,13 @@
         }
       ],
       "measurements": {
-        "x": 170.23999814998749,
-        "y": 266.64466839578256,
-        "heading": 3.0094304630978606,
+        "x": 170.2399994283478,
+        "y": 266.64466539061306,
+        "heading": 3.0094303648483027,
         "steps": 1031,
-        "energyUsed": 22.982991873674248,
-        "energyRemaining": 4.017008126325752,
-        "distanceTraveled": 727.6882027842826,
+        "energyUsed": 22.98299189900741,
+        "energyRemaining": 4.017008100992591,
+        "distanceTraveled": 727.6882019894714,
         "collisions": 0,
         "dwellTicks": 0
       },
@@ -362,13 +362,13 @@
         }
       ],
       "measurements": {
-        "x": 420.03627339062115,
-        "y": 230.66513373628553,
-        "heading": 2.9994863040475437,
+        "x": 420.03627452753204,
+        "y": 230.66513446879821,
+        "heading": 2.999486307234303,
         "steps": 465,
         "energyUsed": 18,
         "energyRemaining": 0,
-        "distanceTraveled": 472.0947147688667,
+        "distanceTraveled": 472.09471502090054,
         "collisions": 0,
         "dwellTicks": 0
       },
@@ -408,13 +408,13 @@
         }
       ],
       "measurements": {
-        "x": 330.89331524515626,
-        "y": 245.28784852330338,
-        "heading": 3.0094292121386044,
+        "x": 330.89331533521715,
+        "y": 245.28784786946213,
+        "heading": 3.009429208744855,
         "steps": 810,
         "energyUsed": 18,
         "energyRemaining": 0,
-        "distanceTraveled": 565.6215435086866,
+        "distanceTraveled": 565.6215442016793,
         "collisions": 0,
         "dwellTicks": 0
       },
@@ -425,5 +425,6 @@
         "elapsedSeconds": 13.5
       }
     }
-  ]
+  ],
+  "coreEngine": "navgenome-fixed-step-v3"
 }

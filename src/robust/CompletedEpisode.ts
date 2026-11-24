@@ -2,7 +2,11 @@ import type { EvaluationResult, RobotConfig, World } from '../core/types';
 import { energyRate } from '../core/Energy';
 import { calculateFitness } from '../evolution/Fitness';
 
-export const ENGINE_VERSION = 'navgenome-fixed-step-v2';
+export const ENGINE_VERSION = 'navgenome-fixed-step-v3';
+export type RecordedEngine = typeof ENGINE_VERSION | 'navgenome-fixed-step-v2';
+export function isRecordedEngine(value: unknown): value is RecordedEngine {
+  return value === ENGINE_VERSION || value === 'navgenome-fixed-step-v2';
+}
 
 function number(value: unknown, label: string, max: number, integer = false): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > max || (integer && !Number.isInteger(value))) {

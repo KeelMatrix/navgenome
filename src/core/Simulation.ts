@@ -3,7 +3,7 @@ import { energyRate } from './Energy';
 import { clamp, integratePhysics } from './Physics';
 import { senseLidar } from '../sensors/LidarSensor';
 import { senseGoal } from '../sensors/GoalSensor';
-import type { EvaluationResult, RobotConfig, RobotController, RobotObservation, RobotState, Vec2, World } from './types';
+import type { EvaluationResult, RobotAction, RobotConfig, RobotController, RobotObservation, RobotState, Vec2, World } from './types';
 
 /** A staged episode advertises one sensor target and evaluates one post-physics sample per tick. */
 export interface EpisodeObjectives {
@@ -46,7 +46,7 @@ export class Simulation {
     return { lidar: senseLidar(this.world, this.state, this.config), ...senseGoal(this.world, this.state, this.config, this.target), linearVelocity: clamp(this.state.linearVelocity / this.config.maxWheelSpeed, -1, 1), angularVelocity: clamp(this.state.angularVelocity / this.config.maxAngularSpeed, -1, 1) };
   }
 
-  step(): void {
+  step(): RobotAction | undefined {
     if (this.state.done) return;
     // Observations contain no geometry or mutable references to simulation state.
     const action = this.controller.act(this.observation);
@@ -77,6 +77,7 @@ export class Simulation {
       this.trail.push({ x: this.state.x, y: this.state.y });
       if (this.trail.length > 400) this.trail.shift();
     }
+    return action;
   }
 
   result(): EvaluationResult {

@@ -18,12 +18,17 @@ export function integratePhysics(state: RobotState, action: RobotAction, world: 
   // sample is less than half its radius, including at large configured speeds.
   const subdivisions = Math.max(1, Math.ceil(Math.abs(velocity * config.fixedDt) / (config.radius * 0.4)), Math.ceil(Math.abs(angular * config.fixedDt) / 0.12));
   const dt = config.fixedDt / subdivisions;
+  // Half-angle form of the circular arc. Subtracting nearly equal sine/cosine
+  // values and dividing by a tiny yaw rate amplified runtime rounding errors.
+  const halfTurn = angular * dt / 2;
+  const chord = velocity * dt * (halfTurn === 0 ? 1 : Math.sin(halfTurn) / halfTurn);
   let blocked = false;
   let distance = 0;
   for (let part = 0; part < subdivisions; part++) {
     const heading = state.heading + angular * dt;
-    const dx = Math.abs(angular) > 1e-10 ? velocity / angular * (Math.sin(heading) - Math.sin(state.heading)) : velocity * dt * Math.cos(state.heading);
-    const dy = Math.abs(angular) > 1e-10 ? velocity / angular * (Math.cos(state.heading) - Math.cos(heading)) : velocity * dt * Math.sin(state.heading);
+    const midpoint = state.heading + halfTurn;
+    const dx = chord * Math.cos(midpoint);
+    const dy = chord * Math.sin(midpoint);
     const next = { x: state.x + dx, y: state.y + dy };
     if (!collides(world, next, config.radius)) {
       state.x = next.x;

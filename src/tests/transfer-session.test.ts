@@ -119,7 +119,7 @@ describe('incremental transfer comparisons', () => {
     const partial = session.report();
     expect(partial.format).toBe('navgenome-transfer-comparison');
     expect(partial.version).toBe(2);
-    expect(partial.engine).toBe('navgenome-fixed-step-v2');
+    expect(partial.engine).toBe('navgenome-fixed-step-v3');
     expect(partial.complete).toBe(false);
     expect(partial.steps).toBe(10);
     for (const result of partial.results) {

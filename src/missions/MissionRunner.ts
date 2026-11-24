@@ -3,10 +3,11 @@ import { genomeSize } from '../controllers/NeuralNetwork';
 import { ReactiveController } from '../controllers/ReactiveController';
 import { canonicalScientificJson as canonical } from '../core/CanonicalJson';
 import { Simulation } from '../core/Simulation';
-import type { NetworkArchitecture, RobotAction, RobotConfig, RobotSnapshot } from '../core/types';
+import type { NetworkArchitecture, RobotAction, RobotConfig, RobotObservation, RobotSnapshot, RobotState } from '../core/types';
 import { parseController, validateRobot, type ControllerFile } from '../experiments/ExperimentStorage';
+import { validateTrainingArtifact, type TrainingArtifact } from '../missionTraining/TrainingArtifact';
 import { deriveDesign, validateBlueprint, type Blueprint } from '../garage/Blueprint';
-import { ENGINE_VERSION } from '../robust/CompletedEpisode';
+import { ENGINE_VERSION, type RecordedEngine } from '../robust/CompletedEpisode';
 import { immutableCopy } from '../robust/Evaluation';
 import { MissionObjectives, type MissionEvent } from './MissionObjectives';
 import { checkMissionClearance, validateMissionPlan, type MissionPlan } from './Plan';
@@ -14,7 +15,7 @@ import { checkMissionClearance, validateMissionPlan, type MissionPlan } from './
 export type { MissionEvent, MissionProgress } from './MissionObjectives';
 export type MissionController =
   | { kind: 'reactive' | 'manual'; policySeed: number }
-  | { kind: 'neural'; policySeed: number; architecture: NetworkArchitecture; genome: number[]; trainedRobot: RobotConfig };
+  | { kind: 'neural'; policySeed: number; architecture: NetworkArchitecture; genome: number[]; trainedRobot: RobotConfig; training?: TrainingArtifact };
 export interface FrozenDeployment {
   plan: MissionPlan;
   blueprint: Blueprint;
@@ -36,7 +37,7 @@ export interface MissionReport {
   format: 'navgenome-mission-attempt';
   version: 1;
   engineVersion: 1;
-  coreEngine: typeof ENGINE_VERSION;
+  coreEngine: RecordedEngine;
   deployment: FrozenDeployment;
   status: TerminalStatus;
   reason: MissionReason;
@@ -62,7 +63,13 @@ function validatePolicy(policy: MissionController, robot: RobotConfig): MissionC
   const { inputs, hidden, outputs } = policy.architecture;
   if (!Number.isInteger(hidden) || hidden < 2 || hidden > 64 || outputs !== 2 || !Array.isArray(policy.genome)
     || policy.genome.length !== genomeSize(policy.architecture) || !policy.genome.every(weight => Number.isFinite(weight) && Math.abs(weight) <= 10)) throw new Error('Invalid mission controller architecture or genome.');
-  return { kind: 'neural', policySeed: policy.policySeed, architecture: { inputs, hidden, outputs }, genome: [...policy.genome], trainedRobot };
+  const training = policy.training === undefined ? undefined : validateTrainingArtifact(policy.training);
+  if (training && (canonical(training.plan.robot) !== canonical(trainedRobot) || canonical(training.plan.architecture) !== canonical(policy.architecture)
+    || training.plan.settings.policySeed !== policy.policySeed || canonical(training.champion.genome) !== canonical(policy.genome))) {
+    throw new Error('Mission training provenance differs from the selected genome, architecture, policy seed or trained robot.');
+  }
+  return { kind: 'neural', policySeed: policy.policySeed, architecture: { inputs, hidden, outputs }, genome: [...policy.genome], trainedRobot,
+    ...(training ? { training } : {}) };
 }
 
 // Only factory-produced, deeply frozen plans can bypass repeat preflight on deployment.
@@ -123,6 +130,19 @@ export function summarizeMission(deployment: FrozenDeployment, status: TerminalS
 
 const coast: RobotAction = Object.freeze({ leftWheel: 0, rightWheel: 0 });
 
+export interface MissionTick {
+  tick: number;
+  stage: number;
+  dwellBefore: number;
+  observation: RobotObservation;
+  action: RobotAction;
+  post: RobotState;
+  stageAfter: number;
+  dwellAfter: number;
+  cargoAfter: string | null;
+  events: MissionEvent[];
+}
+
 export class MissionRunner {
   readonly deployment: FrozenDeployment;
   private readonly objectives: MissionObjectives;
@@ -131,7 +151,7 @@ export class MissionRunner {
   private manualAction: RobotAction = coast;
   private departure: 'cancelled' | 'interrupted' | null = null;
 
-  constructor(input: FrozenDeployment) {
+  constructor(input: FrozenDeployment, private readonly observeTick?: (sample: MissionTick) => void) {
     this.deployment = validateDeployment(input);
     const { plan, robot, controller } = this.deployment;
     this.objectives = new MissionObjectives(plan.objectives);
@@ -159,7 +179,22 @@ export class MissionRunner {
       if (![manualAction.leftWheel, manualAction.rightWheel].every(wheel => Number.isFinite(wheel) && Math.abs(wheel) <= 1)) throw new Error('Practice wheels must be in [-1, 1].');
     }
     this.manualAction = manualAction ?? coast;
-    for (let tick = 0; tick < ticks && !this.simulation.state.done; tick++) this.simulation.step();
+    for (let tick = 0; tick < ticks && !this.simulation.state.done; tick++) {
+      if (this.observeTick) this.stepObserved(this.observeTick);
+      else this.simulation.step();
+    }
+  }
+
+  private stepObserved(observe: (sample: MissionTick) => void): void {
+    const before = this.progress;
+    const input = this.simulation.observation;
+    const observation = { ...input, lidar: [...input.lidar] };
+    const action = this.simulation.step()!;
+    const post = { ...this.simulation.state };
+    const after = this.progress;
+    observe({ tick: post.steps, stage: before.index, dwellBefore: before.dwellTicks,
+      observation, action: { ...action }, post, stageAfter: after.index, dwellAfter: after.dwellTicks,
+      cargoAfter: after.cargo, events: after.events.slice(before.events.length) });
   }
 
   finish(): MissionReport {

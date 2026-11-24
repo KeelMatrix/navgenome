@@ -1,0 +1,753 @@
+{
+  "revision": "5a8f6bf1dcbce89f52d1f1df81fba2bfe7707d26",
+  "windows": "10.0.19045 x64",
+  "node": "v26.7.0",
+  "v8": "14.6.202.34-node.28",
+  "chromium": "159.0.8154.6",
+  "playwright": "1.65.1",
+  "coreEngine": "navgenome-fixed-step-v2",
+  "absoluteAllowance": 1e-7,
+  "cases": [
+    {
+      "assignment": "supply-run",
+      "reference": {
+        "format": "navgenome-mission-attempt",
+        "version": 1,
+        "engineVersion": 1,
+        "coreEngine": "navgenome-fixed-step-v2",
+        "deployment": {
+          "plan": {
+            "version": 1,
+            "scoringVersion": 1,
+            "id": "supply-run",
+            "scenarioId": "rescue-atlas-v1/supply-run",
+            "title": "Supply Run",
+            "briefing": "Collect the medical kit at the depot, then carry it to the field hospital. Your robot can carry one package.",
+            "designTip": "Pocket Navigator has the charge for both legs and a short wheelbase for the turn out of the depot.",
+            "recommended": {
+              "format": "navgenome-blueprint",
+              "version": 1,
+              "id": "pocket-navigator",
+              "name": "Pocket Navigator",
+              "chassis": "compact",
+              "wheelbase": 14,
+              "motor": "balanced",
+              "rays": 9,
+              "range": 150,
+              "fov": 180,
+              "battery": "standard",
+              "finish": "amber"
+            },
+            "constraints": {
+              "maxDesignCost": 100
+            },
+            "generatorVersion": "rescue-atlas-v1",
+            "seed": null,
+            "maxSteps": 1100,
+            "energyLimit": null,
+            "objectives": [
+              {
+                "id": "pickup",
+                "label": "Collect the medical kit",
+                "kind": "pickup",
+                "region": {
+                  "x": 310,
+                  "y": 166,
+                  "radius": 25
+                },
+                "dwellTicks": 1,
+                "maxSpeed": null,
+                "packageId": "medical-kit",
+                "dependsOn": null
+              },
+              {
+                "id": "deliver",
+                "label": "Deliver to the field hospital",
+                "kind": "deliver",
+                "region": {
+                  "x": 590,
+                  "y": 292,
+                  "radius": 25
+                },
+                "dwellTicks": 1,
+                "maxSpeed": null,
+                "packageId": "medical-kit",
+                "dependsOn": "pickup"
+              }
+            ],
+            "world": {
+              "id": "rescue-atlas-v1/supply-run",
+              "name": "Supply Run",
+              "description": "Collect the medical kit at the depot, then carry it to the field hospital. Your robot can carry one package.",
+              "width": 760,
+              "height": 440,
+              "spawn": {
+                "x": 100,
+                "y": 240,
+                "heading": 0
+              },
+              "goal": {
+                "x": 310,
+                "y": 166,
+                "radius": 25
+              },
+              "obstacles": [
+                {
+                  "kind": "circle",
+                  "x": 462,
+                  "y": 95,
+                  "radius": 32
+                },
+                {
+                  "kind": "circle",
+                  "x": 275,
+                  "y": 369,
+                  "radius": 21
+                }
+              ],
+              "checkpoints": []
+            }
+          },
+          "blueprint": {
+            "format": "navgenome-blueprint",
+            "version": 1,
+            "id": "pocket-navigator",
+            "name": "Pocket Navigator",
+            "chassis": "compact",
+            "wheelbase": 14,
+            "motor": "balanced",
+            "rays": 9,
+            "range": 150,
+            "fov": 180,
+            "battery": "standard",
+            "finish": "amber"
+          },
+          "robot": {
+            "radius": 9,
+            "wheelbase": 14,
+            "maxWheelSpeed": 80,
+            "maxAngularSpeed": 5,
+            "lidarCount": 9,
+            "lidarRange": 150,
+            "lidarFov": 3.141592653589793,
+            "goalSensing": true,
+            "fixedDt": 0.016666666666666666,
+            "maxSteps": 1500,
+            "batteryCapacity": 42
+          },
+          "controller": {
+            "kind": "reactive",
+            "policySeed": 0
+          },
+          "mode": "autonomous"
+        },
+        "status": "completed",
+        "reason": "objectives",
+        "events": [
+          {
+            "tick": 187,
+            "kind": "pickup",
+            "objectiveId": "pickup"
+          },
+          {
+            "tick": 473,
+            "kind": "deliver",
+            "objectiveId": "deliver"
+          },
+          {
+            "tick": 473,
+            "kind": "complete",
+            "objectiveId": null
+          }
+        ],
+        "actions": [],
+        "measurements": {
+          "x": 567.3977877368493,
+          "y": 282.90227381822166,
+          "heading": 0.38267248382980945,
+          "steps": 473,
+          "energyUsed": 15.06211873413137,
+          "energyRemaining": 26.93788126586863,
+          "distanceTraveled": 499.62101758950735,
+          "collisions": 0,
+          "dwellTicks": 0
+        },
+        "summary": {
+          "completedObjectives": 2,
+          "totalObjectives": 2,
+          "score": 1235,
+          "elapsedSeconds": 7.883333333333333
+        }
+      },
+      "chromiumMeasurements": {
+        "x": 567.3977699480984,
+        "y": 282.9022615876518,
+        "heading": 0.38267269029167217,
+        "steps": 473,
+        "energyUsed": 15.06211873880812,
+        "energyRemaining": 26.93788126119188,
+        "distanceTraveled": 499.6209974357473,
+        "collisions": 0,
+        "dwellTicks": 0
+      },
+      "chromiumEvents": [
+        {
+          "tick": 187,
+          "kind": "pickup",
+          "objectiveId": "pickup"
+        },
+        {
+          "tick": 473,
+          "kind": "deliver",
+          "objectiveId": "deliver"
+        },
+        {
+          "tick": 473,
+          "kind": "complete",
+          "objectiveId": null
+        }
+      ],
+      "chromiumStatus": "completed",
+      "chromiumReason": "objectives",
+      "firstDifferent": {
+        "tick": 5,
+        "field": "post.linearVelocity",
+        "node": 57.027076281393455,
+        "chromium": 57.0270762813934,
+        "delta": 5.684341886080802e-14
+      },
+      "firstOutside": {
+        "tick": 104,
+        "field": "post.linearVelocity",
+        "node": 63.999990126955616,
+        "chromium": 63.99999025523779,
+        "delta": 1.2828217421656518e-7
+      },
+      "firstOutsideByPhase": {
+        "post": {
+          "tick": 104,
+          "field": "post.linearVelocity",
+          "node": 63.999990126955616,
+          "chromium": 63.99999025523779,
+          "delta": 1.2828217421656518e-7
+        },
+        "observation": {
+          "tick": 140,
+          "field": "observation.linearVelocity",
+          "node": 0.8000000397073249,
+          "chromium": 0.7999998431377976,
+          "delta": 1.9656952732205468e-7
+        },
+        "action": {
+          "tick": 409,
+          "field": "action.1",
+          "node": 0.7999998730460997,
+          "chromium": 0.8000000005579694,
+          "delta": 1.2751186972970174e-7
+        }
+      },
+      "alignedSample": {
+        "previousNode": {
+          "tick": 103,
+          "stage": 0,
+          "observation": {
+            "lidar": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "goalDistance": 0.13165163518091644,
+            "goalBearing": -9.946689674067533e-8,
+            "linearVelocity": 0.7999998405629072,
+            "angularVelocity": -5.714913619669915e-7
+          },
+          "action": [
+            0.8000000787777823,
+            0.7999996411234367
+          ],
+          "post": {
+            "x": 202.3840464489629,
+            "y": 205.2410240063371,
+            "heading": -0.3496563976141509,
+            "linearVelocity": 63.999988795133284,
+            "angularVelocity": -0.00000250088197516009,
+            "distanceTraveled": 108.29988184926503,
+            "energyRemaining": 38.73017921322628
+          },
+          "stageAfter": 0
+        },
+        "previousChromium": {
+          "tick": 103,
+          "stage": 0,
+          "observation": {
+            "lidar": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "goalDistance": 0.13165163517934542,
+            "goalBearing": -9.946552726450849e-8,
+            "linearVelocity": 0.7999998406241559,
+            "angularVelocity": -5.714661901785283e-7
+          },
+          "action": [
+            0.8000000787766977,
+            0.7999996411283776
+          ],
+          "post": {
+            "x": 202.38404644854742,
+            "y": 205.24102400181812,
+            "heading": -0.3496563976000111,
+            "linearVelocity": 63.999988781820306,
+            "angularVelocity": -0.000002500847543274176,
+            "distanceTraveled": 108.29988185042286,
+            "energyRemaining": 38.73017921322501
+          },
+          "stageAfter": 0
+        },
+        "node": {
+          "tick": 104,
+          "stage": 0,
+          "observation": {
+            "lidar": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "goalDistance": 0.1304370020104383,
+            "goalBearing": -8.706678819543352e-8,
+            "linearVelocity": 0.799999859939166,
+            "angularVelocity": -5.00176395032018e-7
+          },
+          "action": [
+            0.8000000689568962,
+            0.7999996858630283
+          ],
+          "post": {
+            "x": 203.3861694643711,
+            "y": 204.87561069414753,
+            "heading": -0.3496564340992805,
+            "linearVelocity": 63.999990126955616,
+            "angularVelocity": -0.0000021891078166699377,
+            "distanceTraveled": 109.36654835138096,
+            "energyRemaining": 38.698129216495346
+          },
+          "stageAfter": 0
+        },
+        "chromium": {
+          "tick": 104,
+          "stage": 0,
+          "observation": {
+            "lidar": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "goalDistance": 0.13043700200911992,
+            "goalBearing": -8.705909605927591e-8,
+            "linearVelocity": 0.7999998597727538,
+            "angularVelocity": -5.001695086548353e-7
+          },
+          "action": [
+            0.8000000689508041,
+            0.7999996858907815
+          ],
+          "post": {
+            "x": 203.38616946607064,
+            "y": 204.87561068918774,
+            "heading": -0.3496564340819184,
+            "linearVelocity": 63.99999025523779,
+            "angularVelocity": -0.000002188914415057752,
+            "distanceTraveled": 109.36654835467682,
+            "energyRemaining": 38.69812921649378
+          },
+          "stageAfter": 0
+        }
+      },
+      "terminalMaxDifference": 0.000020153760033281287
+    },
+    {
+      "assignment": "power-outage",
+      "reference": {
+        "format": "navgenome-mission-attempt",
+        "version": 1,
+        "engineVersion": 1,
+        "coreEngine": "navgenome-fixed-step-v2",
+        "deployment": {
+          "plan": {
+            "version": 1,
+            "scoringVersion": 1,
+            "id": "power-outage",
+            "scenarioId": "rescue-atlas-v1/power-outage",
+            "title": "Power Outage",
+            "briefing": "Activate the emergency relay, then return to the charging bay. The depot can issue at most 27 EU for the whole trip.",
+            "designTip": "Longhaul Rover’s eco motor and modest scanner conserve charge. The light battery carries only 18 EU.",
+            "recommended": {
+              "format": "navgenome-blueprint",
+              "version": 1,
+              "id": "longhaul-rover",
+              "name": "Longhaul Rover",
+              "chassis": "wide",
+              "wheelbase": 24,
+              "motor": "eco",
+              "rays": 5,
+              "range": 90,
+              "fov": 90,
+              "battery": "extended",
+              "finish": "indigo"
+            },
+            "constraints": {
+              "maxDesignCost": 100
+            },
+            "generatorVersion": "rescue-atlas-v1",
+            "seed": null,
+            "maxSteps": 1900,
+            "energyLimit": 27,
+            "objectives": [
+              {
+                "id": "relay",
+                "label": "Activate the emergency relay",
+                "kind": "reach",
+                "region": {
+                  "x": 530,
+                  "y": 205,
+                  "radius": 24
+                },
+                "dwellTicks": 1,
+                "maxSpeed": null,
+                "packageId": null,
+                "dependsOn": null
+              },
+              {
+                "id": "bay",
+                "label": "Return to the charging bay",
+                "kind": "reach",
+                "region": {
+                  "x": 145,
+                  "y": 270,
+                  "radius": 26
+                },
+                "dwellTicks": 1,
+                "maxSpeed": null,
+                "packageId": null,
+                "dependsOn": "relay"
+              }
+            ],
+            "world": {
+              "id": "rescue-atlas-v1/power-outage",
+              "name": "Power Outage",
+              "description": "Activate the emergency relay, then return to the charging bay. The depot can issue at most 27 EU for the whole trip.",
+              "width": 775,
+              "height": 455,
+              "spawn": {
+                "x": 135,
+                "y": 210,
+                "heading": 0
+              },
+              "goal": {
+                "x": 530,
+                "y": 205,
+                "radius": 24
+              },
+              "obstacles": [
+                {
+                  "kind": "circle",
+                  "x": 350,
+                  "y": 80,
+                  "radius": 29
+                },
+                {
+                  "kind": "circle",
+                  "x": 440,
+                  "y": 365,
+                  "radius": 33
+                }
+              ],
+              "checkpoints": []
+            }
+          },
+          "blueprint": {
+            "format": "navgenome-blueprint",
+            "version": 1,
+            "id": "longhaul-rover",
+            "name": "Longhaul Rover",
+            "chassis": "wide",
+            "wheelbase": 24,
+            "motor": "eco",
+            "rays": 5,
+            "range": 90,
+            "fov": 90,
+            "battery": "extended",
+            "finish": "indigo"
+          },
+          "robot": {
+            "radius": 17,
+            "wheelbase": 24,
+            "maxWheelSpeed": 55,
+            "maxAngularSpeed": 3,
+            "lidarCount": 5,
+            "lidarRange": 90,
+            "lidarFov": 1.5707963267948966,
+            "goalSensing": true,
+            "fixedDt": 0.016666666666666666,
+            "maxSteps": 1500,
+            "batteryCapacity": 80
+          },
+          "controller": {
+            "kind": "reactive",
+            "policySeed": 0
+          },
+          "mode": "autonomous"
+        },
+        "status": "completed",
+        "reason": "objectives",
+        "events": [
+          {
+            "tick": 507,
+            "kind": "reach",
+            "objectiveId": "relay"
+          },
+          {
+            "tick": 1031,
+            "kind": "reach",
+            "objectiveId": "bay"
+          },
+          {
+            "tick": 1031,
+            "kind": "complete",
+            "objectiveId": null
+          }
+        ],
+        "actions": [],
+        "measurements": {
+          "x": 170.23999814998749,
+          "y": 266.64466839578256,
+          "heading": 3.0094304630978606,
+          "steps": 1031,
+          "energyUsed": 22.982991873674248,
+          "energyRemaining": 4.017008126325752,
+          "distanceTraveled": 727.6882027842826,
+          "collisions": 0,
+          "dwellTicks": 0
+        },
+        "summary": {
+          "completedObjectives": 2,
+          "totalObjectives": 2,
+          "score": 1125,
+          "elapsedSeconds": 17.183333333333334
+        }
+      },
+      "chromiumMeasurements": {
+        "x": 170.23999508710043,
+        "y": 266.6446652422581,
+        "heading": 3.0094303538036478,
+        "steps": 1031,
+        "energyUsed": 22.9829918802061,
+        "energyRemaining": 4.0170081197939,
+        "distanceTraveled": 727.6882054048831,
+        "collisions": 0,
+        "dwellTicks": 0
+      },
+      "chromiumEvents": [
+        {
+          "tick": 507,
+          "kind": "reach",
+          "objectiveId": "relay"
+        },
+        {
+          "tick": 1031,
+          "kind": "reach",
+          "objectiveId": "bay"
+        },
+        {
+          "tick": 1031,
+          "kind": "complete",
+          "objectiveId": null
+        }
+      ],
+      "chromiumStatus": "completed",
+      "chromiumReason": "objectives",
+      "firstDifferent": {
+        "tick": 524,
+        "field": "post.linearVelocity",
+        "node": 13.418602127017603,
+        "chromium": 13.418602127017582,
+        "delta": 2.1316282072803006e-14
+      },
+      "firstOutside": {
+        "tick": 802,
+        "field": "post.linearVelocity",
+        "node": 43.99995832278918,
+        "chromium": 43.999958484483265,
+        "delta": 1.6169408212363123e-7
+      },
+      "firstOutsideByPhase": {
+        "post": {
+          "tick": 802,
+          "field": "post.linearVelocity",
+          "node": 43.99995832278918,
+          "chromium": 43.999958484483265,
+          "delta": 1.6169408212363123e-7
+        },
+        "observation": {
+          "tick": 881,
+          "field": "observation.linearVelocity",
+          "node": 0.7999999027067397,
+          "chromium": 0.8000000648163074,
+          "delta": 1.6210956765849716e-7
+        }
+      },
+      "alignedSample": {
+        "previousNode": {
+          "tick": 801,
+          "stage": 1,
+          "observation": {
+            "lidar": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "goalDistance": 0.2168281321754599,
+            "goalBearing": 5.651852103576185e-7,
+            "linearVelocity": 0.7999991612734586,
+            "angularVelocity": 0.000001999277945863298
+          },
+          "action": [
+            0.7999979608117611,
+            0.8000004476266867
+          ],
+          "post": {
+            "x": 337.4357520686978,
+            "y": 244.41810562238567,
+            "heading": 3.009428544144802,
+            "linearVelocity": 43.99995613842547,
+            "angularVelocity": 0.000005698950870917467,
+            "distanceTraveled": 559.0215486371939,
+            "energyRemaining": 9.182424498150331
+          },
+          "stageAfter": 1
+        },
+        "previousChromium": {
+          "tick": 801,
+          "stage": 1,
+          "observation": {
+            "lidar": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "goalDistance": 0.2168281321750498,
+            "goalBearing": 5.651859765179017e-7,
+            "linearVelocity": 0.7999991607034737,
+            "angularVelocity": 0.0000019992828415027475
+          },
+          "action": [
+            0.7999979608089969,
+            0.8000004476272935
+          ],
+          "post": {
+            "x": 337.43575206840194,
+            "y": 244.41810562393871,
+            "heading": 3.009428544149557,
+            "linearVelocity": 43.99995614618483,
+            "angularVelocity": 0.0000056989585962933615,
+            "distanceTraveled": 559.0215486376918,
+            "energyRemaining": 9.18242449815107
+          },
+          "stageAfter": 1
+        },
+        "node": {
+          "tick": 802,
+          "stage": 1,
+          "observation": {
+            "lidar": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "goalDistance": 0.21601213361148042,
+            "goalBearing": 5.370296324732184e-7,
+            "linearVelocity": 0.7999992025168267,
+            "angularVelocity": 0.0000018996502903058224
+          },
+          "action": [
+            0.7999980623970862,
+            0.8000004253274691
+          ],
+          "post": {
+            "x": 336.70881479789307,
+            "y": 244.51474393423422,
+            "heading": 3.009428634395615,
+            "linearVelocity": 43.99995832278918,
+            "angularVelocity": 0.0000054150487942550285,
+            "distanceTraveled": 559.754881275907,
+            "energyRemaining": 9.159966178679522
+          },
+          "stageAfter": 1
+        },
+        "chromium": {
+          "tick": 802,
+          "stage": 1,
+          "observation": {
+            "lidar": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "goalDistance": 0.21601213361092636,
+            "goalBearing": 5.370305790062916e-7,
+            "linearVelocity": 0.799999202657906,
+            "angularVelocity": 0.0000018996528654311205
+          },
+          "action": [
+            0.799998062393671,
+            0.8000004253282186
+          ],
+          "post": {
+            "x": 336.70881479490157,
+            "y": 244.5147439359603,
+            "heading": 3.00942863440053,
+            "linearVelocity": 43.999958484483265,
+            "angularVelocity": 0.000005415058338324267,
+            "distanceTraveled": 559.7548812790999,
+            "energyRemaining": 9.159966178680286
+          },
+          "stageAfter": 1
+        }
+      },
+      "terminalMaxDifference": 0.000003153524460230983
+    }
+  ]
+}

@@ -2,7 +2,7 @@ import { canonicalScientificJson as canonical } from '../core/CanonicalJson';
 import { SeededRandom } from '../core/Random';
 import type { EvaluationResult, World } from '../core/types';
 import { createBuiltinDefinition, createProceduralDefinition, instantiateEnvironment, parseEnvironmentDefinition } from '../environments/ProceduralCourse';
-import { ENGINE_VERSION, parseCompletedEpisode } from '../robust/CompletedEpisode';
+import { ENGINE_VERSION, isRecordedEngine, parseCompletedEpisode, type RecordedEngine } from '../robust/CompletedEpisode';
 import { parseController, type ControllerFile } from '../experiments/ExperimentStorage';
 import { immutableCopy, summarizeEvaluations } from '../robust/Evaluation';
 import type { BuiltinCourseId, Difficulty, EnvironmentInstance, EvaluationStatistics } from '../robust/types';
@@ -33,7 +33,7 @@ export interface BenchmarkRow {
 export interface BenchmarkReport {
   format: 'navgenome-benchmark';
   version: 2;
-  engine: typeof ENGINE;
+  engine: RecordedEngine;
   purpose: 'exploratory';
   plan: BenchmarkPlan;
   status: Exclude<BenchmarkStatus, 'running'> | 'incomplete';
@@ -214,8 +214,8 @@ async function integrity(payload: Omit<BenchmarkReport, 'integrity'>): Promise<s
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function createBenchmarkReport(plan: BenchmarkPlan, rows: BenchmarkRow[], status: BenchmarkReport['status']): Promise<BenchmarkReport> {
-  const payload = { format: 'navgenome-benchmark', version: 2, engine: ENGINE, purpose: 'exploratory', plan, rows, status, summary: summarizeBenchmark(rows) } as const;
+export async function createBenchmarkReport(plan: BenchmarkPlan, rows: BenchmarkRow[], status: BenchmarkReport['status'], engine: RecordedEngine = ENGINE): Promise<BenchmarkReport> {
+  const payload = { format: 'navgenome-benchmark', version: 2, engine, purpose: 'exploratory', plan, rows, status, summary: summarizeBenchmark(rows) } as const;
   return { ...payload, integrity: await integrity(payload) };
 }
 
@@ -226,7 +226,7 @@ export async function parseBenchmarkReport(text: string): Promise<BenchmarkRepor
   const parsed: unknown = JSON.parse(text);
   validateShape(parsed);
   const source = record(parsed);
-  if (source.format !== 'navgenome-benchmark' || source.version !== 2 || source.engine !== ENGINE || source.purpose !== 'exploratory') {
+  if (source.format !== 'navgenome-benchmark' || source.version !== 2 || !isRecordedEngine(source.engine) || source.purpose !== 'exploratory') {
     throw new Error('Unsupported benchmark report version, engine, or purpose.');
   }
   const plan = parsePlan(source.plan);
@@ -247,7 +247,7 @@ export async function parseBenchmarkReport(text: string): Promise<BenchmarkRepor
       random: validateEpisode(results.random, plan, index),
     } };
   });
-  const report = await createBenchmarkReport(plan, rows, status);
+  const report = await createBenchmarkReport(plan, rows, status, source.engine);
   if (canonical(source.summary) !== canonical(report.summary)) throw new Error('Benchmark summary does not match raw outcomes.');
   if (source.integrity !== report.integrity || canonical(source) !== canonical(report)) {
     throw new Error('Benchmark integrity or schema mismatch.');

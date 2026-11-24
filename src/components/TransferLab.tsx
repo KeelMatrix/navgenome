@@ -191,7 +191,7 @@ export function TransferLab({ initialController, labRobot, designName, benchmark
   const referenceRoute = useMemo(() => session && showRoute ? createReferenceRoute(session.environment) : null, [session, showRoute]);
   const replayDiagnostic = useMemo(() => {
     if (!exactReplay) return null;
-    const recorded = { plan: exactReplay.plan, rows: [exactReplay.row] };
+    const recorded = { plan: exactReplay.plan, rows: [exactReplay.row], engine: exactReplay.engine };
     if (!complete || !session || replayInstance.current?.selection !== exactReplay || replayInstance.current.session !== session) {
       return diagnoseReplay(recorded);
     }

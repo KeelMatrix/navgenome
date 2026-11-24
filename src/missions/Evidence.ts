@@ -3,7 +3,7 @@ import { canonicalScientificJson as canonical } from '../core/CanonicalJson';
 import { energyRate } from '../core/Energy';
 import type { RobotAction } from '../core/types';
 import type { Blueprint } from '../garage/Blueprint';
-import { ENGINE_VERSION } from '../robust/CompletedEpisode';
+import { isRecordedEngine } from '../robust/CompletedEpisode';
 import {
   MissionRunner, missionStartingEnergy, summarizeMission, validateDeployment,
   type FrozenDeployment, type MissionReport,
@@ -87,7 +87,7 @@ function readActions(value: unknown, d: FrozenDeployment, steps: number): RobotA
 /** Structural consistency only. This never grants campaign credit or attests to execution. */
 export function validateMissionReport(value: unknown): MissionReport {
   const raw = object(value, ['format', 'version', 'engineVersion', 'coreEngine', 'deployment', 'measurements', 'events', 'actions', 'status', 'reason', 'summary']);
-  if (raw.format !== 'navgenome-mission-attempt' || raw.version !== 1 || raw.engineVersion !== 1 || raw.coreEngine !== ENGINE_VERSION) throw new Error('Unsupported mission attempt or engine version.');
+  if (raw.format !== 'navgenome-mission-attempt' || raw.version !== 1 || raw.engineVersion !== 1 || !isRecordedEngine(raw.coreEngine)) throw new Error('Unsupported mission attempt or engine version.');
   const deployment = validateDeployment(raw.deployment);
   const measurements = readMeasurements(raw.measurements, deployment);
   const { steps, energyRemaining, dwellTicks } = measurements;
@@ -105,7 +105,7 @@ export function validateMissionReport(value: unknown): MissionReport {
   if (status !== expectedStatus) throw new Error('Invalid attempt status.');
   const summary = summarizeMission(deployment, expectedStatus, events, measurements);
   if (canonical(raw.summary) !== canonical(summary)) throw new Error('The recorded summary disagrees with the raw mission evidence.');
-  return { format: raw.format, version: raw.version, engineVersion: raw.engineVersion, coreEngine: ENGINE_VERSION,
+  return { format: raw.format, version: raw.version, engineVersion: raw.engineVersion, coreEngine: raw.coreEngine,
     deployment, measurements, events, actions, status: expectedStatus, reason, summary };
 }
 

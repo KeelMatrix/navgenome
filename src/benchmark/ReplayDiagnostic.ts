@@ -1,7 +1,7 @@
 import { canonicalScientificJson as canonical } from '../core/CanonicalJson';
 import type { EvaluationResult } from '../core/types';
 import type { PolicyId } from '../transfer/TransferSession';
-import { POLICY_IDS, type BenchmarkPlan, type BenchmarkRow } from './Benchmark';
+import { ENGINE, POLICY_IDS, type BenchmarkPlan, type BenchmarkRow, type BenchmarkReport } from './Benchmark';
 
 export const BENCHMARK_ROUNDOFF_LIMIT = 1e-7;
 const MAX_DIFFERENCES = 8;
@@ -20,6 +20,7 @@ export interface ReplayDifference {
   allowance: number;
 }
 interface ReplayEvidence {
+  engine?: BenchmarkReport['engine'];
   plan: BenchmarkPlan;
   rows: readonly BenchmarkRow[];
 }
@@ -37,6 +38,7 @@ function withoutDifferences(comparison: Comparison, reason: string): ReplayDiagn
 }
 
 function incompatibility(recorded: ReplayEvidence, recomputed: ReplayEvidence): string | undefined {
+  if ((recorded.engine ?? ENGINE) !== (recomputed.engine ?? ENGINE)) return 'Recorded and recomputed physics engines differ.';
   const a = recorded.plan;
   const b = recomputed.plan;
   if (canonical(a.controller.robot) !== canonical(b.controller.robot)) return 'Robot, sensor or episode settings differ.';

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { BenchmarkPlan, BenchmarkReport, BenchmarkRow } from './Benchmark';
+import { ENGINE, type BenchmarkPlan, type BenchmarkReport, type BenchmarkRow } from './Benchmark';
 import type { BenchmarkMessage, BenchmarkRequest } from './BenchmarkWorker';
 
 export type EvidenceOrigin = 'local' | 'imported';
 export interface BenchmarkEvidence {
+  engine: BenchmarkReport['engine'];
   plan: BenchmarkPlan;
   rows: BenchmarkRow[];
   status: BenchmarkReport['status'] | 'running';
@@ -32,7 +33,7 @@ export function useBenchmark() {
     if (worker.current) return;
     setSelected(null);
     setError(null);
-    setEvidence({ plan, rows: [], status: 'running', origin: 'local' });
+    setEvidence({ plan, rows: [], status: 'running', origin: 'local', engine: ENGINE });
     const jobId = ++sequence.current;
     const fail = (message: string) => {
       if (jobId !== sequence.current) return;
@@ -48,7 +49,7 @@ export function useBenchmark() {
         if (worker.current !== current || data.jobId !== sequence.current) return;
         if (data.type === 'error') { fail(data.message); return; }
         if (data.type === 'complete') dispose();
-        setEvidence({ plan, rows: data.rows, status: data.type === 'complete' ? 'complete' : 'running', origin: 'local' });
+        setEvidence({ plan, rows: data.rows, status: data.type === 'complete' ? 'complete' : 'running', origin: 'local', engine: ENGINE });
       };
       current.onerror = event => {
         event.preventDefault();
@@ -71,7 +72,7 @@ export function useBenchmark() {
     if (worker.current) return false;
     setSelected(null);
     setError(null);
-    setEvidence({ plan: report.plan, rows: report.rows, status: report.status, origin, savedName });
+    setEvidence({ plan: report.plan, rows: report.rows, status: report.status, engine: report.engine, origin, savedName });
     return true;
   }
 

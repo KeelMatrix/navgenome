@@ -62,7 +62,7 @@ export function BenchmarkNotebook({ workspace }: { workspace: BenchmarkWorkspace
     if (!current || current.status === 'running') return;
     const { plan, rows, status, origin } = current;
     return act(async alive => {
-      const report = await createBenchmarkReport(plan, rows, status);
+      const report = await createBenchmarkReport(plan, rows, status, current.engine);
       await saveNotebook(localStorage, name, report, origin);
       if (!alive()) return;
       setName('');

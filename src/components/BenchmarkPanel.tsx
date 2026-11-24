@@ -5,7 +5,7 @@ import type { Difficulty } from '../robust/types';
 import {
   MAX_LAYOUTS, MAX_REPORT_BYTES, POLICY_IDS, createBenchmarkPlan, createBenchmarkReport,
   parseBenchmarkReport, summarizeBenchmark,
-  type BenchmarkPlan, type BenchmarkRow,
+  type BenchmarkPlan, type BenchmarkRow, type BenchmarkReport,
 } from '../benchmark/Benchmark';
 import type { BenchmarkWorkspace, EvidenceOrigin } from '../benchmark/useBenchmark';
 import { BenchmarkNotebook } from './BenchmarkNotebook';
@@ -23,6 +23,7 @@ const statusNames = {
 };
 
 export interface ReplaySelection {
+  engine: BenchmarkReport['engine'];
   plan: BenchmarkPlan;
   index: number;
   row: BenchmarkRow;
@@ -76,7 +77,7 @@ export function BenchmarkPanel({ controller, source, active, workspace, onReplay
     if (!results) return;
     try {
       const report = await createBenchmarkReport(results.plan, results.rows,
-        results.status === 'running' ? 'incomplete' : results.status);
+        results.status === 'running' ? 'incomplete' : results.status, results.engine);
       downloadJson(report, 'navgenome-benchmark-' + results.plan.masterSeed + '.json');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -103,7 +104,7 @@ export function BenchmarkPanel({ controller, source, active, workspace, onReplay
   function replay(index: number) {
     if (!results || running || !results.rows[index]) return;
     setSelected(index);
-    onReplay({ plan: results.plan, index, row: results.rows[index], origin: results.origin, savedName: results.savedName });
+    onReplay({ plan: results.plan, index, row: results.rows[index], engine: results.engine, origin: results.origin, savedName: results.savedName });
   }
 
   return <section hidden={!active} className="benchmark-panel" aria-labelledby="benchmark-heading">
