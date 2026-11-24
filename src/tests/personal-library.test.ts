@@ -36,6 +36,24 @@ function challenge(design?: Blueprint) {
 }
 
 describe('durable personal Garage', () => {
+  it('retries only the pending Academy result and selects its measured revision atomically', async () => {
+    const db = new MemoryStore(), lib = await shelf(db);
+    const measured = challenge(), other = challenge();
+    await lib.saveRobot(design);
+    db.quota = true;
+    await expect(lib.saveAcademy(measured)).rejects.toThrow(/quota/i);
+    expect(lib.data.selectedRobotId).toBe(design.id);
+    expect(parseLibrary(lib.export(true)).investigations).toHaveLength(1);
+    db.quota = false;
+    await expect(lib.saveAcademy(other)).rejects.toThrow(/pending/i);
+    const saved = await lib.saveAcademy(measured);
+    expect(lib.data.selectedRobotId).toBe(measured.reports[0].deployment.blueprint.id);
+    expect((await shelf(db)).outcome(saved)).toEqual(measured);
+    await lib.saveRobot(design);
+    expect(await lib.saveAcademy(measured)).toBe(saved);
+    expect(lib.data.selectedRobotId).toBe(design.id);
+    expect(lib.data.investigations).toHaveLength(1);
+  });
   it('adopts an exported investigation atomically as imported evidence with zero earned milestones', async () => {
     const db = new MemoryStore(), lib = await shelf(db);
     const incoming = JSON.parse(JSON.stringify(challenge()));

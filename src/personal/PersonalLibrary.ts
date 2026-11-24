@@ -11,7 +11,7 @@ import { checkedBookmark, checkItemSize, displayName, emptyData, freezeTree, inv
 export * from './LibraryData';
 
 interface View { data: LibraryData; ready: boolean; saving: boolean; pending: boolean; warning: string | null }
-interface Pending { data: LibraryData; json: string }
+interface Pending { data: LibraryData; json: string; academy?: { source: LiveAcademyOutcome; id: string } }
 export interface ImportPreview { data: LibraryData; conflicts: string[]; revision: number }
 type RobotLink = {robotId:string;revision:number};
 const message = (e:unknown) => e instanceof Error ? e.message : String(e);
@@ -45,6 +45,15 @@ function pin(data:LibraryData, name:string, value:MissionReport, origin:Origin, 
   const used = id ?? newId();
   data.attempts.push({id:used,name:title,origin,recordedOrigin:origin,workflow,report,...designLink(data,report.deployment.blueprint,false)});
   return used;
+}
+
+function selectMeasuredRobot(data:LibraryData, attemptId:string) {
+  const run = data.attempts.find(a => a.id === attemptId)!;
+  const i = data.robots.findIndex(r => r.id === run.robotId);
+  const robot = data.robots[i];
+  if (robot.archived) return;
+  data.robots[i] = {...robot, blueprint:run.report.deployment.blueprint, currentRevision:run.revision};
+  data.selectedRobotId = robot.id;
 }
 
 export class PersonalLibrary {
@@ -110,12 +119,13 @@ export class PersonalLibrary {
     if (!this.view.ready || this.view.saving) throw new Error('Wait for the current Garage operation.');
     if (this.unsaved) throw new Error('Recover or export the pending Garage changes before making another save.');
   }
-  private async change<T>(operation:(data:LibraryData)=>T):Promise<T> {
+  private async change<T>(operation:(data:LibraryData)=>T, source?:LiveAcademyOutcome):Promise<T> {
     this.writable();
     const data = editableCopy(this.data);
     const result = operation(data);
     const json = serializeLibrary(data);
-    await this.commit({data:freezeTree(data),json});
+    const academy = source && typeof result === 'string' ? { source, id:result } : undefined;
+    await this.commit({data:freezeTree(data),json,academy});
     return result;
   }
   async retry():Promise<void> {
@@ -191,15 +201,7 @@ export class PersonalLibrary {
       const id = pin(data,name,report,'local','mission',attemptId);
       // A new debrief save adopts the flown revision. Repeated save events
       // must leave any subsequent design edits or archive operations intact.
-      if (!alreadySaved) {
-        const attempt = data.attempts.find(a => a.id === id)!;
-        const i = data.robots.findIndex(r => r.id === attempt.robotId);
-        const robot = data.robots[i];
-        if (!robot.archived) {
-          data.robots[i] = {...robot,blueprint:attempt.report.deployment.blueprint,currentRevision:attempt.revision};
-          data.selectedRobotId = robot.id;
-        }
-      }
+      if (!alreadySaved) selectMeasuredRobot(data,id);
       return id;
     });
   }
@@ -222,14 +224,19 @@ export class PersonalLibrary {
       data.attempts = data.attempts.filter(r => r.id !== id);
     });
   }
-  saveAcademy(value:LiveAcademyOutcome) {
-    if (!isLiveAcademyOutcome(value)) return Promise.reject(new Error('Only a finished local Academy experiment can record progress.'));
-    return this.storeInvestigation(value, 'local');
+  async saveAcademy(value:LiveAcademyOutcome) {
+    if (!isLiveAcademyOutcome(value)) throw new Error('Only a finished local Academy experiment can record progress.');
+    const previous = this.unsaved?.academy;
+    if (previous?.source === value) {
+      await this.retry();
+      return previous.id;
+    }
+    return this.storeInvestigation(value, 'local', value);
   }
   importAcademy(value:unknown) {
     return this.storeInvestigation(value, 'imported');
   }
-  private storeInvestigation(value:unknown, origin:'local'|'imported') {
+  private storeInvestigation(value:unknown, origin:'local'|'imported', source?:LiveAcademyOutcome) {
     return this.change(data => {
       const outcome = validateAcademyOutcome(value);
       const {activity,rulesVersion,labels,mutationSeed,reports} = outcome;
@@ -239,8 +246,9 @@ export class PersonalLibrary {
       if (existing) return existing.id;
       const id = newId();
       data.investigations.push({id,activity,rulesVersion,labels:[...labels],attemptIds,mutationSeed,origin,recordedOrigin:origin,earned:origin === 'local' && academyEarned(outcome)});
+      if (origin === 'local') selectMeasuredRobot(data,attemptIds[attemptIds.length - 1]);
       return id;
-    });
+    },source);
   }
   outcome(id:string) {
     const row = this.data.investigations.find(r => r.id === validId(id));
