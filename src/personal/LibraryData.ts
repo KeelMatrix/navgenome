@@ -16,7 +16,7 @@ export interface RobotCard {
 }
 interface Linked extends Provenance { id: string; name: string; robotId: string; revision: number }
 export interface SavedController extends Linked { artifact: TrainingArtifact }
-export interface SavedAttempt extends Linked { report: MissionReport; workflow: Workflow }
+export interface SavedAttempt extends Linked { report: MissionReport; workflow: Workflow; bookmarkTick?: number }
 export interface Investigation extends Provenance {
   id: string; activity: ActivityId; rulesVersion: 1; labels: string[]; attemptIds: string[]; mutationSeed: number | null; earned: boolean;
 }
@@ -33,6 +33,12 @@ export function freezeTree<T>(value: T): T {
 }
 export function physicalIdentity(blueprint: Blueprint): string { return canonical(deriveDesign(blueprint).robot); }
 export const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
+export function checkedBookmark(value:unknown, report:MissionReport): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > report.measurements.steps) {
+    throw new Error('Choose a diagnostic tick inside the recorded flight.');
+  }
+  return value;
+}
 export const encodedBytes = (raw: string) => new TextEncoder().encode(raw).byteLength;
 function bad(part: string): never { throw new Error('Invalid personal Garage ' + part + '.'); }
 function fields(value: unknown, keys: string): Record<string, unknown> {
@@ -153,7 +159,8 @@ export function parseLibrary(raw: string): LibraryData {
   });
   unique(controllers,'controller');
   const attempts = attemptRows.map((value): SavedAttempt => {
-    const r = fields(value,'id name robotId revision origin recordedOrigin report training workflow');
+    const bookmarked = typeof value === 'object' && value !== null && Object.hasOwn(value,'bookmarkTick');
+    const r = fields(value,'id name robotId revision origin recordedOrigin report training workflow' + (bookmarked ? ' bookmarkTick' : ''));
     if (r.workflow !== 'mission' && r.workflow !== 'pin' && r.workflow !== 'academy') return bad('attempt workflow');
     const input = r.report as MissionReport | undefined;
     if (!input?.deployment?.controller || 'training' in input.deployment.controller) return bad('normalized attempt deployment');
@@ -164,7 +171,8 @@ export function parseLibrary(raw: string): LibraryData {
     }
     checkItemSize(expanded,MAX_MISSION_REPORT_BYTES,'Attempt');
     const report = validateMissionReport(expanded);
-    return {...link(r,report.deployment.blueprint), workflow:r.workflow, report};
+    return {...link(r,report.deployment.blueprint), workflow:r.workflow, report,
+      ...(bookmarked ? {bookmarkTick:checkedBookmark(r.bookmarkTick,report)} : {})};
   });
   unique(attempts,'attempt');
   if (used.size !== artifacts.length || new Set(artifacts.map(canonical)).size !== artifacts.length) return bad('unused or duplicate training artifact');

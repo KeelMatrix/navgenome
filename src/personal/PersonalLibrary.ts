@@ -5,7 +5,7 @@ import { compareEvidenceVersions, MAX_MISSION_REPORT_BYTES, missionRecordGroup, 
 import type { MissionReport } from '../missions/MissionRunner';
 import { IndexedGarageStore, type LibraryStore } from './LibraryStore';
 import { editableCopy, mergeLibrary } from './LibraryMerge';
-import { checkItemSize, displayName, emptyData, freezeTree, investigationOutcome, parseLibrary,
+import { checkedBookmark, checkItemSize, displayName, emptyData, freezeTree, investigationOutcome, parseLibrary,
   physicalIdentity, readOrigin, same, serializeLibrary, validId,
   type Investigation, type LibraryData, type Origin, type SavedAttempt, type Workflow } from './LibraryData';
 export * from './LibraryData';
@@ -206,6 +206,16 @@ export class PersonalLibrary {
   saveAttempt(name:string,report:MissionReport,origin:Origin) {
     return this.change(data => pin(data,name,report,readOrigin(origin),'pin'));
   }
+  bookmarkAttempt(id:string,tick:number|null) {
+    return this.change(data => {
+      const i = data.attempts.findIndex(a => a.id === id);
+      if (i < 0) throw new Error('Pinned flight is missing.');
+      const row = {...data.attempts[i]};
+      if (tick === null) delete row.bookmarkTick;
+      else row.bookmarkTick = checkedBookmark(tick,row.report);
+      data.attempts[i] = row;
+    });
+  }
   deleteAttempt(id:string) {
     return this.change(data => {
       if (data.investigations.some(r => r.attemptIds.includes(id))) throw new Error('This attempt supports a saved investigation. Remove the investigation first.');
@@ -213,16 +223,22 @@ export class PersonalLibrary {
     });
   }
   saveAcademy(value:LiveAcademyOutcome) {
+    if (!isLiveAcademyOutcome(value)) return Promise.reject(new Error('Only a finished local Academy experiment can record progress.'));
+    return this.storeInvestigation(value, 'local');
+  }
+  importAcademy(value:unknown) {
+    return this.storeInvestigation(value, 'imported');
+  }
+  private storeInvestigation(value:unknown, origin:'local'|'imported') {
     return this.change(data => {
-      if (!isLiveAcademyOutcome(value)) throw new Error('Only a finished local Academy experiment can record progress.');
       const outcome = validateAcademyOutcome(value);
       const {activity,rulesVersion,labels,mutationSeed,reports} = outcome;
-      const attemptIds = reports.map((report,i) => pin(data,labels[i],report,'local','academy'));
-      const existing = data.investigations.find(r => r.origin === 'local' && r.activity === activity && r.rulesVersion === rulesVersion
+      const attemptIds = reports.map((report,i) => pin(data,labels[i],report,origin,'academy'));
+      const existing = data.investigations.find(r => r.origin === origin && r.activity === activity && r.rulesVersion === rulesVersion
         && r.mutationSeed === mutationSeed && same(r.attemptIds,attemptIds) && same(r.labels,labels));
       if (existing) return existing.id;
       const id = newId();
-      data.investigations.push({id,activity,rulesVersion,labels:[...labels],attemptIds,mutationSeed,origin:'local',recordedOrigin:'local',earned:academyEarned(outcome)});
+      data.investigations.push({id,activity,rulesVersion,labels:[...labels],attemptIds,mutationSeed,origin,recordedOrigin:origin,earned:origin === 'local' && academyEarned(outcome)});
       return id;
     });
   }

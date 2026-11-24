@@ -114,7 +114,12 @@ export function PersonalCollection({ library, draft, onEdit, onAcademy, onOpenCo
           <button className="button" onClick={()=>downloadPersonal(JSON.stringify(flight.report),'navgenome-pinned-flight.json')}>Export pinned flight</button>
           <button className="button" onClick={()=>setConfirm({title:'Remove pinned flight?',detail:'Linked investigations must be removed before their flight can be deleted. Export the flight to keep a portable copy.',action:'Remove flight',run:()=>library.deleteAttempt(flight.id)})}>Remove pinned flight</button>
         </div>
-        <PersonalReplay key={flight.id} report={flight.report}/>
+        {flight.bookmarkTick !== undefined && <div className="personal-actionbar">
+          <span>Saved diagnostic tick {flight.bookmarkTick} of {flight.report.measurements.steps}</span>
+          <button className="button" disabled={busy} onClick={()=>void run(()=>library.bookmarkAttempt(flight.id,null),'Diagnostic bookmark cleared.')}>Clear saved tick</button>
+        </div>}
+        <PersonalReplay key={flight.id} report={flight.report} bookmarkTick={flight.bookmarkTick}
+          onBookmark={tick=>void run(()=>library.bookmarkAttempt(flight.id,tick),'Diagnostic tick saved.')}/>
         {data.attempts.length>1 && <div className="personal-compare"><h3>Compare measured flights</h3><label className="garage-field">Compare pinned flight with<select value={compared?.id??''} onChange={e=>setCompare(e.target.value)}>
           <option value="">Select another flight</option>{data.attempts.filter(a=>a.id!==flight.id).map(a=><option key={a.id} value={a.id}>{a.name} · {a.report.deployment.blueprint.name} · {a.report.status}</option>)}</select></label>
           {compared && <><p>A · {flight.name}</p><p>B · {compared.name}</p><FlightMeasurements report={compared.report}/><MissionComparisonDetails left={flight.report} right={compared.report}/></>}</div>}

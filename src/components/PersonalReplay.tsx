@@ -9,7 +9,9 @@ import { SimulationViewport } from './SimulationViewport';
 interface ReplayJob { runner: MissionRunner; samples: MissionTick[] }
 
 /** Mounted only for the selected receipt. Switching receipts discards the job. */
-export function PersonalReplay({ report, trainingSuccess = false }: { report: MissionReport; trainingSuccess?: boolean }) {
+export function PersonalReplay({ report, trainingSuccess = false, bookmarkTick, onBookmark }: {
+  report: MissionReport; trainingSuccess?: boolean; bookmarkTick?: number; onBookmark?: (tick:number) => void;
+}) {
   const job = useRef<ReplayJob | null>(null);
   const [state, setState] = useState<'idle'|'running'|'paused'|'cancelled'|'done'>('idle');
   const [tick, setTick] = useState(0);
@@ -66,6 +68,6 @@ export function PersonalReplay({ report, trainingSuccess = false }: { report: Mi
     {error && <p role="alert">{error}</p>}
     {snapshot && <SimulationViewport world={plan.world} robots={[snapshot]} selectedId={snapshot.state.id} robotConfig={robot}
       onSelect={() => {}} showSensors showTrails showFootprint showLabels={false} robotColors={{ [snapshot.state.id]:FINISH_COLORS[blueprint.finish] }}/>}
-    {trace && <MissionTraceInspector report={report} completedTrace={trace} trainingSuccess={trainingSuccess}/>}
+    {trace && <MissionTraceInspector report={report} completedTrace={trace} trainingSuccess={trainingSuccess} bookmarkTick={bookmarkTick} onBookmark={onBookmark}/>}
   </section>;
 }

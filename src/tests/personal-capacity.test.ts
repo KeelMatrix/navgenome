@@ -17,7 +17,7 @@ it('bounds maximum-length wheel recordings, multibyte metadata, and trained arti
   expect(report.actions).toHaveLength(1900);
   const data = emptyData();
   data.robots.push({id:design.id,aliases:[],blueprint:design,revisions:[design],currentRevision:1,archived:false});
-  const attempt:SavedAttempt = {name:'界'.repeat(64),id:'a'.repeat(64),report,origin:'local',recordedOrigin:'local',workflow:'pin',robotId:design.id,revision:1};
+  const attempt:SavedAttempt = {name:'界'.repeat(64),id:'a'.repeat(64),report,origin:'local',recordedOrigin:'local',workflow:'pin',robotId:design.id,revision:1,bookmarkTick:1900};
   let largest = '';
   for (let i=0;i<LIBRARY_LIMITS.attempts;i++) {
     data.attempts.push({...attempt,id:('a'.repeat(64)+i).slice(-64)});

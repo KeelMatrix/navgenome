@@ -140,8 +140,19 @@ test('archiving a revised robot preserves historical measurements and its explic
   const batteryTick = await page.getByLabel('Jump to finding').getByRole('option',{name:/^battery/}).getAttribute('value');
   await page.getByLabel('Jump to finding').selectOption(batteryTick!);
   await expect(page.getByText(/Energy reached zero before/)).toBeVisible();
+  const inspection = page.getByRole('slider',{name:/Inspection tick/});
+  await inspection.press('Home'); await inspection.press('ArrowRight');
+  await expect(inspection).toHaveValue('2');
+  await button(page,'Save diagnostic tick').press('Enter');
+  await expect(page.getByText(/^Saved diagnostic tick 2 of/)).toBeVisible();
   await page.getByRole('combobox',{name:'Pinned flight',exact:true}).selectOption({index:1});
   await expect(page.getByRole('heading',{name:'Tick inspector'})).toHaveCount(0);
+  await page.getByRole('combobox',{name:'Pinned flight',exact:true}).selectOption({index:0});
+  await expect(page.getByText(/^Saved diagnostic tick 2 of/)).toBeVisible();
+  await expect(inspection).toHaveCount(0);
+  await button(page,'Verify and inspect replay').press('Enter');
+  await page.clock.runFor(2600);
+  await expect(inspection).toHaveValue('2');
 });
 
 test('invalid or delayed import cannot replace the last valid preview or saved collection',async({page})=>{

@@ -8,7 +8,14 @@ import { lidarRayAngles } from '../sensors/LidarSensor';
 import { SimulationViewport } from './SimulationViewport';
 import './mission-trace.css';
 
-export function MissionTraceInspector({ report, trainingSuccess = false, completedTrace }: { report: MissionReport; trainingSuccess?: boolean; completedTrace?: MissionTrace }) {
+interface InspectorProps {
+  report: MissionReport;
+  trainingSuccess?: boolean;
+  completedTrace?: MissionTrace;
+  bookmarkTick?: number;
+  onBookmark?: (tick:number) => void;
+}
+export function MissionTraceInspector({ report, trainingSuccess = false, completedTrace, bookmarkTick, onBookmark }: InspectorProps) {
   const trace = useMemo(() => completedTrace ?? traceMission(report, browserTraceRuntime()), [report, completedTrace]);
   const findings = useMemo(() => traceFindings(trace, trainingSuccess), [trace,trainingSuccess]);
   const [selection, setSelection] = useState<{ report: MissionReport; tick: number }>();
@@ -31,7 +38,8 @@ export function MissionTraceInspector({ report, trainingSuccess = false, complet
   const compared = imported?.report === report ? imported.result : null;
   const first = compared?.firstOutside ?? compared?.firstDifference;
   const { plan,robot,blueprint } = trace.report.deployment;
-  const tick = selection?.report === report ? selection.tick : findings[0]?.tick ?? trace.samples.length;
+  const savedTick = bookmarkTick !== undefined && bookmarkTick <= trace.samples.length ? bookmarkTick : undefined;
+  const tick = selection?.report === report ? selection.tick : savedTick ?? findings[0]?.tick ?? trace.samples.length;
   const sample = trace.samples[tick-1], previous = trace.samples[tick-2];
   const select = (n: number) => setSelection({ report, tick: n });
   const diagnosis = diagnoseMissionReplay(report,trace.report);
@@ -50,6 +58,7 @@ export function MissionTraceInspector({ report, trainingSuccess = false, complet
     <p>{blueprint.name} · {plan.title} · {plan.scenarioId} · {trace.report.deployment.controller.kind}. Recomputed terminal comparison <strong>{diagnosis.comparison}</strong>.
       {diagnosis.discreteAgreement !== null && ' Discrete outcomes ' + (diagnosis.discreteAgreement ? 'agree.' : 'differ.')}
       {diagnosis.maxDrift !== null && ' Maximum continuous difference ' + diagnosis.maxDrift.toExponential(3) + '.'}</p>
+    {bookmarkTick !== undefined && savedTick === undefined && <p role="status">The recomputed flight ended before saved diagnostic tick {bookmarkTick}.</p>}
     {sample && stage ? <>
       <div className="diagnostic-map">
         <SimulationViewport world={plan.world} robotConfig={robot}
@@ -58,6 +67,7 @@ export function MissionTraceInspector({ report, trainingSuccess = false, complet
           markers={plan.objectives.map((o,i) => ({ ...o.region, label: o.id, symbol: String(i+1), status: i < sample.stageAfter ? 'complete' : i === sample.stageAfter ? 'active' : 'waiting' }))}/>
       </div>
       <label className="diagnostic-tick">Inspection tick <input type="range" min={1} max={trace.samples.length} value={tick} onChange={e => select(Number(e.target.value))}/><output>{tick} / {trace.samples.length}</output></label>
+      {onBookmark && <button className="button" disabled={tick === bookmarkTick || tick > report.measurements.steps} onClick={() => onBookmark(tick)}>Save diagnostic tick</button>}
       {findings.length > 0 && <label>Jump to finding <select aria-label="Jump to finding" value="" onChange={e => { if (e.target.value !== '') select(Number(e.target.value)); }}>
         <option value="">Choose a measured event</option>{findings.map(f => <option key={f.kind} value={f.tick}>{f.kind} · tick {f.tick}</option>)}</select></label>}
       {findings.filter(f => f.tick === tick).map(f => <p key={f.kind}><strong>{f.text}</strong></p>)}

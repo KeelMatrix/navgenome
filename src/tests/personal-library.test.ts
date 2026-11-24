@@ -193,4 +193,28 @@ describe('durable personal Garage', () => {
     await expect(lib.saveRobot({...STARTERS[1],id:'scout-overflow'})).rejects.toThrow(/12 robots/);
     expect(lib.data.controllers).toHaveLength(6); expect(lib.data.robots).toHaveLength(12);
   });
+
+  it('restores one bounded diagnostic bookmark per flight, preserving measurements and local credit on import and failed writes', async () => {
+    const db = new MemoryStore(), lib = await shelf(db), report = flight();
+    const id = await lib.saveAttempt('Observation',report,'imported');
+    const before = lib.data.attempts[0].report;
+    await lib.bookmarkAttempt(id,1);
+    expect(lib.data.attempts[0].report).toBe(before);
+    for (const value of [0,-1,.5,NaN,report.measurements.steps+1]) {
+      await expect(lib.bookmarkAttempt(id,value)).rejects.toThrow(/tick/);
+    }
+    db.quota = true;
+    await expect(lib.bookmarkAttempt(id,report.measurements.steps)).rejects.toThrow(/quota/i);
+    expect((await shelf(db)).data.attempts[0].bookmarkTick).toBe(1);
+    db.quota = false; await lib.retry();
+    const incoming = lib.export(), fresh = await shelf();
+    await fresh.adopt(fresh.previewImport(incoming),'reject');
+    expect(fresh.data.attempts[0]).toMatchObject({id,report,bookmarkTick:report.measurements.steps,origin:'imported'});
+    expect(fresh.records()).toEqual([]);
+    const forged = JSON.parse(incoming);
+    forged.attempts[0].bookmarkTick++;
+    expect(()=>fresh.previewImport(JSON.stringify(forged))).toThrow(/tick/);
+    await fresh.bookmarkAttempt(id,null);
+    expect(parseLibrary(fresh.export()).attempts[0]).not.toHaveProperty('bookmarkTick');
+  });
 });
