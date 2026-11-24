@@ -34,12 +34,17 @@ export interface TrainingArtifact {
 }
 
 // Receipts share the frozen suite and selected genome. They cannot embed another controller file.
-function compact(report: MissionReport): CaseRecord {
-  const { deployment: _deployment, actions: _actions, ...raw } = report;
+function compact(report: MissionReport, base: TrainingPlan, suiteCase: TrainingPlan['training'][number], controller: MissionController): CaseRecord {
+  const { deployment, actions, ...raw } = report;
+  if (!suiteCase || actions.length || deployment.mode !== 'autonomous'
+    || canonical(deployment.blueprint) !== canonical(base.blueprint) || canonical(deployment.robot) !== canonical(base.robot)
+    || canonical(deployment.plan) !== canonical(suiteCase) || canonical(deployment.controller) !== canonical(controller)) {
+    throw new Error('Selected training evidence belongs to a different scenario, blueprint or policy.');
+  }
   return { ...raw, scenarioId: report.deployment.plan.scenarioId };
 }
-function compactCandidate(candidate: Candidate): CandidateRecord {
-  return { ...candidate, cases: candidate.cases.map(compact) };
+function compactCandidate(candidate: Candidate, plan: TrainingPlan): CandidateRecord {
+  return { ...candidate, cases: candidate.cases.map((r, i) => compact(r, plan, plan.training[i], policy(plan, candidate.genome))) };
 }
 
 export function makeTrainingArtifact(plan: TrainingPlan, snapshot: TrainingSnapshot, evaluationUse: EvaluationUse = 'held-out'): TrainingArtifact {
@@ -48,8 +53,9 @@ export function makeTrainingArtifact(plan: TrainingPlan, snapshot: TrainingSnaps
     format: 'navgenome-mission-controller', version: 1, coreEngine: ENGINE_VERSION, selectionRule, continuation: 'champion-only',
     plan, phase: snapshot.phase, counts: { candidates: snapshot.candidates, episodes: snapshot.episodes, ticks: snapshot.ticks,
       evaluationStartTick: snapshot.evaluationStartTick },
-    history: snapshot.history, initial: compactCandidate(snapshot.initial), champion: compactCandidate(snapshot.champion),
-    reference: snapshot.reference.map(compact), evaluation: snapshot.evaluation.map(compact), evaluationUse,
+    history: snapshot.history, initial: compactCandidate(snapshot.initial, plan), champion: compactCandidate(snapshot.champion, plan),
+    reference: snapshot.reference.map((r, i) => compact(r, plan, plan.training[i], { kind:'reactive', policySeed:plan.settings.policySeed })),
+    evaluation: snapshot.evaluation.map((r, i) => compact(r, plan, plan.evaluation[i], policy(plan, snapshot.champion!.genome))), evaluationUse,
   });
 }
 

@@ -62,6 +62,9 @@ describe('mission-trained controller files', () => {
     expect(() => freezeDeployment(mission, plan.blueprint,{...trained, policySeed: 9})).toThrow(/provenance/i);
     const genome = trained.genome.slice(); genome[0] += .1;
     expect(() => freezeDeployment(mission,plan.blueprint,{...trained, genome})).toThrow(/provenance/i);
+    const raw = structuredClone(baseline().snapshot());
+    raw.reference[0].deployment.controller.policySeed++;
+    expect(() => makeTrainingArtifact(plan,raw)).toThrow(/different scenario, blueprint or policy/);
   });
 
   it('rejects oversized, unknown, self-referential or structurally inconsistent records', () => {
