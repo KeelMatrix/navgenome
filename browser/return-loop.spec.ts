@@ -73,6 +73,8 @@ test('a first gate run stays watchable, survives a Garage detour, and reopens on
   await button(page,'Reopen saved comparison').press('Enter');
   await expect(result(page).getByRole('heading',{name:'Saved comparison'})).toBeVisible();
   await expect(result(page)).toContainText('4.05 seconds.');
+  await expect(result(page).getByRole('heading',{name:'Compared with the previous saved result in this activity'})).toBeVisible();
+  await expect(result(page).locator('.personal-compare')).toContainText('1.50 seconds sooner');
   await expect(button(page,'Save result and robot')).toHaveCount(0);
   const replay = result(page).getByRole('region',{name:'Replay and result check'});
   await replay.getByLabel('Replay speed').selectOption('8');
