@@ -51,6 +51,7 @@ export class TrainingShelf {
   private locks?: Locks;
   private previous: string | null = null;
   private canSave = false;
+  private viewed: Set<string> | null = new Set();
 
   constructor(options: Options = {}) {
     try {
@@ -91,6 +92,14 @@ export class TrainingShelf {
     if (!plan.evaluation.length || !this.storage || !this.locks) return 'exploratory';
     try {
       const ids = await identityHashes(plan);
+      // Remember exposure even when this write fails. A subsequent successful
+      // write includes the bounded page history under the same cross-tab lock.
+      const viewed = this.viewed;
+      const viewedBefore = !viewed || ids.some(id => viewed.has(id));
+      if (viewed) {
+        ids.forEach(id => viewed.add(id));
+        if (viewed.size > MAX_IDENTITIES) this.viewed = null;
+      }
       return await this.locks.request(INSPECTED, () => {
         const raw = this.storage!.getItem(INSPECTED);
         if (raw !== null && raw.length > 9000) throw new Error('Invalid evaluation history.');
@@ -100,9 +109,9 @@ export class TrainingShelf {
           throw new Error('Invalid evaluation history.');
         }
         const known = new Set<string>(ledger);
-        const overlap = ids.some(id => known.has(id) || published.has(id));
-        ids.forEach(id => known.add(id));
-        const saturated = known.size > MAX_IDENTITIES;
+        const overlap = viewedBefore || ids.some(id => known.has(id) || published.has(id));
+        this.viewed?.forEach(id => known.add(id));
+        const saturated = this.viewed === null || known.size > MAX_IDENTITIES;
         this.storage!.setItem(INSPECTED, JSON.stringify(saturated ? 'saturated' : [...known]));
         return overlap || saturated ? 'exploratory' : 'held-out';
       });

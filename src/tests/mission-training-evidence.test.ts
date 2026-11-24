@@ -178,7 +178,11 @@ describe('bounded training shelf', () => {
       const fresh = new TrainingShelf({storage:new Store(),locks});
       expect(await fresh.markInspected({...published, evaluation:[sample]})).toBe('exploratory');
     }
+    const observedDuringQuota = createTrainingPlan(mission,plan.blueprint,{evaluationSeed: 900});
     storage.quota = true;
-    expect(await a.markInspected(createTrainingPlan(mission,plan.blueprint,{evaluationSeed: 900}))).toBe('exploratory');
+    expect(await a.markInspected(observedDuringQuota)).toBe('exploratory');
+    storage.quota = false;
+    expect(await a.markInspected(observedDuringQuota)).toBe('exploratory');
+    expect(await new TrainingShelf({storage,locks}).markInspected(observedDuringQuota)).toBe('exploratory');
   });
 });
