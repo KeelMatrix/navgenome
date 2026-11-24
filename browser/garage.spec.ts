@@ -52,6 +52,7 @@ test('saved blueprints reopen, import races preserve the latest choice and Lab t
   await button(page,'Clone design').click();
   await page.getByLabel('Blueprint name').fill('Yard prototype');
   await button(page,'Save blueprint').click();
+  await expect(page.getByText('Saved Yard prototype in this browser.')).toBeVisible();
   await page.reload();
   await button(page,'Open saved').click();
   await expect(page.getByLabel('Blueprint name')).toHaveValue('Yard prototype');

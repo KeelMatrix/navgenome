@@ -70,7 +70,7 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
   const commitName = () => {
     const candidate = name.trim();
     if (candidate === draft.name) return;
-    try { const valid = validateBlueprint({ ...draft, name:candidate }); sequence.current++; onDraftChange(valid); setName(valid.name); localMsg(''); }
+    try { const valid = validateBlueprint({ ...draft, name:candidate }); sequence.current++; onDraftChange(valid); setName(valid.name); }
     catch (error) { setName(draft.name); localMsg(errorText(error),true); }
   };
   const replace = (next: Blueprint, message: string, library = false) => { sequence.current++; onDraftChange({ ...next }); setName(next.name); msg(message,false,library); };
