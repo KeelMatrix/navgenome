@@ -53,4 +53,6 @@ npm.cmd run mission -- replay downloaded-attempt.json --allow-roundoff
 
 Campaign scoring lives in `summarizeMission`. A failed autonomous run earns the floor of 800 times the completed fraction. Success earns 1,000 plus the rounded sum of 200 times the remaining charge fraction, 100 times the unused time fraction and 50 divided by one plus contact steps. Manual, cancelled and interrupted attempts have no score. Evolution and Transfer continue to use navigation fitness.
 
+To evolve a controller on the selected assignment and design, choose **Train on this mission**. **Use champion in Missions** restores its exact hardware and mission to preflight. Deploying starts a new campaign flight. Viewing imported results and inspecting a training case earn no campaign credit. [Mission training](MISSION_TRAINING.md)
+
 These scenarios test the simulated designs under the stated budgets. Fresh variations can share geometry or resemble previously experienced courses. They provide no held-out provenance or evidence of physical rescue capability. [Measured fixtures and platform verification](MISSION_VALIDATION.md)

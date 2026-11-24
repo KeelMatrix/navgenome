@@ -1,6 +1,16 @@
 # NavGenome
 
-Build a robot in **Garage** and send it on six autonomous rescue assignments in **Missions**. Watch it scan sites, carry a medical kit and manage its battery. Revise one component, retry the same field and compare the measurements. **Evolution** trains neural controllers and **Transfer lab** evaluates them. All four workspaces share the fixed-step simulator.
+Build a robot in **Garage** and send it on six autonomous rescue assignments in **Missions**. Watch it scan sites, carry a medical kit and manage its battery. **Mission training** evolves a neural controller for that robot and assignment. Inspect a failed flight, then deploy the selected controller on the same hardware. **Evolution** and **Transfer lab** support single-goal navigation experiments. All workspaces share the fixed-step simulator.
+
+## Train a rescue robot
+
+1. In Garage, choose **Pocket Navigator** and **Train this robot**. Keep **Unfamiliar Territory** and the **Guided evolution** preset.
+2. Choose **Run initial generation**. Inspect the best of the eight initial controllers and the reactive reference. Choose **Evolve controllers** to run four more generations.
+3. Choose **Evaluate unfamiliar layouts**. On the recorded configuration the best initial controller solved 0/2 training layouts. The selected champion solved 2/2 training layouts and 3/3 separate evaluation layouts.
+4. To investigate a miss, choose **Open recorded failure example**. Its champion reached the first of two posts and ran out of time on two evaluation layouts. Select a finding in the tick inspector to see the sensor readings and wheel outputs. **Rerun this configuration** opens the exact settings for a new live experiment.
+5. Choose **Use champion in Missions** and **Deploy autonomously**. **Retain controller and case** keeps one controller and replay selection across reloads. **Export trained controller** saves the complete portable evidence.
+
+[Mission training and CLI guide](docs/MISSION_TRAINING.md) · [Training measurements and verification](docs/TRAINING_VALIDATION.md) · [Diagnostic thresholds and replay contract](docs/MISSION_DIAGNOSTICS.md)
 
 ## Play First Response
 

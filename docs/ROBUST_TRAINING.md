@@ -2,6 +2,8 @@
 
 NavGenome provides a sequential headless research pipeline using the same simulation, sensors, neural controller, fitness function, and genetic operators as browser experiments. Single-course training and multi-environment assessment are both available.
 
+For ordered rescue objectives, inspection and cargo, use the [mission training workflow](MISSION_TRAINING.md). Its worker and CLI evaluate whole missions with a separate fitness contract. The navigation experiment described here measures arrival at one goal per episode.
+
 ## Reproduce the recorded experiment
 
 Run from the repository root:
