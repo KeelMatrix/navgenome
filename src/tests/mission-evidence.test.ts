@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STARTERS } from '../garage/Blueprint';
-import { compareMissionDesigns, diagnoseMissionReplay, parseMissionReport, replayMission, validateMissionReport } from '../missions/Evidence';
+import { compareEvidenceVersions, compareMissionDesigns, diagnoseMissionReplay, missionComparisonFile, missionRecordGroup, parseMissionReport, replayMission, validateMissionReport } from '../missions/Evidence';
 import { MissionRunner, freezeDeployment } from '../missions/MissionRunner';
 import { createMissionPlan } from '../missions/Plan';
 
@@ -9,6 +9,25 @@ function supplyRun() {
   return new MissionRunner(freezeDeployment(plan, plan.recommended)).finish();
 }
 describe('mission evidence', () => {
+  it('keeps otherwise identical archived measurements outside current controlled groups', () => {
+    const current = supplyRun();
+    const archived = validateMissionReport({ ...current, coreEngine: 'navgenome-fixed-step-v2' });
+    expect(compareEvidenceVersions(archived, archived).status).toBe('historical');
+    expect(compareEvidenceVersions(current, current).status).toBe('current');
+    const file = missionComparisonFile(archived, current);
+    expect(file.comparison.versions.status).toBe('incompatible');
+    expect(file.comparison.differences).toContain('Evidence format, physics engine or mission rules differ.');
+    expect(missionRecordGroup(current)).not.toBe(missionRecordGroup(archived));
+    for (const fields of [{ format: 'other' }, { version: 2 }, { engineVersion: 2 }]) {
+      const different = Object.assign(structuredClone(current), fields);
+      expect(compareEvidenceVersions(current, different).status).toBe('incompatible');
+      expect(diagnoseMissionReplay(current, different).comparison).toBe('incompatible');
+    }
+    const changed = structuredClone(current);
+    changed.deployment.plan.energyLimit = 20;
+    expect(missionRecordGroup(changed)).not.toBe(missionRecordGroup(current));
+    expect(compareMissionDesigns(changed, current).differences).toContain('Mission budget or constraints differ.');
+  });
   it('validates frozen reports and exactly reproduces all transitions for natural success and failure', () => {
     const power = createMissionPlan('power-outage');
     const failed = new MissionRunner(freezeDeployment(power, STARTERS[1])).finish();

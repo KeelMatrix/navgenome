@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { MissionTraceInspector } from './MissionTraceInspector';
 import { downloadJson } from '../experiments/ExperimentStorage';
 import type { CampaignSession } from '../missions/CampaignStorage';
-import { compareMissionDesigns } from '../missions/Evidence';
+import { compareMissionDesigns, missionComparisonFile } from '../missions/Evidence';
+import { ENGINE_VERSION } from '../robust/CompletedEpisode';
 import type { MissionReport } from '../missions/MissionRunner';
 
 function endReason(report: MissionReport) {
@@ -35,6 +36,7 @@ export function MissionDebrief({ report, source }: { report: MissionReport; sour
     <div className="mission-heading"><div><span className="mission-kicker">{source}</span><h2>{resultTitle(report)}</h2></div>
       <button className="button" onClick={() => saveAttempt(report)}><Download size={14}/> Download attempt</button></div>
     <p><strong>{d.plan.title} · {d.blueprint.name}</strong> · {d.controller.kind} · {d.mode}</p>
+    {report.coreEngine !== ENGINE_VERSION && <p className="mission-warning">Historical measurement · {report.coreEngine}. This flight used an earlier physics engine.</p>}
     <p>{endReason(report)}</p>
     <dl className="mission-stats">
       <div><dt>Objectives</dt><dd>{summary.completedObjectives} / {summary.totalObjectives}</dd></div>
@@ -53,6 +55,19 @@ export function MissionDebrief({ report, source }: { report: MissionReport; sour
 }
 
 const number = (value: number) => value.toFixed(2);
+export function MissionComparisonDetails({ left, right }: { left: MissionReport; right: MissionReport }) {
+  const c = compareMissionDesigns(left, right);
+  const heading = c.versions.status === 'incompatible' ? 'Incompatible engines or evidence versions' :
+    c.differences.length ? 'Comparison conditions differ' : c.versions.status === 'historical' ? 'Matching historical conditions' : 'Same scenario, controller, mode and mission budgets';
+  return <div className="mission-differences">
+    <strong>{heading}</strong>
+    {c.differences.map(note => <p key={note}>{note}</p>)}
+    {[left, right].map((r, i) => <p key={i}>{i ? 'B' : 'A'} · {r.coreEngine} · mission engine v{r.engineVersion} · {r.format} v{r.version} · {r.deployment.plan.scenarioId} · {r.deployment.plan.maxSteps} ticks · {r.deployment.plan.energyLimit ?? 'pack'} EU limit · {r.deployment.controller.kind} · {r.deployment.mode}</p>)}
+    {c.parts.length ? <ul>{c.parts.map(p => <li key={p.part}>{p.part} · {p.before} → {p.after}</li>)}</ul> : <p>Both attempts used the same components and finish.</p>}
+    {c.derived.length > 0 && <details><summary>Derived configuration changes</summary><ul>{c.derived.map(p => <li key={p.field}>{p.field} · {String(p.before)} → {String(p.after)}</li>)}</ul></details>}
+    <button className="button" onClick={() => downloadJson(missionComparisonFile(left, right), 'navgenome-design-comparison.json')}><Download size={14}/> Download comparison</button>
+  </div>;
+}
 export function MissionComparison({ campaign, disabled, update, replay, retry }: {
   campaign: CampaignSession; disabled: boolean; update: () => void;
   replay: (report: MissionReport) => void; retry: (report: MissionReport) => void;
@@ -61,7 +76,6 @@ export function MissionComparison({ campaign, disabled, update, replay, retry }:
   const entries = data.attempts.filter(a => a.report.status === 'failed' || a.report.status === 'completed');
   if (!entries.length) return null;
   const [left, right] = data.slots.map(id => entries.find(a => a.id === id)?.report);
-  const comparison = left && right && compareMissionDesigns(left, right);
   return <section className="mission-card"><h2>Compare attempts</h2>
     <div className="mission-pair">{([0, 1] as const).map((slot) => {
       const label = slot === 0 ? 'A' : 'B';
@@ -76,10 +90,6 @@ export function MissionComparison({ campaign, disabled, update, replay, retry }:
           <button className="button" disabled={disabled} onClick={() => retry(entry)}><RotateCcw size={13}/> Retry {label}</button></div>
       </>}</div>;
     })}</div>
-    {comparison && <div className="mission-differences">
-      <strong>{comparison.differences.length ? 'Comparison conditions differ' : 'Same scenario, controller, mode and mission budgets'}</strong>
-      {comparison.differences.map(note => <p key={note}>{note}</p>)}
-      {comparison.parts.length ? <ul>{comparison.parts.map(p => <li key={p.part}>{p.part} · {p.before} → {p.after}</li>)}</ul> : <p>Both attempts used the same components and finish.</p>}
-    </div>}
+    {left && right && <MissionComparisonDetails left={left} right={right}/>}
   </section>;
 }

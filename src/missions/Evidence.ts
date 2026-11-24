@@ -3,7 +3,7 @@ import { canonicalScientificJson as canonical } from '../core/CanonicalJson';
 import { energyRate } from '../core/Energy';
 import type { RobotAction } from '../core/types';
 import type { Blueprint } from '../garage/Blueprint';
-import { isRecordedEngine } from '../robust/CompletedEpisode';
+import { ENGINE_VERSION, isRecordedEngine } from '../robust/CompletedEpisode';
 import {
   MissionRunner, missionStartingEnergy, summarizeMission, validateDeployment,
   type FrozenDeployment, type MissionReport,
@@ -117,20 +117,49 @@ export function parseMissionReport(text: string): MissionReport {
 }
 
 const partKeys = ['chassis', 'wheelbase', 'motor', 'rays', 'range', 'fov', 'battery', 'finish'] as const satisfies readonly (keyof Blueprint)[];
+function evidenceVersions(r: MissionReport) {
+  return { format: r.format, version: r.version, coreEngine: r.coreEngine, engineVersion: r.engineVersion,
+    planVersion: r.deployment.plan.version, scoringVersion: r.deployment.plan.scoringVersion };
+}
+
+export function compareEvidenceVersions(left: MissionReport, right: MissionReport) {
+  const a = evidenceVersions(left), b = evidenceVersions(right);
+  const current = a.format === 'navgenome-mission-attempt' && a.version === 1 && a.coreEngine === ENGINE_VERSION
+    && a.engineVersion === 1 && a.planVersion === 1 && a.scoringVersion === 1;
+  const status = canonical(a) !== canonical(b) ? 'incompatible' : current ? 'current' : 'historical';
+  return { status, left: a, right: b } as const;
+}
+
+/** Alternative hardware may compete within the same declared task and control rules. */
+export function missionRecordGroup(report: MissionReport): string {
+  const { plan, robot, mode, controller } = report.deployment;
+  return canonical({ ...evidenceVersions(report), assignment: plan.id, scenario: plan.scenarioId,
+    generator: plan.generatorVersion, world: plan.world, objectives: plan.objectives, constraints: plan.constraints,
+    ticks: plan.maxSteps, energy: plan.energyLimit, timestep: robot.fixedDt, mode, controller, actions: report.actions });
+}
+
 export function compareMissionDesigns(left: MissionReport, right: MissionReport) {
   const a = left.deployment;
   const b = right.deployment;
   const parts = partKeys.filter(key => a.blueprint[key] !== b.blueprint[key])
     .map(part => ({ part, before: a.blueprint[part], after: b.blueprint[part] }));
   const differences: string[] = [];
-  if (a.plan.scenarioId !== b.plan.scenarioId || canonical(a.plan.world) !== canonical(b.plan.world)
+  const versions = compareEvidenceVersions(left, right);
+  if (versions.status === 'incompatible') differences.push('Evidence format, physics engine or mission rules differ.');
+  if (a.plan.id !== b.plan.id || a.plan.generatorVersion !== b.plan.generatorVersion || a.plan.scenarioId !== b.plan.scenarioId || canonical(a.plan.world) !== canonical(b.plan.world)
     || canonical(a.plan.objectives) !== canonical(b.plan.objectives)) differences.push('Scenario geometry or objective rules differ.');
   if (a.plan.maxSteps !== b.plan.maxSteps || a.plan.energyLimit !== b.plan.energyLimit || canonical(a.plan.constraints) !== canonical(b.plan.constraints)
     || a.robot.fixedDt !== b.robot.fixedDt) differences.push('Mission budget or constraints differ.');
   if (a.mode !== b.mode) differences.push('Execution mode differs.');
   if (canonical(a.controller) !== canonical(b.controller)) differences.push('Controller or policy seed differs.');
   if (a.mode === 'practice' && b.mode === 'practice' && canonical(left.actions) !== canonical(right.actions)) differences.push('Practice wheel inputs differ.');
-  return { parts, differences };
+  const derived = (Object.keys(a.robot) as (keyof typeof a.robot)[]).filter(key => a.robot[key] !== b.robot[key])
+    .map(field => ({ field, before: a.robot[field], after: b.robot[field] }));
+  return { versions, parts, derived, differences };
+}
+
+export function missionComparisonFile(left: MissionReport, right: MissionReport) {
+  return { format: 'navgenome-design-comparison' as const, version: 1, left, right, comparison: compareMissionDesigns(left, right) };
 }
 
 type Comparison = 'exact' | 'within-roundoff' | 'mismatch' | 'incompatible';
@@ -138,7 +167,7 @@ const continuous = ['x', 'y', 'heading', 'energyUsed', 'energyRemaining', 'dista
 
 export function diagnoseMissionReplay(recorded: MissionReport, recomputed: MissionReport): {comparison: Comparison; reason: string; differences: string[]; discreteAgreement: boolean | null; maxDrift: number | null} {
   const commonActions = Math.min(recorded.actions.length, recomputed.actions.length);
-  if (recorded.version !== recomputed.version || recorded.engineVersion !== recomputed.engineVersion || recorded.coreEngine !== recomputed.coreEngine
+  if (compareEvidenceVersions(recorded, recomputed).status === 'incompatible'
     || canonical(recorded.deployment) !== canonical(recomputed.deployment)
     || canonical(recorded.actions.slice(0, commonActions)) !== canonical(recomputed.actions.slice(0, commonActions))) {
     return { comparison: 'incompatible', reason: 'Frozen deployment, engine, or Practice inputs differ.', differences: [], discreteAgreement: null, maxDrift: null };
