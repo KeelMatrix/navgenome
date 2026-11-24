@@ -17,7 +17,7 @@ for (const id of ['supply-run','power-outage'] as const) {
     const file = (name: string, data: unknown) => ({ name, mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data)) });
     await page.getByLabel('Attempt JSON file').setInputFiles(file('node-attempt.json',nodeReport));
     await page.getByRole('button',{name:'Replay imported attempt'}).click();
-    await page.getByRole('button',{name:'Inspect flight ticks'}).click({timeout:20_000});
+    await page.getByRole('button',{name:'Inspect run ticks'}).click({timeout:20_000});
     const inspector = page.getByRole('region',{name:'Tick inspector'});
     await expect(inspector).toContainText('Discrete outcomes agree.');
     const downloading = page.waitForEvent('download');

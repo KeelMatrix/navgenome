@@ -41,7 +41,7 @@ export function MissionDebrief({ report, source }: { report: MissionReport; sour
     {report.coreEngine !== ENGINE_VERSION && <p className="mission-warning">Historical measurement · {report.coreEngine}. This run used an earlier physics engine.</p>}
     <p>{describeRun(report)}</p>
     <p><strong>Try next.</strong> {nextExperiment(report)}</p>
-    {report.reason === 'battery' && d.controller.kind === 'neural' && <p>A hardware revision needs a controller trained on that configuration. Reactive control can test both battery choices.</p>}
+    {report.reason === 'battery' && d.controller.kind === 'neural' && <p>A hardware revision needs a controller trained on that configuration. The built-in reactive driver can test both designs.</p>}
     <dl className="mission-stats">
       <div><dt>Objectives</dt><dd>{summary.completedObjectives} / {summary.totalObjectives}</dd></div>
       <div><dt>Simulated time</dt><dd>{summary.elapsedSeconds.toFixed(2)} s</dd></div>
@@ -55,7 +55,7 @@ export function MissionDebrief({ report, source }: { report: MissionReport; sour
       const event = report.events.find(e => e.objectiveId === o.id);
       return <li key={o.id}>{o.label}<strong>{event ? 'Done · tick ' + event.tick : 'Remaining'}</strong></li>;
     })}</ol></details>
-    <button className="button" aria-expanded={inspecting === report} onClick={() => setInspecting(inspecting === report ? null : report)}>{inspecting === report ? 'Close tick inspector' : 'Inspect flight ticks'}</button>
+    <button className="button" aria-expanded={inspecting === report} onClick={() => setInspecting(inspecting === report ? null : report)}>{inspecting === report ? 'Close tick inspector' : 'Inspect run ticks'}</button>
     {inspecting === report && <MissionTraceInspector report={report}/>}
   </section>;
 }
