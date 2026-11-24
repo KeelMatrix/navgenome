@@ -2,7 +2,8 @@ import { lidarRayAngle } from '../sensors/LidarSensor';
 import type { RobotConfig, RobotSnapshot, Vec2, World } from '../core/types';
 
 export interface Camera { x: number; y: number; scale: number }
-export interface RenderOptions { selectedId: string | null; showSensors: boolean; showFootprint?: boolean; showTrails: boolean; showLabels: boolean; robotColors?: Readonly<Record<string, string>>; referenceRoute?: { path: readonly Vec2[]; clearanceRadius: number } }
+export interface FieldMarker extends Vec2 { radius: number; symbol: string; label: string; status: 'complete' | 'active' | 'waiting' }
+export interface RenderOptions { markers?: readonly FieldMarker[]; selectedId: string | null; showSensors: boolean; showFootprint?: boolean; showTrails: boolean; showLabels: boolean; robotColors?: Readonly<Record<string, string>>; referenceRoute?: { path: readonly Vec2[]; clearanceRadius: number } }
 
 export function drawWorld(ctx: CanvasRenderingContext2D, width: number, height: number, world: World, robots: RobotSnapshot[], config: RobotConfig, camera: Camera, options: RenderOptions): void {
   ctx.clearRect(0, 0, width, height);
@@ -46,13 +47,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, width: number, height: 
     ctx.setLineDash([6 / camera.scale, 5 / camera.scale]); ctx.stroke(); ctx.restore();
   }
   const goal = world.goal;
-  const glow = ctx.createRadialGradient(goal.x, goal.y, 0, goal.x, goal.y, goal.radius * 2.5);
-  glow.addColorStop(0, '#41d6bf20'); glow.addColorStop(1, '#41d6bf00'); ctx.fillStyle = glow;
-  ctx.beginPath(); ctx.arc(goal.x, goal.y, goal.radius * 2.5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#46d7b612'; ctx.strokeStyle = '#49d8b9'; ctx.lineWidth = 1.6 / camera.scale;
-  ctx.beginPath(); ctx.arc(goal.x, goal.y, goal.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.setLineDash([3, 5]); ctx.strokeStyle = '#49d8b94a'; ctx.beginPath(); ctx.arc(goal.x, goal.y, goal.radius + 8, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-  ctx.strokeStyle = '#66ebce'; ctx.beginPath(); ctx.moveTo(goal.x - 7, goal.y); ctx.lineTo(goal.x + 7, goal.y); ctx.moveTo(goal.x, goal.y - 7); ctx.lineTo(goal.x, goal.y + 7); ctx.stroke();
+  if (options.markers) drawFieldMarkers(ctx, options.markers, camera.scale);
+  else drawGoal(ctx, goal, camera.scale);
   ctx.strokeStyle = '#376377'; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(world.spawn.x, world.spawn.y, 24, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
   if (options.showLabels) {
     ctx.font = '10px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#71b2b3'; ctx.fillText('TARGET', goal.x, goal.y - goal.radius - 18);
@@ -124,5 +120,40 @@ export function drawWorld(ctx: CanvasRenderingContext2D, width: number, height: 
   ctx.font = `${9 / camera.scale}px ui-monospace, monospace`; ctx.fillStyle = '#496273'; ctx.textAlign = 'center';
   for (let x = 0; x <= world.width; x += 120) ctx.fillText(String(x), x, -8 / camera.scale);
   ctx.textAlign = 'right'; for (let y = 0; y <= world.height; y += 120) ctx.fillText(String(y), -9 / camera.scale, y + 3 / camera.scale);
+  ctx.restore();
+}
+
+function drawGoal(ctx: CanvasRenderingContext2D, goal: World['goal'], scale: number) {
+  const glow = ctx.createRadialGradient(goal.x, goal.y, 0, goal.x, goal.y, goal.radius * 2.5);
+  glow.addColorStop(0, '#41d6bf20'); glow.addColorStop(1, '#41d6bf00'); ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(goal.x, goal.y, goal.radius * 2.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#46d7b612'; ctx.strokeStyle = '#49d8b9'; ctx.lineWidth = 1.6 / scale;
+  ctx.beginPath(); ctx.arc(goal.x, goal.y, goal.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.setLineDash([3, 5]); ctx.strokeStyle = '#49d8b94a'; ctx.beginPath(); ctx.arc(goal.x, goal.y, goal.radius + 8, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = '#66ebce'; ctx.beginPath(); ctx.moveTo(goal.x - 7, goal.y); ctx.lineTo(goal.x + 7, goal.y); ctx.moveTo(goal.x, goal.y - 7); ctx.lineTo(goal.x, goal.y + 7); ctx.stroke();
+}
+
+function drawFieldMarkers(ctx: CanvasRenderingContext2D, markers: readonly FieldMarker[], scale: number) {
+  ctx.save();
+  ctx.textAlign = 'center';
+  for (const marker of markers) {
+    const { x, y, radius, status } = marker;
+    const color = status === 'complete' ? '#a3dec0' : status === 'active' ? '#ffcd7f' : '#a8bdcc';
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color + '18';
+    ctx.lineWidth = (status === 'active' ? 2 : 1) / scale;
+    ctx.setLineDash(status === 'waiting' ? [3 / scale, 3 / scale] : []);
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.font = 'bold ' + 14 / scale + 'px system-ui';
+    ctx.fillText(status === 'complete' ? '✓' : marker.symbol, x, y + 5 / scale);
+    ctx.font = 'bold ' + 10 / scale + 'px system-ui';
+    const labelWidth = ctx.measureText(marker.label).width;
+    const labelX = Math.max(labelWidth / 2, x);
+    ctx.fillStyle = '#101a23e8';
+    ctx.fillRect(labelX - labelWidth / 2 - 2 / scale, y - radius - 15 / scale, labelWidth + 4 / scale, 13 / scale);
+    ctx.fillStyle = color;
+    ctx.fillText(marker.label, labelX, y - radius - 5 / scale);
+  }
   ctx.restore();
 }

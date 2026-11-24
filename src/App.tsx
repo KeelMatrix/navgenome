@@ -20,11 +20,13 @@ import { EvolutionCharts } from './components/EvolutionCharts';
 import { TransferLab } from './components/TransferLab';
 import { useBenchmark } from './benchmark/useBenchmark';
 import { Garage } from './components/Garage';
+import { Missions } from './components/Missions';
+import { CampaignSession } from './missions/CampaignStorage';
 import { deriveDesign, STARTERS, validateBlueprint, type Blueprint } from './garage/Blueprint';
 import { validateReachability } from './environments/Reachability';
 import './workspace.css';
 
-type Workspace = 'garage' | 'evolution' | 'transfer';
+type Workspace = 'garage' | 'missions' | 'evolution' | 'transfer';
 
 type Status = 'ready' | 'running' | 'paused' | 'stopped' | 'failed';
 type Mode = 'population' | 'champion' | 'reactive' | 'random';
@@ -35,7 +37,8 @@ function copyRobot(sim: Simulation): RobotSnapshot {
 }
 export default function App() {
   const [workspace, setWorkspace] = useState<Workspace>('garage');
-  const [draft, setDraft] = useState<Blueprint>(STARTERS[0]!);
+  const [campaign] = useState(() => new CampaignSession());
+  const [draft, setDraft] = useState<Blueprint>(() => campaign.data.selectedDesign ?? STARTERS[0]!);
   const [pendingDesign, setPendingDesign] = useState<Blueprint | null>(null);
   const [appliedDesign, setAppliedDesign] = useState<string | null>(null);
   const reviewDialog = useRef<HTMLDialogElement>(null);
@@ -324,17 +327,17 @@ export default function App() {
     <div className="app-shell">
       <header className="app-header">
         <a className="brand" href="#" aria-label="NavGenome home"><span className="brand-mark"><Box size={24} strokeWidth={1.6}/></span><span className="brand-copy">NAV<span>GENOME</span><small>AUTONOMOUS ROBOTICS LAB</small></span></a>
-        <span className="header-divider"/><span className="header-context"><FlaskConical size={15}/> {workspace === 'garage' ? 'Garage' : workspace === 'transfer' ? 'Transfer workspace' : 'Evolution workspace'} <ChevronRight size={13}/> <b>{workspace === 'garage' ? 'Robot workshop' : workspace === 'transfer' ? 'Policy comparison' : 'Experiment setup'}</b></span>
+        <span className="header-divider"/><span className="header-context"><FlaskConical size={15}/> {workspace === 'garage' ? 'Garage' : workspace === 'missions' ? 'Missions' : workspace === 'transfer' ? 'Transfer workspace' : 'Evolution workspace'} <ChevronRight size={13}/> <b>{workspace === 'garage' ? 'Robot workshop' : workspace === 'missions' ? 'Rescue campaign' : workspace === 'transfer' ? 'Policy comparison' : 'Experiment setup'}</b></span>
         <div className="header-right"><span className="local-badge"><i/> Local engine</span>{workspace === 'evolution' && <><button className="button button-ghost" onClick={() => setHelpOpen(true)}><Info size={15}/> How it works</button><button className="button button-ghost" onClick={exportExperiment} title="Export configuration, metrics and champion"><Download size={15}/><span>Export run</span></button></>}</div>
       </header>
       <main className="app-main">
         <nav className="workspace-switch" aria-label="Workspace">
           <button aria-pressed={workspace === 'garage'} onClick={() => openWorkspace('garage')}><Wrench size={15}/> Garage</button>
+          <button aria-pressed={workspace === 'missions'} onClick={() => openWorkspace('missions')}><Activity size={15}/> Missions</button>
           <button aria-pressed={workspace === 'evolution'} onClick={() => openWorkspace('evolution')}><Cpu size={15}/> Evolution</button>
           <button aria-pressed={workspace === 'transfer'} onClick={() => openWorkspace('transfer')}><FlaskConical size={15}/> Transfer lab <span>PROCEDURAL</span></button>
-          <small>Build in Garage. Train in Evolution. Evaluate in Transfer.</small>
         </nav>
-        {workspace === 'garage' ? <Garage draft={draft} onDraftChange={setDraft} onUseDesign={bp => setPendingDesign(validateBlueprint(bp))}/> : workspace === 'transfer' ? <TransferLab initialController={transferController} labRobot={runConfig.robot} designName={appliedDesign} benchmark={benchmark}/> : <>
+        {workspace === 'garage' ? <Garage draft={draft} onDraftChange={setDraft} onMissions={() => openWorkspace('missions')} onUseDesign={bp => setPendingDesign(validateBlueprint(bp))}/> : workspace === 'missions' ? <Missions draft={draft} onDraftChange={setDraft} onGarage={() => openWorkspace('garage')} campaign={campaign} champion={loadedController ?? (snapshot.champion ? controllerFile(snapshot.champion, runConfig) : null)}/> : workspace === 'transfer' ? <TransferLab initialController={transferController} labRobot={runConfig.robot} designName={appliedDesign} benchmark={benchmark}/> : <>
         <section className="workspace-intro"><div><div className="eyebrow"><span/> NEUROEVOLUTION LABORATORY</div><h1>Evolve a navigation controller</h1><p>{appliedDesign && <strong>{appliedDesign} · </strong>}Compare simulated robots as selection and mutation change their network weights between generations.</p></div><div className="run-controls"><span className={`status-chip ${status}`}><i/>{status === 'ready' ? 'Ready to evolve' : status === 'running' ? 'Evolution running' : status === 'paused' ? 'Evolution paused' : status === 'failed' ? 'Training failed' : 'Run stopped'}</span><button className="button button-icon" title="Reset training with current settings" aria-label="Reset training" onClick={reset}><RotateCcw size={16}/></button>{status === 'running' ? <button className="button button-primary" onClick={pause}><Pause size={16}/> Pause evolution</button> : <button className="button button-primary" onClick={start}><Play size={16} fill="currentColor"/> {status === 'paused' ? 'Resume evolution' : 'Start Evolution'}</button>}</div></section>
         <MetricsDashboard snapshot={snapshot} status={status}/>
         <section className="workspace-grid">

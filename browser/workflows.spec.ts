@@ -301,6 +301,14 @@ test('opens named evidence after reload and controller changes without launching
   await page.getByRole('button', { name: 'Start benchmark' }).click();
   await expect(page.getByText('Benchmark complete', { exact: true })).toBeVisible();
   const finished = await exportJson(page, 'Export benchmark report');
+  await page.getByRole('button', { name: 'Garage', exact: true }).click();
+  await page.getByLabel('Blueprint name').fill('Field response prototype');
+  await page.getByLabel('Blueprint name').press('Enter');
+  await page.getByRole('button', { name: 'Choose rescue mission' }).click();
+  await page.getByRole('button', { name: 'Deploy autonomously' }).click();
+  await expect(page.getByRole('heading', { name: 'Mission complete', exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Garage', exact: true }).click();
+  await expect(page.getByLabel('Blueprint name')).toHaveValue('Field response prototype');
   await page.getByRole('button', { name: 'Evolution', exact: true }).click();
   await transfer(page);
   await expect(page.getByText('Benchmark complete', { exact: true })).toBeVisible();

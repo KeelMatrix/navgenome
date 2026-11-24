@@ -4,4 +4,5 @@
 .workspace-switch button[aria-pressed="true"] { border-color: #396967; color: #a2e8df; background: #18302f; }
 .workspace-switch button span { font: 8px var(--mono); letter-spacing: .6px; color: #8cb9b5; background: #243d3a; border-radius: 3px; padding: 4px; }
 .workspace-switch > small { margin-left: auto; color: #6f8393; font: 10px var(--mono); }
+.workspace-switch { flex-wrap: wrap; }
 @media (max-width: 650px) { .workspace-switch { gap: 3px; margin-bottom: 20px; } .workspace-switch button { padding: 9px 10px; } .workspace-switch > small { display: none; } }

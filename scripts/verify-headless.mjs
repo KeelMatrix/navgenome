@@ -1,11 +1,46 @@
 import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 const run = args => execFileSync(process.execPath, args, { stdio: 'inherit' });
 const hash = path => createHash('sha256').update(readFileSync(path)).digest('hex');
+
+function verifyMissions(scratch) {
+  const cli = args => JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', 'scripts/mission.ts', ...args],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1024 * 1024 }));
+  const fixture = JSON.parse(readFileSync('docs/fixtures/mission-outcomes.json', 'utf8'));
+  assert.equal(new Set(fixture.cases.filter(row => row.recommended && row.status === 'completed').map(row => row.assignment)).size, 6);
+  assert.ok(fixture.cases.some(row => row.reason === 'battery' && !row.recommended));
+  for (const [index, row] of fixture.cases.entries()) {
+    const file = join(scratch, 'mission-' + index + '.json');
+    const args = ['run', row.assignment];
+    if (row.seed !== null) args.push('--seed', String(row.seed));
+    if (!row.recommended) {
+      const blueprint = join(scratch, 'design-' + index + '.json');
+      writeFileSync(blueprint, JSON.stringify(row.blueprint));
+      args.push('--blueprint', blueprint);
+    }
+    const result = cli([...args, '--out', file]);
+    for (const field of ['status', 'reason', 'summary', 'events']) assert.deepEqual(result[field], row[field], row.assignment + ' ' + field);
+    for (const field of ['steps', 'collisions', 'dwellTicks']) assert.equal(result.measurements[field], row.measurements[field]);
+    for (const field of ['x', 'y', 'heading', 'energyUsed', 'energyRemaining', 'distanceTraveled']) {
+      assert.ok(Math.abs(result.measurements[field] - row.measurements[field]) <= 1e-7, row.assignment + ' ' + field);
+    }
+    const report = JSON.parse(readFileSync(file, 'utf8'));
+    assert.deepEqual(report.deployment.blueprint, row.blueprint);
+    assert.equal(report.deployment.plan.scenarioId, row.scenarioId);
+    assert.equal(report.engineVersion, fixture.engineVersion);
+    assert.equal(report.deployment.controller.kind, fixture.controller);
+    assert.equal(cli(['replay', file]).comparison, 'exact');
+    const retry = join(scratch, 'mission-retry-' + index + '.json');
+    cli([...args, '--out', retry]);
+    assert.equal(hash(file), hash(retry), row.assignment + ' retry changed report bytes');
+  }
+  console.log('Mission CLI verified ' + fixture.cases.length + ' measured cases, exact replays and byte-identical retries.');
+}
 const lock = readFileSync('package-lock.json', 'utf8');
 const { packages } = JSON.parse(lock);
 for (const key of ['node_modules/esbuild', 'node_modules/vite/node_modules/esbuild', 'node_modules/rollup']) {
@@ -39,6 +74,7 @@ try {
   if (outcomes.length !== 3 || !outcomes.every(result => result.terminationReason === 'battery' && result.energyRemaining === 0
     && result.energyUsed === 0.1 && result.steps < result.maxSteps)) throw new Error('Expected three battery-limited completed episodes.');
   run(['--import', 'tsx', 'scripts/benchmark-controller.ts', '--verify', depleted]);
+  verifyMissions(scratch);
   if (readFileSync('package-lock.json', 'utf8') !== lock) throw new Error('Frozen lockfile changed during verification.');
   console.log('Verified ' + process.platform + '/' + process.arch + ' Node ' + process.version + ' V8 ' + process.versions.v8 + ' report SHA-256 ' + hash(a));
 } finally {

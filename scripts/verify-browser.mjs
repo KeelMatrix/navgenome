@@ -16,7 +16,7 @@ try {
   server = fork('scripts/serve-static.mjs', ['--base', '/navgenome/', '--port', '0', '--directory', dist]);
   const timeout = AbortSignal.timeout(10_000);
   const [url] = await once(server, 'message', { signal: timeout });
-  execFileSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test'], {
+  execFileSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', ...process.argv.slice(2)], {
     stdio: 'inherit',
     env: { ...process.env, NAVGENOME_BROWSER_URL: url, NAVGENOME_BROWSER_OUTPUT: join(scratch, 'test-results') },
   });

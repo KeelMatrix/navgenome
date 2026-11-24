@@ -1,0 +1,429 @@
+{
+  "engineVersion": 1,
+  "controller": "reactive",
+  "cases": [
+    {
+      "assignment": "first-response",
+      "scenarioId": "rescue-atlas-v1/first-response",
+      "seed": null,
+      "blueprint": {
+        "format": "navgenome-blueprint",
+        "version": 1,
+        "id": "pocket-navigator",
+        "name": "Pocket Navigator",
+        "chassis": "compact",
+        "wheelbase": 14,
+        "motor": "balanced",
+        "rays": 9,
+        "range": 150,
+        "fov": 180,
+        "battery": "standard",
+        "finish": "amber"
+      },
+      "recommended": true,
+      "status": "completed",
+      "reason": "objectives",
+      "events": [
+        {
+          "tick": 278,
+          "kind": "reach",
+          "objectiveId": "beacon"
+        },
+        {
+          "tick": 278,
+          "kind": "complete",
+          "objectiveId": null
+        }
+      ],
+      "measurements": {
+        "x": 396.5333333333323,
+        "y": 198,
+        "heading": 0,
+        "steps": 278,
+        "energyUsed": 8.909899999999482,
+        "energyRemaining": 33.09010000000052,
+        "distanceTraveled": 296.5333333333326,
+        "collisions": 0,
+        "dwellTicks": 0
+      },
+      "summary": {
+        "completedObjectives": 1,
+        "totalObjectives": 1,
+        "score": 1261,
+        "elapsedSeconds": 4.633333333333333
+      }
+    },
+    {
+      "assignment": "survey-sweep",
+      "scenarioId": "rescue-atlas-v1/survey-sweep",
+      "seed": null,
+      "blueprint": {
+        "format": "navgenome-blueprint",
+        "version": 1,
+        "id": "longhaul-rover",
+        "name": "Longhaul Rover",
+        "chassis": "wide",
+        "wheelbase": 24,
+        "motor": "eco",
+        "rays": 5,
+        "range": 90,
+        "fov": 90,
+        "battery": "extended",
+        "finish": "indigo"
+      },
+      "recommended": true,
+      "status": "completed",
+      "reason": "objectives",
+      "events": [
+        {
+          "tick": 190,
+          "kind": "inspect",
+          "objectiveId": "bridge"
+        },
+        {
+          "tick": 487,
+          "kind": "inspect",
+          "objectiveId": "clinic"
+        },
+        {
+          "tick": 774,
+          "kind": "inspect",
+          "objectiveId": "shelter"
+        },
+        {
+          "tick": 774,
+          "kind": "complete",
+          "objectiveId": null
+        }
+      ],
+      "measurements": {
+        "x": 615.897403227093,
+        "y": 170.14123247876051,
+        "heading": -0.5141394653492348,
+        "steps": 774,
+        "energyUsed": 17.128928596160442,
+        "energyRemaining": 62.87107140383956,
+        "distanceTraveled": 554.5905073458554,
+        "collisions": 0,
+        "dwellTicks": 0
+      },
+      "summary": {
+        "completedObjectives": 3,
+        "totalObjectives": 3,
+        "score": 1256,
+        "elapsedSeconds": 12.9
+      }
+    },
+    {
+      "assignment": "supply-run",
+      "scenarioId": "rescue-atlas-v1/supply-run",
+      "seed": null,
+      "blueprint": {
+        "format": "navgenome-blueprint",
+        "version": 1,
+        "id": "pocket-navigator",
+        "name": "Pocket Navigator",
+        "chassis": "compact",
+        "wheelbase": 14,
+        "motor": "balanced",
+        "rays": 9,
+        "range": 150,
+        "fov": 180,
+        "battery": "standard",
+        "finish": "amber"
+      },
+      "recommended": true,
+      "status": "completed",
+      "reason": "objectives",
+      "events": [
+        {
+          "tick": 187,
+          "kind": "pickup",
+          "objectiveId": "pickup"
+        },
+        {
+          "tick": 473,
+          "kind": "deliver",
+          "objectiveId": "deliver"
+        },
+        {
+          "tick": 473,
+          "kind": "complete",
+          "objectiveId": null
+        }
+      ],
+      "measurements": {
+        "x": 567.3977877368493,
+        "y": 282.90227381822166,
+        "heading": 0.38267248382980945,
+        "steps": 473,
+        "energyUsed": 15.06211873413137,
+        "energyRemaining": 26.93788126586863,
+        "distanceTraveled": 499.62101758950735,
+        "collisions": 0,
+        "dwellTicks": 0
+      },
+      "summary": {
+        "completedObjectives": 2,
+        "totalObjectives": 2,
+        "score": 1235,
+        "elapsedSeconds": 7.883333333333333
+      }
+    },
+    {
+      "assignment": "narrow-passage",
+      "scenarioId": "rescue-atlas-v1/narrow-passage",
+      "seed": null,
+      "blueprint": {
+        "format": "navgenome-blueprint",
+        "version": 1,
+        "id": "gate-scout",
+        "name": "Gate Scout",
+        "chassis": "compact",
+        "wheelbase": 14,
+        "motor": "balanced",
+        "rays": 5,
+        "range": 150,
+        "fov": 180,
+        "battery": "standard",
+        "finish": "amber"
+      },
+      "recommended": true,
+      "status": "completed",
+      "reason": "objectives",
+      "events": [
+        {
+          "tick": 333,
+          "kind": "reach",
+          "objectiveId": "crew"
+        },
+        {
+          "tick": 333,
+          "kind": "complete",
+          "objectiveId": null
+        }
+      ],
+      "measurements": {
+        "x": 480.19999999999874,
+        "y": 180,
+        "heading": 0,
+        "steps": 333,
+        "energyUsed": 10.073250000000765,
+        "energyRemaining": 31.926749999999235,
+        "distanceTraveled": 355.1999999999991,
+        "collisions": 0,
+        "dwellTicks": 0
+      },
+      "summary": {
+        "completedObjectives": 1,
+        "totalObjectives": 1,
+        "score": 1265,
+        "elapsedSeconds": 5.55
+      }
+    },
+    {
+      "assignment": "unfamiliar-territory",
+      "scenarioId": "floodplain-v1/42",
+      "seed": 42,
+      "blueprint": {
+        "format": "navgenome-blueprint",
+        "version": 1,
+        "id": "pocket-navigator",
+        "name": "Pocket Navigator",
+        "chassis": "compact",
+        "wheelbase": 14,
+        "motor": "balanced",
+        "rays": 9,
+        "range": 150,
+        "fov": 180,
+        "battery": "standard",
+        "finish": "amber"
+      },
+      "recommended": true,
+      "status": "completed",
+      "reason": "objectives",
+      "events": [
+        {
+          "tick": 238,
+          "kind": "reach",
+          "objectiveId": "radio"
+        },
+        {
+          "tick": 487,
+          "kind": "reach",
+          "objectiveId": "evacuation"
+        },
+        {
+          "tick": 487,
+          "kind": "complete",
+          "objectiveId": null
+        }
+      ],
+      "measurements": {
+        "x": 607.5326884319928,
+        "y": 177.24501296757205,
+        "heading": -0.012585211788318063,
+        "steps": 487,
+        "energyUsed": 15.585977838044109,
+        "energyRemaining": 26.41402216195589,
+        "distanceTraveled": 518.34797968758,
+        "collisions": 0,
+        "dwellTicks": 0
+      },
+      "summary": {
+        "completedObjectives": 2,
+        "totalObjectives": 2,
+        "score": 1238,
+        "elapsedSeconds": 8.116666666666667
+      }
+    },
+    {
+      "assignment": "power-outage",
+      "scenarioId": "rescue-atlas-v1/power-outage",
+      "seed": null,
+      "blueprint": {
+        "format": "navgenome-blueprint",
+        "version": 1,
+        "id": "longhaul-rover",
+        "name": "Longhaul Rover",
+        "chassis": "wide",
+        "wheelbase": 24,
+        "motor": "eco",
+        "rays": 5,
+        "range": 90,
+        "fov": 90,
+        "battery": "extended",
+        "finish": "indigo"
+      },
+      "recommended": true,
+      "status": "completed",
+      "reason": "objectives",
+      "events": [
+        {
+          "tick": 507,
+          "kind": "reach",
+          "objectiveId": "relay"
+        },
+        {
+          "tick": 1031,
+          "kind": "reach",
+          "objectiveId": "bay"
+        },
+        {
+          "tick": 1031,
+          "kind": "complete",
+          "objectiveId": null
+        }
+      ],
+      "measurements": {
+        "x": 170.23999814998749,
+        "y": 266.64466839578256,
+        "heading": 3.0094304630978606,
+        "steps": 1031,
+        "energyUsed": 22.982991873674248,
+        "energyRemaining": 4.017008126325752,
+        "distanceTraveled": 727.6882027842826,
+        "collisions": 0,
+        "dwellTicks": 0
+      },
+      "summary": {
+        "completedObjectives": 2,
+        "totalObjectives": 2,
+        "score": 1125,
+        "elapsedSeconds": 17.183333333333334
+      }
+    },
+    {
+      "assignment": "power-outage",
+      "scenarioId": "rescue-atlas-v1/power-outage",
+      "seed": null,
+      "blueprint": {
+        "format": "navgenome-blueprint",
+        "version": 1,
+        "id": "panorama-scout",
+        "name": "Panorama Scout",
+        "chassis": "standard",
+        "wheelbase": 18,
+        "motor": "balanced",
+        "rays": 15,
+        "range": 210,
+        "fov": 270,
+        "battery": "light",
+        "finish": "teal"
+      },
+      "recommended": false,
+      "status": "failed",
+      "reason": "battery",
+      "events": [
+        {
+          "tick": 348,
+          "kind": "reach",
+          "objectiveId": "relay"
+        }
+      ],
+      "measurements": {
+        "x": 420.03627339062115,
+        "y": 230.66513373628553,
+        "heading": 2.9994863040475437,
+        "steps": 465,
+        "energyUsed": 18,
+        "energyRemaining": 0,
+        "distanceTraveled": 472.0947147688667,
+        "collisions": 0,
+        "dwellTicks": 0
+      },
+      "summary": {
+        "completedObjectives": 1,
+        "totalObjectives": 2,
+        "score": 400,
+        "elapsedSeconds": 7.75
+      }
+    },
+    {
+      "assignment": "power-outage",
+      "scenarioId": "rescue-atlas-v1/power-outage",
+      "seed": null,
+      "blueprint": {
+        "format": "navgenome-blueprint",
+        "version": 1,
+        "id": "longhaul-rover",
+        "name": "Longhaul Rover",
+        "chassis": "wide",
+        "wheelbase": 24,
+        "motor": "eco",
+        "rays": 5,
+        "range": 90,
+        "fov": 90,
+        "battery": "light",
+        "finish": "indigo"
+      },
+      "recommended": false,
+      "status": "failed",
+      "reason": "battery",
+      "events": [
+        {
+          "tick": 507,
+          "kind": "reach",
+          "objectiveId": "relay"
+        }
+      ],
+      "measurements": {
+        "x": 330.89331524515626,
+        "y": 245.28784852330338,
+        "heading": 3.0094292121386044,
+        "steps": 810,
+        "energyUsed": 18,
+        "energyRemaining": 0,
+        "distanceTraveled": 565.6215435086866,
+        "collisions": 0,
+        "dwellTicks": 0
+      },
+      "summary": {
+        "completedObjectives": 1,
+        "totalObjectives": 2,
+        "score": 400,
+        "elapsedSeconds": 13.5
+      }
+    }
+  ]
+}
