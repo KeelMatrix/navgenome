@@ -1,0 +1,704 @@
+{
+  "format": "navgenome-measured-training-examples",
+  "version": 1,
+  "engine": "navgenome-fixed-step-v3",
+  "fitnessVersion": 1,
+  "recordedWith": {
+    "platform": "win32",
+    "arch": "x64",
+    "node": "v26.7.0",
+    "v8": "14.6.202.34-node.28"
+  },
+  "presets": [
+    {
+      "settings": {
+        "seed": 42,
+        "evaluationSeed": 271828,
+        "policySeed": 0,
+        "populationSize": 8,
+        "generations": 5,
+        "hiddenSize": 4,
+        "mutationRate": 0.14,
+        "mutationSigma": 0.45,
+        "crossoverRate": 0.65,
+        "eliteFraction": 0.2,
+        "tournamentSize": 3,
+        "trainingCases": 2,
+        "evaluationCases": 3
+      },
+      "architecture": {
+        "inputs": 13,
+        "hidden": 4,
+        "outputs": 2
+      },
+      "blueprint": {
+        "format": "navgenome-blueprint",
+        "version": 1,
+        "id": "pocket-navigator",
+        "name": "Pocket Navigator",
+        "chassis": "compact",
+        "wheelbase": 14,
+        "motor": "balanced",
+        "rays": 9,
+        "range": 150,
+        "fov": 180,
+        "battery": "standard",
+        "finish": "amber"
+      },
+      "robot": {
+        "radius": 9,
+        "wheelbase": 14,
+        "maxWheelSpeed": 80,
+        "maxAngularSpeed": 5,
+        "lidarCount": 9,
+        "lidarRange": 150,
+        "lidarFov": 3.141592653589793,
+        "goalSensing": true,
+        "fixedDt": 0.016666666666666666,
+        "maxSteps": 1500,
+        "batteryCapacity": 42
+      },
+      "mission": "unfamiliar-territory",
+      "trainingSeeds": [
+        42,
+        2581720956
+      ],
+      "evaluationSeeds": [
+        3112453819,
+        1450100491,
+        2651501026
+      ],
+      "maxTicks": 110500,
+      "maxEpisodes": 85,
+      "maxCandidates": 40,
+      "history": [
+        {
+          "generation": 1,
+          "winnerId": "g1-r4",
+          "best": 586.309824528683,
+          "mean": 181.90948176950812,
+          "championId": "g1-r4",
+          "successfulEpisodes": 0,
+          "completedEpisodes": 16,
+          "physicsTicks": 20800
+        },
+        {
+          "generation": 2,
+          "winnerId": "g2-r2",
+          "best": 5034.747695923112,
+          "mean": 1356.1737851139421,
+          "championId": "g2-r2",
+          "successfulEpisodes": 4,
+          "completedEpisodes": 16,
+          "physicsTicks": 19684
+        },
+        {
+          "generation": 3,
+          "winnerId": "g3-r1",
+          "best": 5034.747695923112,
+          "mean": 1665.128819916817,
+          "championId": "g2-r2",
+          "successfulEpisodes": 5,
+          "completedEpisodes": 16,
+          "physicsTicks": 19247
+        },
+        {
+          "generation": 4,
+          "winnerId": "g4-r1",
+          "best": 5034.747695923112,
+          "mean": 1640.2480179835375,
+          "championId": "g2-r2",
+          "successfulEpisodes": 5,
+          "completedEpisodes": 16,
+          "physicsTicks": 19802
+        },
+        {
+          "generation": 5,
+          "winnerId": "g5-r7",
+          "best": 5036.793712003129,
+          "mean": 1383.8169996330232,
+          "championId": "g5-r7",
+          "successfulEpisodes": 4,
+          "completedEpisodes": 16,
+          "physicsTicks": 19416
+        }
+      ],
+      "initial": {
+        "id": "g1-r4",
+        "fitness": 586.309824528683,
+        "cases": [
+          {
+            "scenario": "floodplain-v1/42",
+            "status": "failed",
+            "reason": "step-budget",
+            "objectives": 1,
+            "events": [
+              {
+                "tick": 907,
+                "kind": "reach",
+                "objectiveId": "radio"
+              }
+            ],
+            "ticks": 1300,
+            "energyUsed": 37.905888839508485,
+            "energyRemaining": 4.094111160491516,
+            "contacts": 38,
+            "elapsedSeconds": 21.666666666666668
+          },
+          {
+            "scenario": "floodplain-v1/2581720956",
+            "status": "failed",
+            "reason": "step-budget",
+            "objectives": 1,
+            "events": [
+              {
+                "tick": 978,
+                "kind": "reach",
+                "objectiveId": "radio"
+              }
+            ],
+            "ticks": 1300,
+            "energyUsed": 37.71707772742342,
+            "energyRemaining": 4.2829222725765765,
+            "contacts": 68,
+            "elapsedSeconds": 21.666666666666668
+          }
+        ]
+      },
+      "champion": {
+        "id": "g5-r7",
+        "fitness": 5036.793712003129,
+        "cases": [
+          {
+            "scenario": "floodplain-v1/42",
+            "status": "completed",
+            "reason": "objectives",
+            "objectives": 2,
+            "events": [
+              {
+                "tick": 429,
+                "kind": "reach",
+                "objectiveId": "radio"
+              },
+              {
+                "tick": 1010,
+                "kind": "reach",
+                "objectiveId": "evacuation"
+              },
+              {
+                "tick": 1010,
+                "kind": "complete",
+                "objectiveId": null
+              }
+            ],
+            "ticks": 1010,
+            "energyUsed": 25.58184340481416,
+            "energyRemaining": 16.41815659518584,
+            "contacts": 0,
+            "elapsedSeconds": 16.833333333333332
+          },
+          {
+            "scenario": "floodplain-v1/2581720956",
+            "status": "completed",
+            "reason": "objectives",
+            "objectives": 2,
+            "events": [
+              {
+                "tick": 413,
+                "kind": "reach",
+                "objectiveId": "radio"
+              },
+              {
+                "tick": 832,
+                "kind": "reach",
+                "objectiveId": "evacuation"
+              },
+              {
+                "tick": 832,
+                "kind": "complete",
+                "objectiveId": null
+              }
+            ],
+            "ticks": 832,
+            "energyUsed": 21.093951199159136,
+            "energyRemaining": 20.906048800840864,
+            "contacts": 0,
+            "elapsedSeconds": 13.866666666666667
+          }
+        ]
+      },
+      "reference": [
+        {
+          "scenario": "floodplain-v1/42",
+          "status": "completed",
+          "reason": "objectives",
+          "objectives": 2,
+          "events": [
+            {
+              "tick": 238,
+              "kind": "reach",
+              "objectiveId": "radio"
+            },
+            {
+              "tick": 487,
+              "kind": "reach",
+              "objectiveId": "evacuation"
+            },
+            {
+              "tick": 487,
+              "kind": "complete",
+              "objectiveId": null
+            }
+          ],
+          "ticks": 487,
+          "energyUsed": 15.585977862073129,
+          "energyRemaining": 26.41402213792687,
+          "contacts": 0,
+          "elapsedSeconds": 8.116666666666667
+        },
+        {
+          "scenario": "floodplain-v1/2581720956",
+          "status": "completed",
+          "reason": "objectives",
+          "objectives": 2,
+          "events": [
+            {
+              "tick": 228,
+              "kind": "reach",
+              "objectiveId": "radio"
+            },
+            {
+              "tick": 515,
+              "kind": "reach",
+              "objectiveId": "evacuation"
+            },
+            {
+              "tick": 515,
+              "kind": "complete",
+              "objectiveId": null
+            }
+          ],
+          "ticks": 515,
+          "energyUsed": 16.504936284437942,
+          "energyRemaining": 25.495063715562058,
+          "contacts": 0,
+          "elapsedSeconds": 8.583333333333334
+        }
+      ],
+      "evaluation": [
+        {
+          "scenario": "floodplain-v1/3112453819",
+          "status": "completed",
+          "reason": "objectives",
+          "objectives": 2,
+          "events": [
+            {
+              "tick": 410,
+              "kind": "reach",
+              "objectiveId": "radio"
+            },
+            {
+              "tick": 957,
+              "kind": "reach",
+              "objectiveId": "evacuation"
+            },
+            {
+              "tick": 957,
+              "kind": "complete",
+              "objectiveId": null
+            }
+          ],
+          "ticks": 957,
+          "energyUsed": 24.322521934936493,
+          "energyRemaining": 17.677478065063507,
+          "contacts": 0,
+          "elapsedSeconds": 15.95
+        },
+        {
+          "scenario": "floodplain-v1/1450100491",
+          "status": "completed",
+          "reason": "objectives",
+          "objectives": 2,
+          "events": [
+            {
+              "tick": 369,
+              "kind": "reach",
+              "objectiveId": "radio"
+            },
+            {
+              "tick": 805,
+              "kind": "reach",
+              "objectiveId": "evacuation"
+            },
+            {
+              "tick": 805,
+              "kind": "complete",
+              "objectiveId": null
+            }
+          ],
+          "ticks": 805,
+          "energyUsed": 20.46061977534007,
+          "energyRemaining": 21.53938022465993,
+          "contacts": 0,
+          "elapsedSeconds": 13.416666666666666
+        },
+        {
+          "scenario": "floodplain-v1/2651501026",
+          "status": "completed",
+          "reason": "objectives",
+          "objectives": 2,
+          "events": [
+            {
+              "tick": 413,
+              "kind": "reach",
+              "objectiveId": "radio"
+            },
+            {
+              "tick": 780,
+              "kind": "reach",
+              "objectiveId": "evacuation"
+            },
+            {
+              "tick": 780,
+              "kind": "complete",
+              "objectiveId": null
+            }
+          ],
+          "ticks": 780,
+          "energyUsed": 19.757663867339048,
+          "energyRemaining": 22.242336132660952,
+          "contacts": 0,
+          "elapsedSeconds": 13
+        }
+      ],
+      "completedCandidates": 40,
+      "completedEpisodes": 85,
+      "ticks": 102493,
+      "evaluationStartTick": 99951
+    },
+    {
+      "settings": {
+        "seed": 1,
+        "evaluationSeed": 271828,
+        "policySeed": 0,
+        "populationSize": 8,
+        "generations": 5,
+        "hiddenSize": 4,
+        "mutationRate": 0.14,
+        "mutationSigma": 0.45,
+        "crossoverRate": 0.65,
+        "eliteFraction": 0.2,
+        "tournamentSize": 3,
+        "trainingCases": 2,
+        "evaluationCases": 3
+      },
+      "architecture": {
+        "inputs": 13,
+        "hidden": 4,
+        "outputs": 2
+      },
+      "blueprint": {
+        "format": "navgenome-blueprint",
+        "version": 1,
+        "id": "pocket-navigator",
+        "name": "Pocket Navigator",
+        "chassis": "compact",
+        "wheelbase": 14,
+        "motor": "balanced",
+        "rays": 9,
+        "range": 150,
+        "fov": 180,
+        "battery": "standard",
+        "finish": "amber"
+      },
+      "robot": {
+        "radius": 9,
+        "wheelbase": 14,
+        "maxWheelSpeed": 80,
+        "maxAngularSpeed": 5,
+        "lidarCount": 9,
+        "lidarRange": 150,
+        "lidarFov": 3.141592653589793,
+        "goalSensing": true,
+        "fixedDt": 0.016666666666666666,
+        "maxSteps": 1500,
+        "batteryCapacity": 42
+      },
+      "mission": "unfamiliar-territory",
+      "trainingSeeds": [
+        42,
+        2581720956
+      ],
+      "evaluationSeeds": [
+        3112453819,
+        1450100491,
+        2651501026
+      ],
+      "maxTicks": 110500,
+      "maxEpisodes": 85,
+      "maxCandidates": 40,
+      "history": [
+        {
+          "generation": 1,
+          "winnerId": "g1-r5",
+          "best": 149.56226685952032,
+          "mean": 23.381267678057608,
+          "championId": "g1-r5",
+          "successfulEpisodes": 0,
+          "completedEpisodes": 16,
+          "physicsTicks": 20800
+        },
+        {
+          "generation": 2,
+          "winnerId": "g2-r1",
+          "best": 149.56226685952032,
+          "mean": 51.724845865041424,
+          "championId": "g1-r5",
+          "successfulEpisodes": 0,
+          "completedEpisodes": 16,
+          "physicsTicks": 20794
+        },
+        {
+          "generation": 3,
+          "winnerId": "g3-r4",
+          "best": 2832.81311297446,
+          "mean": 403.5825053826006,
+          "championId": "g3-r4",
+          "successfulEpisodes": 1,
+          "completedEpisodes": 16,
+          "physicsTicks": 20395
+        },
+        {
+          "generation": 4,
+          "winnerId": "g4-r1",
+          "best": 2832.81311297446,
+          "mean": 414.771596900966,
+          "championId": "g3-r4",
+          "successfulEpisodes": 1,
+          "completedEpisodes": 16,
+          "physicsTicks": 20167
+        },
+        {
+          "generation": 5,
+          "winnerId": "g5-r1",
+          "best": 2832.81311297446,
+          "mean": 386.6042619215341,
+          "championId": "g3-r4",
+          "successfulEpisodes": 1,
+          "completedEpisodes": 16,
+          "physicsTicks": 20395
+        }
+      ],
+      "initial": {
+        "id": "g1-r5",
+        "fitness": 149.56226685952032,
+        "cases": [
+          {
+            "scenario": "floodplain-v1/42",
+            "status": "failed",
+            "reason": "step-budget",
+            "objectives": 0,
+            "events": [],
+            "ticks": 1300,
+            "energyUsed": 29.029992493475817,
+            "energyRemaining": 12.970007506524182,
+            "contacts": 593,
+            "elapsedSeconds": 21.666666666666668
+          },
+          {
+            "scenario": "floodplain-v1/2581720956",
+            "status": "failed",
+            "reason": "step-budget",
+            "objectives": 0,
+            "events": [],
+            "ticks": 1300,
+            "energyUsed": 31.400063677035437,
+            "energyRemaining": 10.599936322964563,
+            "contacts": 824,
+            "elapsedSeconds": 21.666666666666668
+          }
+        ]
+      },
+      "champion": {
+        "id": "g3-r4",
+        "fitness": 2832.81311297446,
+        "cases": [
+          {
+            "scenario": "floodplain-v1/42",
+            "status": "completed",
+            "reason": "objectives",
+            "objectives": 2,
+            "events": [
+              {
+                "tick": 377,
+                "kind": "reach",
+                "objectiveId": "radio"
+              },
+              {
+                "tick": 895,
+                "kind": "reach",
+                "objectiveId": "evacuation"
+              },
+              {
+                "tick": 895,
+                "kind": "complete",
+                "objectiveId": null
+              }
+            ],
+            "ticks": 895,
+            "energyUsed": 27.74743246035255,
+            "energyRemaining": 14.252567539647453,
+            "contacts": 0,
+            "elapsedSeconds": 14.916666666666666
+          },
+          {
+            "scenario": "floodplain-v1/2581720956",
+            "status": "failed",
+            "reason": "step-budget",
+            "objectives": 1,
+            "events": [
+              {
+                "tick": 586,
+                "kind": "reach",
+                "objectiveId": "radio"
+              }
+            ],
+            "ticks": 1300,
+            "energyUsed": 39.78792215187166,
+            "energyRemaining": 2.212077848128341,
+            "contacts": 19,
+            "elapsedSeconds": 21.666666666666668
+          }
+        ]
+      },
+      "reference": [
+        {
+          "scenario": "floodplain-v1/42",
+          "status": "completed",
+          "reason": "objectives",
+          "objectives": 2,
+          "events": [
+            {
+              "tick": 238,
+              "kind": "reach",
+              "objectiveId": "radio"
+            },
+            {
+              "tick": 487,
+              "kind": "reach",
+              "objectiveId": "evacuation"
+            },
+            {
+              "tick": 487,
+              "kind": "complete",
+              "objectiveId": null
+            }
+          ],
+          "ticks": 487,
+          "energyUsed": 15.585977862073129,
+          "energyRemaining": 26.41402213792687,
+          "contacts": 0,
+          "elapsedSeconds": 8.116666666666667
+        },
+        {
+          "scenario": "floodplain-v1/2581720956",
+          "status": "completed",
+          "reason": "objectives",
+          "objectives": 2,
+          "events": [
+            {
+              "tick": 228,
+              "kind": "reach",
+              "objectiveId": "radio"
+            },
+            {
+              "tick": 515,
+              "kind": "reach",
+              "objectiveId": "evacuation"
+            },
+            {
+              "tick": 515,
+              "kind": "complete",
+              "objectiveId": null
+            }
+          ],
+          "ticks": 515,
+          "energyUsed": 16.504936284437942,
+          "energyRemaining": 25.495063715562058,
+          "contacts": 0,
+          "elapsedSeconds": 8.583333333333334
+        }
+      ],
+      "evaluation": [
+        {
+          "scenario": "floodplain-v1/3112453819",
+          "status": "completed",
+          "reason": "objectives",
+          "objectives": 2,
+          "events": [
+            {
+              "tick": 838,
+              "kind": "reach",
+              "objectiveId": "radio"
+            },
+            {
+              "tick": 1101,
+              "kind": "reach",
+              "objectiveId": "evacuation"
+            },
+            {
+              "tick": 1101,
+              "kind": "complete",
+              "objectiveId": null
+            }
+          ],
+          "ticks": 1101,
+          "energyUsed": 34.51365690902016,
+          "energyRemaining": 7.486343090979837,
+          "contacts": 0,
+          "elapsedSeconds": 18.35
+        },
+        {
+          "scenario": "floodplain-v1/1450100491",
+          "status": "failed",
+          "reason": "step-budget",
+          "objectives": 1,
+          "events": [
+            {
+              "tick": 832,
+              "kind": "reach",
+              "objectiveId": "radio"
+            }
+          ],
+          "ticks": 1300,
+          "energyUsed": 40.30720410278775,
+          "energyRemaining": 1.6927958972122503,
+          "contacts": 0,
+          "elapsedSeconds": 21.666666666666668
+        },
+        {
+          "scenario": "floodplain-v1/2651501026",
+          "status": "failed",
+          "reason": "step-budget",
+          "objectives": 1,
+          "events": [
+            {
+              "tick": 601,
+              "kind": "reach",
+              "objectiveId": "radio"
+            }
+          ],
+          "ticks": 1300,
+          "energyUsed": 40.1503349364371,
+          "energyRemaining": 1.849665063562904,
+          "contacts": 29,
+          "elapsedSeconds": 21.666666666666668
+        }
+      ],
+      "completedCandidates": 40,
+      "completedEpisodes": 85,
+      "ticks": 107254,
+      "evaluationStartTick": 103553
+    }
+  ]
+}

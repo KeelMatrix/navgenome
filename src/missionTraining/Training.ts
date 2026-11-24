@@ -15,6 +15,7 @@ export interface GenerationEvidence {
 }
 export interface TrainingSnapshot {
   phase: TrainingPhase; generation: number; candidates: number; episodes: number; ticks: number;
+  evaluationStartTick: number | null;
   history: GenerationEvidence[]; initial: CandidateEvidence | null; champion: CandidateEvidence | null; latest: CandidateEvidence | null;
   reference: MissionReport[]; evaluation: MissionReport[];
 }
@@ -50,7 +51,7 @@ export class MissionTrainer {
   private current: ActiveCase | null = null;
   private individualIndex = 0;
   private candidateCases: MissionReport[] = [];
-  private evaluationStarted = false;
+  private evaluationStartTick: number | null = null;
   private phaseValue: TrainingPhase = 'ready';
   private generation = 1;
   private generations: GenerationEvidence[] = [];
@@ -90,8 +91,8 @@ export class MissionTrainer {
 
   startEvaluation() {
     if (!this.champion || !['baseline-complete', 'trained', 'cancelled'].includes(this.phase)
-      || this.evaluationStarted || !this.evaluation.length) throw new Error('Unfamiliar evaluation requires a selected champion and an unused evaluation suite.');
-    this.evaluationStarted = true;
+      || this.evaluationStartTick !== null || !this.evaluation.length) throw new Error('Unfamiliar evaluation requires a selected champion and an unused evaluation suite.');
+    this.evaluationStartTick = this.ticks;
     this.phaseValue = 'evaluating';
   }
 
@@ -185,6 +186,7 @@ export class MissionTrainer {
 
   snapshot(): TrainingSnapshot {
     return { phase: this.phase, generation: this.generation, candidates: this.candidates, episodes: this.episodes, ticks: this.ticks,
+      evaluationStartTick: this.evaluationStartTick,
       history: this.generations.slice(), initial: this.initial, champion: this.champion, latest: this.latest,
       reference: this.referenceReports.slice(), evaluation: this.evaluationReports.slice() };
   }
