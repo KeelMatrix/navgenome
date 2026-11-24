@@ -1,6 +1,6 @@
 # Personal Garage
 
-On a first visit, choose **Try the gate** in the Garage. The lesson has its own Gate Scout. Pick a body size and run the experiment. Watch the robot approach the gap, then read which target it reached, the time and energy it used, and whether it made contact. Change the body size in the next setup. The result still describes the body that made that run. **Save result and robot** keeps both in the Garage. **Save and continue** also opens the next activity. [Academy experiments](ACADEMY.md)
+On a first visit, choose **Try the gate** in the Garage. The lesson has its own Gate Scout. A compact body fits the opening. Watch it approach the gap, then read which target it reached, the time and energy it used, and whether it made contact. Try another body to check clearance, or keep the compact body and change the motor to measure a second run. The first result stays available as you edit. **Save result and robot** keeps both in the Garage. **Save and continue** also opens the next activity. [Academy experiments](ACADEMY.md)
 
 On returning, **Continue your work** shows the selected saved robot, last saved comparison and last pinned run when available. Open them directly, or follow the next lesson link. A paused Academy run or finished unsaved result in the current tab also appears here. Save or export before closing the tab to retain that work across reloads.
 
@@ -52,7 +52,7 @@ The personal collection uses one revision-checked IndexedDB transaction for each
 | Physical revisions per card | 12 |
 | Named controller entries | 6 |
 | Distinct pooled training artifacts | 12 |
-| Pinned flights | 40 |
+| Pinned runs | 40 |
 | Saved investigations | 20 |
 | Individual trained controller | 384 KiB |
 | Individual mission report | 512 KiB |
