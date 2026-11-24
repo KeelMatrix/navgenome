@@ -2,7 +2,7 @@ import { BENCHMARK_ROUNDOFF_LIMIT } from '../benchmark/ReplayDiagnostic';
 import { canonicalScientificJson as canonical } from '../core/CanonicalJson';
 import { energyRate } from '../core/Energy';
 import type { RobotAction } from '../core/types';
-import type { Blueprint } from '../garage/Blueprint';
+import { compareParts, compareRobotConfigs } from '../garage/Blueprint';
 import { ENGINE_VERSION, isRecordedEngine } from '../robust/CompletedEpisode';
 import {
   MissionRunner, missionStartingEnergy, summarizeMission, validateDeployment,
@@ -116,7 +116,6 @@ export function parseMissionReport(text: string): MissionReport {
   return validateMissionReport(value);
 }
 
-const partKeys = ['chassis', 'wheelbase', 'motor', 'rays', 'range', 'fov', 'battery', 'finish'] as const satisfies readonly (keyof Blueprint)[];
 function evidenceVersions(r: MissionReport) {
   return { format: r.format, version: r.version, coreEngine: r.coreEngine, engineVersion: r.engineVersion,
     planVersion: r.deployment.plan.version, scoringVersion: r.deployment.plan.scoringVersion };
@@ -146,8 +145,7 @@ export function missionRecordGroup(report: MissionReport): string {
 export function compareMissionDesigns(left: MissionReport, right: MissionReport) {
   const a = left.deployment;
   const b = right.deployment;
-  const parts = partKeys.filter(key => a.blueprint[key] !== b.blueprint[key])
-    .map(part => ({ part, before: a.blueprint[part], after: b.blueprint[part] }));
+  const parts = compareParts(a.blueprint, b.blueprint);
   const differences: string[] = [];
   const versions = compareEvidenceVersions(left, right);
   if (versions.status === 'incompatible') differences.push('Evidence format, physics engine or mission rules differ.');
@@ -160,8 +158,7 @@ export function compareMissionDesigns(left: MissionReport, right: MissionReport)
   const provenance = (c: typeof a.controller) => c.kind === 'neural' ? c.training ?? null : null;
   const provenanceDiffers = canonical(provenance(a.controller)) !== canonical(provenance(b.controller));
   if (a.mode === 'practice' && b.mode === 'practice' && canonical(left.actions) !== canonical(right.actions)) differences.push('Practice wheel inputs differ.');
-  const derived = (Object.keys(a.robot) as (keyof typeof a.robot)[]).filter(key => a.robot[key] !== b.robot[key])
-    .map(field => ({ field, before: a.robot[field], after: b.robot[field] }));
+  const derived = compareRobotConfigs(a.robot, b.robot);
   return { versions, parts, derived, differences, provenanceDiffers };
 }
 

@@ -86,6 +86,18 @@ export function parseBlueprint(text: string): Blueprint {
   return validateBlueprint(value);
 }
 
+const componentKeys = ['chassis', 'wheelbase', 'motor', 'rays', 'range', 'fov', 'battery', 'finish'] as const;
+
+export function compareParts(left: Blueprint, right: Blueprint) {
+  return componentKeys.filter(part => left[part] !== right[part])
+    .map(part => ({ part, before: left[part], after: right[part] }));
+}
+
+export function compareRobotConfigs(left: RobotConfig, right: RobotConfig) {
+  return (Object.keys(left) as (keyof RobotConfig)[]).filter(field => left[field] !== right[field])
+    .map(field => ({ field, before: left[field], after: right[field] }));
+}
+
 export function cloneBlueprint(original: Blueprint): Blueprint {
   const bp = validateBlueprint(original);
   return validateBlueprint({ ...bp, id: crypto.randomUUID(), name: bp.name.slice(0, 41) + ' (copy)' });

@@ -8,6 +8,7 @@ import type { MissionReport } from '../missions/MissionRunner';
 import { physicalIdentity, type Origin, type RobotCard } from '../personal/LibraryData';
 import type { PersonalLibrary } from '../personal/PersonalLibrary';
 import { BlueprintPreview } from './BlueprintPreview';
+import { DesignComparison } from './DesignComparison';
 import { MissionComparisonDetails } from './MissionDebrief';
 import { downloadPersonal, PersonalFiles } from './PersonalFiles';
 import { PersonalReplay } from './PersonalReplay';
@@ -80,7 +81,7 @@ export function PersonalCollection({ library, draft, onEdit, onAcademy, onOpenCo
       {!robot ? <div className="personal-empty"><Wrench/><h3>Your first robot</h3><p>Keep the current hardware and finish as revision 1. Later component changes get their own revision.</p>
         <button className="button button-primary" disabled={busy || !ready} onClick={()=>void run(async()=>{ setRobot(await library.saveRobot(draft)); },'Robot saved.')}>Save current robot</button></div> :
         <><label className="garage-field">Robot card<select value={robot.id} onChange={e=>setRobot(e.target.value)}>{data.robots.map(r=><option key={r.id} value={r.id}>{r.blueprint.name}{r.archived?' · archived':''}</option>)}</select></label>
-        <RobotDetails key={robot.id + '/' + robot.currentRevision} robot={robot}
+        <RobotDetails key={robot.id + '/' + robot.currentRevision} robot={robot} cards={data.robots}
           canRemove={!robot.archived || !(data.controllers.some(c=>c.robotId===robot.id) || data.attempts.some(a=>a.robotId===robot.id))}
           onEdit={b=>void run(async()=>{await library.selectRobot(robot.id); if(live.current) onEdit(b);})}
           onClone={()=>void run(async()=>{setRobot(await library.cloneRobot(robot.id));},'Independent robot card created.')}
@@ -146,7 +147,7 @@ function ControllerName({ current, disabled, save }: { current:string; disabled:
   </div></details>;
 }
 
-function RobotDetails({ robot, canRemove, onEdit, onClone, onRemove }: { robot: RobotCard; canRemove:boolean; onEdit:(b:Blueprint)=>void;onClone:()=>void;onRemove:()=>void }) {
+function RobotDetails({ robot, cards, canRemove, onEdit, onClone, onRemove }: { robot: RobotCard; cards: RobotCard[]; canRemove:boolean; onEdit:(b:Blueprint)=>void;onClone:()=>void;onRemove:()=>void }) {
   const [index,setIndex] = useState(robot.currentRevision-1);
   const b = robot.revisions[index], hardware = deriveDesign(b).robot;
   return <div className="personal-robot">
@@ -157,6 +158,7 @@ function RobotDetails({ robot, canRemove, onEdit, onClone, onRemove }: { robot: 
       <div className="personal-actionbar">{!robot.archived && <button className="button button-primary" onClick={()=>onEdit({...b,id:robot.blueprint.id,name:robot.blueprint.name,finish:robot.blueprint.finish})}><Wrench size={14}/> Edit in workshop</button>}
         <button className="button" onClick={onClone}><Copy size={14}/> Clone robot card</button>
         {canRemove && <button className="button" onClick={onRemove}><Trash2 size={14}/> {robot.archived?'Remove archived card':'Delete robot card'}</button>}</div>
+      <DesignComparison cards={cards} robot={robot} index={index}/>
     </div>
   </div>;
 }

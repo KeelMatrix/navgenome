@@ -61,6 +61,9 @@ test('train a mission robot, inspect an evaluation failure and fly the portable 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await button(page, 'Retain controller and case').click();
   await expect(page.getByText('Controller and selected case retained on this browser.')).toBeVisible();
+  await page.getByLabel('Controller name', { exact: true }).fill('Floodplain responder');
+  await button(page, 'Save controller to Garage').click();
+  await expect(page.getByText('Named controller saved in your Garage.')).toBeVisible();
   const path = await download(page, 'Export trained controller', info, 'trained.json');
   const artifact: TrainingArtifact = JSON.parse(await readFile(path, 'utf8'));
   expect(artifact.champion.fitness).toBeGreaterThan(artifact.initial.fitness);
@@ -108,6 +111,19 @@ test('train a mission robot, inspect an evaluation failure and fly the portable 
   expect(deployed.deployment.robot).toEqual(artifact.plan.robot);
   const replay = cli('mission.ts', ['replay', attempt, '--allow-roundoff']);
   expect(['exact', 'within-roundoff']).toContain(replay.comparison);
+  await button(page, 'Save robot and flight').click();
+  await expect(page.getByText('Robot and flight saved in your Garage.')).toBeVisible();
+  await button(page, 'Return to robot Garage').click();
+  await button(page, 'Open personal collection').click();
+  await button(page, 'Files').click();
+  const collection = await download(page, 'Export personal collection', info, 'personal.json');
+  const catalog = cli('personal.ts', ['inspect', collection]);
+  expect(catalog.controllers).toMatchObject([{ name: 'Floodplain responder', origin: 'local' }]);
+  expect(catalog.attempts).toMatchObject([{ mode: 'autonomous', origin: 'local' }]);
+  const archivedReplay = cli('personal.ts', ['replay', collection, '--attempt', catalog.attempts[0].id, '--allow-roundoff']);
+  expect(archivedReplay.recomputed.deployment.controller.genome).toEqual(artifact.champion.genome);
+  expect(archivedReplay.recomputed.events).toEqual(deployed.events);
+  expect(archivedReplay.comparison).toBe(replay.comparison);
 });
 
 test('recorded failure opens at its measured case and can rerun its configuration', async ({ page }) => {
