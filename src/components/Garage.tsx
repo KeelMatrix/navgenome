@@ -32,7 +32,9 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
   const [shelf] = useState(() => new BlueprintShelf());
   const [writing, setWriting] = useState(false);
   const [savedId, setSavedId] = useState('');
-  const [name, setName] = useState(draft.name);
+  const [nameEdit, setNameEdit] = useState<{ id: string; value: string } | null>(null);
+  const name = nameEdit?.id === draft.id ? nameEdit.value : draft.name;
+  const namedDraft = (design: Blueprint) => validateBlueprint({ ...design, name });
   const [previewFan, setPreviewFan] = useState(true);
   const [previewFootprint, setPreviewFootprint] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<Blueprint | null>(null);
@@ -48,7 +50,6 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
     try { showCollection(shelf.reload()); } catch(error) { setNotice({ text: errorText(error), error:true, library:true }); }
     return () => { sequence.current++; };
   }, [shelf]);
-  useEffect(()=>setName(draft.name), [draft.name, draft.id]);
   useEffect(()=>{if (deleteTarget) confirmDelete.current?.showModal();},[deleteTarget]);
   const msg = (text: string, error = false, library = false) => setNotice({ text, error, library });
   const localMsg = (text: string, error = false) => msg(text,error,true);
@@ -56,24 +57,26 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
     if (writing) return;
     setWriting(true);
     try {
-      const items = deletion ? await shelf.remove(deletion.id) : await shelf.save(draft);
+      const items = deletion ? await shelf.remove(deletion.id) : await shelf.save(namedDraft(draft));
       showCollection(items, draft.id);
-      localMsg(deletion ? 'Deleted ' + deletion.name + '.' : 'Saved ' + draft.name + ' in this browser.');
+      localMsg(deletion ? 'Deleted ' + deletion.name + '.' : 'Saved ' + name.trim() + ' in this browser.');
     } catch (error) { localMsg(errorText(error), true); }
     finally { setWriting(false); }
   };
   const update = (next: Blueprint) => {
     sequence.current++;
-    try { const valid = validateBlueprint(next); deriveDesign(valid); onDraftChange(valid); msg(''); }
+    try { const valid = namedDraft(next); deriveDesign(valid); onDraftChange(valid); msg(''); }
     catch (error) { msg(errorText(error), true); }
   };
   const commitName = () => {
     const candidate = name.trim();
-    if (candidate === draft.name) return;
-    try { const valid = validateBlueprint({ ...draft, name:candidate }); sequence.current++; onDraftChange(valid); setName(valid.name); }
-    catch (error) { setName(draft.name); localMsg(errorText(error),true); }
+    if (candidate !== draft.name) {
+      try { const valid = namedDraft(draft); sequence.current++; onDraftChange(valid); }
+      catch (error) { localMsg(errorText(error),true); }
+    }
+    setNameEdit(null);
   };
-  const replace = (next: Blueprint, message: string, library = false) => { sequence.current++; onDraftChange({ ...next }); setName(next.name); msg(message,false,library); };
+  const replace = (next: Blueprint, message: string, library = false) => { sequence.current++; onDraftChange({ ...next }); setNameEdit(null); msg(message,false,library); };
   const readFile = async (file: File | undefined) => {
     if (!file) return;
     const current = ++sequence.current;
@@ -89,9 +92,10 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
   const saveRobot = async () => {
     setSavingRobot(true);
     try {
-      const id = await personal.library.saveRobot(draft);
+      const design = namedDraft(draft);
+      const id = await personal.library.saveRobot(design);
       const card = personal.library.data.robots.find(r=>r.id===id);
-      msg('Saved '+draft.name+' · hardware revision '+card?.currentRevision+'.');
+      msg('Saved '+design.name+' · hardware revision '+card?.currentRevision+'.');
     } catch (error) { msg(errorText(error),true); }
     finally { setSavingRobot(false); }
   };
@@ -135,7 +139,7 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
       </section>
     </div>
     <div className="personal-save-draft garage-panel"><div><strong>Save this robot</strong><p>Keep its design revisions, controllers and flights together in your personal collection.</p></div>
-      <label className="garage-field">Blueprint name<input maxLength={48} value={name} onChange={e=>setName(e.target.value)} onBlur={commitName} onKeyDown={e=>{if(e.key==='Enter') e.currentTarget.blur();}}/></label>
+      <label className="garage-field">Blueprint name<input maxLength={48} value={name} onChange={e=>setNameEdit({id:draft.id,value:e.target.value})} onBlur={commitName} onKeyDown={e=>{if(e.key==='Enter') e.currentTarget.blur();}}/></label>
       <button className="button button-primary" disabled={savingRobot || !personalState.ready} onClick={()=>void saveRobot()}><Save size={15}/> Save robot</button>
     </div>
     <TestYard draft={draft} pauseRef={pauseTest}/>
