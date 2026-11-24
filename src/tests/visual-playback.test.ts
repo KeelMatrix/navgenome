@@ -32,6 +32,23 @@ class Frames {
 }
 
 describe('fixed-step observation clock', () => {
+  it.each([30,60,144])('finishes the 333-tick first lesson after 5.55 seconds, rounded up to the next %i Hz paint', hz => {
+    for (const speed of [1,8]) {
+      const session = new AcademySession(prepareAcademy('fit'));
+      const host = new Frames();
+      let published = 0;
+      startVisualPlayback({ fixedDt: session.runner.deployment.robot.fixedDt, speed, onHidden() {}, advance(ticks) {
+        session.advance(ticks);
+        published++;
+        return !session.result;
+      } }, host);
+      for (let i = 1; !session.result && i <= 6 * hz; i++) host.at(1000 * i / hz);
+      expect(session.result?.reports[0].measurements.steps).toBe(333);
+      expect(host.now()).toBeCloseTo(Math.ceil(5.55 * hz / speed) * 1000 / hz, 8);
+      expect(published).toBeGreaterThan(20);
+      expect(host.queue.size).toBe(0);
+    }
+  });
   it.each([30, 60, 144])('publishes the same two real trials at %i Hz', hz => {
     const reference = new AcademySession(prepareAcademy('scan'));
     while (!reference.result) reference.advance(128);
