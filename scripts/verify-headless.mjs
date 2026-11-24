@@ -70,6 +70,21 @@ function verifyMissionTraining(scratch) {
   const attempt = JSON.parse(readFileSync(deployed,'utf8'));
   assert.equal(attempt.deployment.controller.training.format, 'navgenome-mission-controller');
   assert.equal(jsonCli('mission',['replay',deployed]).comparison, 'exact');
+  const collection = join(scratch, 'personal-garage.json');
+  const ids = jsonCli('personal', ['collect','--attempt',deployed,'--controller',file,'--out',collection]);
+  const catalog = jsonCli('personal', ['inspect',collection]);
+  assert.equal(catalog.controllers[0].origin, 'imported');
+  assert.equal(catalog.attempts[0].id, ids.attemptId);
+  assert.equal(catalog.investigations.length, 0);
+  assert.equal(jsonCli('personal', ['replay',collection,'--attempt',ids.attemptId]).comparison, 'exact');
+  assert.equal(jsonCli('personal', ['verify-controller',collection,'--controller',ids.controllerId]).comparison, 'exact');
+  const mutation = join(scratch, 'mutation-lesson.json');
+  jsonCli('academy', ['run','mutation','--mutation-seed','7','--out',mutation]);
+  const checkedMutation = jsonCli('academy', ['verify',mutation,'--regenerate-mutation']);
+  assert.equal(checkedMutation.flights.length, 3);
+  assert.ok(checkedMutation.flights.every(f => f.comparison === 'exact'));
+  assert.equal(checkedMutation.mutationRegeneration.comparison, 'exact');
+  console.log('Personal collection checked without awarding credit. Frozen flight, full training and seeded mutation verified independently.');
   console.log('Mission-trained controller verified. ' + result.initial + ' → ' + result.champion + ', ' + result.counts.ticks + ' ticks.');
 }
 const lock = readFileSync('package-lock.json', 'utf8');

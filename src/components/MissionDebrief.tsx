@@ -12,7 +12,7 @@ function endReason(report: MissionReport) {
     case 'objectives': return 'All objectives completed.';
     case 'battery': return 'Battery exhausted while the mission was still in progress. Try more available charge or a lower-draw motor and scanner.';
     case 'step-budget': return report.measurements.collisions > 0
-      ? 'Time limit reached. Contact steps show where the design or steering struggled with clearance.'
+      ? 'Time limit reached with recorded contacts. Inspect the contact ticks to see the wheel commands and blocked movement.'
       : 'Time limit reached. Check the unfinished objective, inspection speed and travel distance.';
     case 'cancelled': return 'You ended the attempt. Partial measurements are available.';
     case 'interrupted': return 'The workspace closed during the attempt. Partial measurements are available.';
@@ -38,6 +38,7 @@ export function MissionDebrief({ report, source }: { report: MissionReport; sour
     <p><strong>{d.plan.title} · {d.blueprint.name}</strong> · {d.controller.kind} · {d.mode}</p>
     {report.coreEngine !== ENGINE_VERSION && <p className="mission-warning">Historical measurement · {report.coreEngine}. This flight used an earlier physics engine.</p>}
     <p>{endReason(report)}</p>
+    {report.reason === 'battery' && d.controller.kind === 'neural' && <p>A hardware revision needs a controller trained on that configuration. Reactive control can test both battery choices.</p>}
     <dl className="mission-stats">
       <div><dt>Objectives</dt><dd>{summary.completedObjectives} / {summary.totalObjectives}</dd></div>
       <div><dt>Simulated time</dt><dd>{summary.elapsedSeconds.toFixed(2)} s</dd></div>
@@ -62,7 +63,12 @@ export function MissionComparisonDetails({ left, right }: { left: MissionReport;
   return <div className="mission-differences">
     <strong>{heading}</strong>
     {c.differences.map(note => <p key={note}>{note}</p>)}
-    {[left, right].map((r, i) => <p key={i}>{i ? 'B' : 'A'} · {r.coreEngine} · mission engine v{r.engineVersion} · {r.format} v{r.version} · {r.deployment.plan.scenarioId} · {r.deployment.plan.maxSteps} ticks · {r.deployment.plan.energyLimit ?? 'pack'} EU limit · {r.deployment.controller.kind} · {r.deployment.mode}</p>)}
+    {[left, right].map((r, i) => {
+      const { plan, controller, mode } = r.deployment;
+      return <p key={i}>{i ? 'B' : 'A'} · {r.coreEngine} · mission engine v{r.engineVersion} · {r.format} v{r.version} · {plan.scenarioId} · {plan.maxSteps} ticks · {plan.energyLimit ?? 'pack'} EU limit · {controller.kind} · {mode}
+        {controller.kind === 'neural' && <> · network {controller.architecture.inputs} → {controller.architecture.hidden} → {controller.architecture.outputs} · {controller.training?.champion.id ?? 'external genome'}</>}</p>;
+    })}
+    {c.provenanceDiffers && <p>Controller training provenance differs. The export includes the original evidence supplied for each flight.</p>}
     {c.parts.length ? <ul>{c.parts.map(p => <li key={p.part}>{p.part} · {p.before} → {p.after}</li>)}</ul> : <p>Both attempts used the same components and finish.</p>}
     {c.derived.length > 0 && <details><summary>Derived configuration changes</summary><ul>{c.derived.map(p => <li key={p.field}>{p.field} · {String(p.before)} → {String(p.after)}</li>)}</ul></details>}
     <button className="button" onClick={() => downloadJson(missionComparisonFile(left, right), 'navgenome-design-comparison.json')}><Download size={14}/> Download comparison</button>

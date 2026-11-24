@@ -130,12 +130,17 @@ export function compareEvidenceVersions(left: MissionReport, right: MissionRepor
   return { status, left: a, right: b } as const;
 }
 
+function policyIdentity(policy: MissionReport['deployment']['controller']) {
+  if (policy.kind !== 'neural') return policy;
+  return { kind: policy.kind, policySeed: policy.policySeed, architecture: policy.architecture, genome: policy.genome };
+}
+
 /** Alternative hardware may compete within the same declared task and control rules. */
 export function missionRecordGroup(report: MissionReport): string {
   const { plan, robot, mode, controller } = report.deployment;
   return canonical({ ...evidenceVersions(report), assignment: plan.id, scenario: plan.scenarioId,
     generator: plan.generatorVersion, world: plan.world, objectives: plan.objectives, constraints: plan.constraints,
-    ticks: plan.maxSteps, energy: plan.energyLimit, timestep: robot.fixedDt, mode, controller, actions: report.actions });
+    ticks: plan.maxSteps, energy: plan.energyLimit, timestep: robot.fixedDt, mode, controller: policyIdentity(controller), actions: report.actions });
 }
 
 export function compareMissionDesigns(left: MissionReport, right: MissionReport) {
@@ -151,11 +156,13 @@ export function compareMissionDesigns(left: MissionReport, right: MissionReport)
   if (a.plan.maxSteps !== b.plan.maxSteps || a.plan.energyLimit !== b.plan.energyLimit || canonical(a.plan.constraints) !== canonical(b.plan.constraints)
     || a.robot.fixedDt !== b.robot.fixedDt) differences.push('Mission budget or constraints differ.');
   if (a.mode !== b.mode) differences.push('Execution mode differs.');
-  if (canonical(a.controller) !== canonical(b.controller)) differences.push('Controller or policy seed differs.');
+  if (canonical(policyIdentity(a.controller)) !== canonical(policyIdentity(b.controller))) differences.push('Controller or policy seed differs.');
+  const provenance = (c: typeof a.controller) => c.kind === 'neural' ? c.training ?? null : null;
+  const provenanceDiffers = canonical(provenance(a.controller)) !== canonical(provenance(b.controller));
   if (a.mode === 'practice' && b.mode === 'practice' && canonical(left.actions) !== canonical(right.actions)) differences.push('Practice wheel inputs differ.');
   const derived = (Object.keys(a.robot) as (keyof typeof a.robot)[]).filter(key => a.robot[key] !== b.robot[key])
     .map(field => ({ field, before: a.robot[field], after: b.robot[field] }));
-  return { versions, parts, derived, differences };
+  return { versions, parts, derived, differences, provenanceDiffers };
 }
 
 export function missionComparisonFile(left: MissionReport, right: MissionReport) {

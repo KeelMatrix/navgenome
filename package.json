@@ -15,6 +15,8 @@
     "mission": "tsx scripts/mission.ts",
     "mission-train": "tsx scripts/mission-train.ts",
     "mission:trace": "tsx scripts/mission-trace.ts",
+    "academy": "tsx scripts/academy.ts",
+    "personal": "tsx scripts/personal.ts",
     "serve": "node scripts/serve-static.mjs",
     "verify:install": "node scripts/verify-install.mjs",
     "verify:headless": "node scripts/verify-headless.mjs",
