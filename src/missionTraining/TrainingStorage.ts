@@ -13,7 +13,7 @@ const published = new Set([
   '014128abd5c95baeaba1c86d987bdabc9002ade27185d94209b77beaca0e284a',
   '274f12b02ff1d129b72c1366fdf1135d4b22afb7bf0b90c48136397a7d23895c',
 ]);
-type Origin = 'local' | 'imported';
+type Origin = 'local' | 'imported' | 'example';
 interface Entry { artifact: TrainingArtifact; selection: ReplaySelection; origin: Origin }
 interface Store { getItem(key: string): string | null; setItem(key: string, value: string): void }
 interface Locks { request<T>(name: string, task: () => T): Promise<T> }
@@ -30,7 +30,7 @@ function selectedCase(file: TrainingArtifact, selection: ReplaySelection): Repla
 function readEntry(raw: string): Entry {
   if (raw.length > MAX_TRAINING_ARTIFACT_BYTES + 1024) throw new Error('Retained training data exceeds its limit.');
   const value = JSON.parse(raw);
-  if (value?.version !== 1 || !['local', 'imported'].includes(value.origin)) throw new Error('Unrecognized training shelf.');
+  if (value?.version !== 1 || !['local', 'imported', 'example'].includes(value.origin)) throw new Error('Unrecognized training shelf.');
   const artifact = parseTrainingArtifact(JSON.stringify(value.artifact));
   return { artifact, selection: selectedCase(artifact, value.selection), origin: value.origin };
 }
@@ -66,7 +66,7 @@ export class TrainingShelf {
 
   async save(value: TrainingArtifact, selection: ReplaySelection, origin: Origin): Promise<void> {
     if (!this.canSave || !this.storage || !this.locks) throw new Error(this.warning ?? 'Storage unavailable. Export the selected controller.');
-    if (origin !== 'local' && origin !== 'imported') throw new Error('Unknown controller origin.');
+    if (!['local', 'imported', 'example'].includes(origin)) throw new Error('Unknown controller origin.');
     const artifact = validateTrainingArtifact(value);
     const entry = { artifact, selection: selectedCase(artifact, selection), origin };
     const raw = JSON.stringify({ version: 1, ...entry });

@@ -29,6 +29,7 @@ function cli(script: string, args: string[]) {
 
 test('train a mission robot, inspect an evaluation failure and fly the portable champion', async ({ page }, info) => {
   test.setTimeout(90_000);
+  page.on('console', m => { if (m.type() === 'error') errors.get(page)!.push(m.text()); });
   await page.setViewportSize({ width: 390, height: 844 });
   await button(page, 'Train this robot').press('Enter');
   await expect(page.getByLabel('Training mission')).toHaveValue('unfamiliar-territory');
@@ -87,6 +88,20 @@ test('train a mission robot, inspect an evaluation failure and fly the portable 
   expect(deployed.deployment.robot).toEqual(artifact.plan.robot);
   const replay = cli('mission.ts', ['replay', attempt, '--allow-roundoff']);
   expect(['exact', 'within-roundoff']).toContain(replay.comparison);
+});
+
+test('recorded failure opens at its measured case and can rerun its configuration', async ({ page }) => {
+  await button(page, 'Mission training').click();
+  await button(page, 'Open recorded failure example').press('Enter');
+  await expect(page.getByRole('heading', { name: 'Recorded failure example' })).toBeVisible();
+  await expect(page.getByLabel('Evidence to inspect')).toHaveValue('evaluation');
+  await expect(button(page, 'Inspect case 2')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Tick inspector' })).toBeVisible();
+  await button(page, 'Rerun this configuration').click();
+  await expect(page.getByLabel('Training preset')).toHaveValue('diagnosis');
+  await button(page, 'Run initial generation').click();
+  await expect(status(page)).toHaveText('Initial generation measured');
+  await expect(page.getByTestId('training-initial')).toHaveText('149.562');
 });
 
 test('mission handoff preserves an authored task and worker failure can restart locally', async ({ page }) => {

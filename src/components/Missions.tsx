@@ -28,6 +28,7 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion, o
   const [assignment, setAssignment] = useState(campaign.data.selectedMission);
   const [seed, setSeed] = useState(campaign.data.seed);
   const [controllerKind, setControllerKind] = useState<MissionController['kind']>(trainedPolicy ? 'neural' : 'reactive');
+  const [useLab, setUseLab] = useState(false);
   const [archivedNeural, setArchivedNeural] = useState<MissionController | null>(trainedPolicy);
   const [imported, setImported] = useState<MissionReport | null>(null);
   const [archive, setArchive] = useState<CampaignData | null>(null);
@@ -44,12 +45,13 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion, o
   const plan = useMemo(() => createMissionPlan(assignment, seed), [assignment, seed]);
   const preflight = useMemo(() => {
     try {
-      const policy = controllerKind === 'neural' ? archivedNeural ?? trainedPolicy ?? (champion && missionNeuralController(champion)) : { kind: controllerKind, policySeed: 0 };
+      const selected = useLab ? null : archivedNeural ?? trainedPolicy;
+      const policy = controllerKind === 'neural' ? selected ?? (champion && missionNeuralController(champion)) : { kind: controllerKind, policySeed: 0 };
       if (!policy) throw new Error('Open a compatible trained controller in Evolution, or choose reactive control.');
       const deployment = freezeDeployment(plan, draft, policy);
       return { deployment, preview: new MissionRunner(deployment).snapshot(), error: '' };
     } catch (e) { return { deployment: null, preview: null, error: msg(e) }; }
-  }, [plan, draft, controllerKind, archivedNeural, trainedPolicy, champion]);
+  }, [plan, draft, controllerKind, useLab, archivedNeural, trainedPolicy, champion]);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; readSequence.current++; };
@@ -91,7 +93,7 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion, o
       const d = report.deployment;
       if (!replay) {
         configure(d.plan.id, d.plan.seed ?? seed, d.blueprint);
-        setControllerKind(d.controller.kind);
+        setControllerKind(d.controller.kind); setUseLab(false);
         setArchivedNeural(d.controller.kind === 'neural' ? d.controller : null);
       }
       run.launch(d, replay ? report : null);
@@ -181,9 +183,10 @@ export function Missions({ draft, onDraftChange, onGarage, campaign, champion, o
         }}><option value="draft">{draft.name} · Garage draft</option>{STARTERS.map(b => <option key={b.id} value={b.id}>{b.name} · starter</option>)}</select></label>
         <button className="button" onClick={onGarage}><Wrench size={14}/> Revise in Garage</button>
         <button className="button" disabled={!editable} onClick={() => onTraining(assignment, seed)}>Train on this mission</button>
-        <label>Drive controller<select value={controllerKind} disabled={!editable} onChange={e => {
-          readSequence.current++; setControllerKind(e.target.value as MissionController['kind']); run.resetView(); setShowPrevious(false); setNotice('');
-        }}><option value="reactive">Autonomous · reactive</option><option value="neural" disabled={!champion && !archivedNeural && !trainedPolicy}>Autonomous · {archivedNeural || trainedPolicy ? 'selected neural controller' : 'trained Lab controller'}</option><option value="manual">Practice · manual</option></select></label>
+        <label>Drive controller<select value={controllerKind === 'neural' && useLab ? 'lab' : controllerKind} disabled={!editable} onChange={e => {
+          readSequence.current++; setUseLab(e.target.value === 'lab'); setControllerKind(e.target.value === 'lab' ? 'neural' : e.target.value as MissionController['kind']); run.resetView(); setShowPrevious(false); setNotice('');
+        }}><option value="reactive">Autonomous · reactive</option><option value="neural" disabled={!champion && !archivedNeural && !trainedPolicy}>Autonomous · {archivedNeural || trainedPolicy ? 'selected neural controller' : 'trained Lab controller'}</option>
+          {champion && (archivedNeural || trainedPolicy) && <option value="lab">Autonomous · trained Lab controller</option>}<option value="manual">Practice · manual</option></select></label>
         {preflight.deployment?.controller.kind === 'neural' && preflight.deployment.controller.training && <p>Mission-trained {preflight.deployment.controller.training.champion.id} · selected on {preflight.deployment.controller.training.plan.training[0].title}.</p>}
         <p>{isPractice ? 'Focus the field and drive with WASD or arrow keys. Practice earns no campaign credit.' : 'The controller steers from its scanner, velocity and current target. Playback runs at 4×.'}</p>
         <dl className="mission-checks mission-specs">

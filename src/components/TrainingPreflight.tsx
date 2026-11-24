@@ -13,7 +13,7 @@ export function TrainingPreflight({ setup, garage, change, plan, error, start }:
     ['generations', 'Generations including initial', 2, 12, 1], ['hiddenSize', 'Hidden neurons', 2, 16, 1],
     ['mutationRate', 'Mutation probability', 0, 1, .01], ['mutationSigma', 'Mutation standard deviation', 0, 2, .05],
     ['crossoverRate', 'Crossover probability', 0, 1, .05], ['eliteFraction', 'Elite fraction', .01, .5, .01],
-    ['tournamentSize', 'Tournament size', 2, 12, 1],
+    ['tournamentSize', 'Tournament size', 2, 12, 1], ['policySeed', 'Policy seed', 0, 4294967295, 1],
   ];
   if (setup.mission === 'unfamiliar-territory') fields.push(['trainingCases', 'Training layouts', 1, 3, 1],
     ['evaluationCases', 'Evaluation layouts', 1, 5, 1], ['evaluationSeed', 'Evaluation suite seed', 0, 4294967295, 1]);
@@ -29,6 +29,7 @@ export function TrainingPreflight({ setup, garage, change, plan, error, start }:
       onChange={e => change({ ...setup, settings: { ...DEFAULT_TRAINING_SETTINGS, seed: e.target.value === 'diagnosis' ? 1 : 42 } })}>
       <option value="guided">Guided evolution</option><option value="diagnosis">Failure analysis</option><option value="custom" disabled>Adjusted configuration</option>
     </select></label>
+    <p>With Pocket Navigator on floodplain 42, Guided evolution solved both training layouts. Failure analysis produced a champion that missed two evaluation relays.</p>
     <details><summary>Advanced configuration</summary><div className="training-fields">
       {setup.mission === 'unfamiliar-territory' && <label>First layout seed<input type="number" min={0} max={4294967295} step={1} value={Number.isNaN(setup.seed) ? '' : setup.seed} onChange={e => change({ ...setup, seed: e.target.valueAsNumber })}/></label>}
       {fields.map(([field, label, min, max, step]) => <label key={field}>{label}<input type="number" min={min} max={max} step={step}

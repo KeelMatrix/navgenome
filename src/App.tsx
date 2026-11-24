@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, ArrowUpRight, Box, Check, ChevronRight, Cpu, Download, FlaskConical, FolderOpen, Info, Pause, Play, RotateCcw, Save, SkipForward, Square, Upload, X, Zap, Wrench } from 'lucide-react';
 import type { EvolutionSnapshot, ExperimentConfig, RobotSnapshot } from './core/types';
 import { Simulation } from './core/Simulation';
@@ -21,7 +21,7 @@ import { TransferLab } from './components/TransferLab';
 import { useBenchmark } from './benchmark/useBenchmark';
 import { Garage } from './components/Garage';
 import { Missions } from './components/Missions';
-import { MissionTraining, type TrainingEntry } from './components/MissionTraining';
+import type { TrainingEntry } from './components/MissionTraining';
 import { TrainingClient } from './missionTraining/TrainingClient';
 import { missionTrainedPolicy, type TrainingArtifact } from './missionTraining/TrainingArtifact';
 import type { MissionController } from './missions/MissionRunner';
@@ -30,6 +30,7 @@ import { deriveDesign, STARTERS, validateBlueprint, type Blueprint } from './gar
 import { validateReachability } from './environments/Reachability';
 import './workspace.css';
 
+const MissionTraining = lazy(() => import('./components/MissionTraining').then(module => ({ default: module.MissionTraining })));
 type Workspace = 'garage' | 'missions' | 'training' | 'evolution' | 'transfer';
 
 type Status = 'ready' | 'running' | 'paused' | 'stopped' | 'failed';
@@ -362,7 +363,7 @@ export default function App() {
           <button aria-pressed={workspace === 'evolution'} onClick={() => openWorkspace('evolution')}><Cpu size={15}/> Evolution</button>
           <button aria-pressed={workspace === 'transfer'} onClick={() => openWorkspace('transfer')}><FlaskConical size={15}/> Transfer lab <span>PROCEDURAL</span></button>
         </nav>
-        {trainingEntry && <MissionTraining key={trainingEntry.visit} entry={trainingEntry} garage={draft} client={trainer} active={workspace === 'training'} onDeploy={useMissionChampion}/>}
+        {trainingEntry && <Suspense fallback={workspace === 'training' && <p role="status">Opening mission training…</p>}><MissionTraining key={trainingEntry.visit} entry={trainingEntry} garage={draft} client={trainer} active={workspace === 'training'} onDeploy={useMissionChampion}/></Suspense>}
         {workspace === 'training' ? null : workspace === 'garage' ? <Garage draft={draft} onDraftChange={setDraft} onMissions={() => openWorkspace('missions')} onTraining={() => trainDesign('unfamiliar-territory', 42)} onUseDesign={bp => setPendingDesign(validateBlueprint(bp))}/> : workspace === 'missions' ? <Missions draft={draft} onDraftChange={setDraft} onGarage={() => openWorkspace('garage')} campaign={campaign} trainedPolicy={missionPolicy} onTraining={trainDesign} champion={loadedController ?? (snapshot.champion ? controllerFile(snapshot.champion, runConfig) : null)}/> : workspace === 'transfer' ? <TransferLab initialController={transferController} labRobot={runConfig.robot} designName={appliedDesign} benchmark={benchmark}/> : <>
         <section className="workspace-intro"><div><div className="eyebrow"><span/> NEUROEVOLUTION LABORATORY</div><h1>Evolve a navigation controller</h1><p>{appliedDesign && <strong>{appliedDesign} · </strong>}Compare simulated robots as selection and mutation change their network weights between generations.</p></div><div className="run-controls"><span className={`status-chip ${status}`}><i/>{status === 'ready' ? 'Ready to evolve' : status === 'running' ? 'Evolution running' : status === 'paused' ? 'Evolution paused' : status === 'failed' ? 'Training failed' : 'Run stopped'}</span><button className="button button-icon" title="Reset training with current settings" aria-label="Reset training" onClick={reset}><RotateCcw size={16}/></button>{status === 'running' ? <button className="button button-primary" onClick={pause}><Pause size={16}/> Pause evolution</button> : <button className="button button-primary" onClick={start}><Play size={16} fill="currentColor"/> {status === 'paused' ? 'Resume evolution' : 'Start Evolution'}</button>}</div></section>
         <MetricsDashboard snapshot={snapshot} status={status}/>

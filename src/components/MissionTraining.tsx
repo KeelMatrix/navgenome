@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { Activity, Download, Save, Upload } from 'lucide-react';
 import { downloadJson } from '../experiments/ExperimentStorage';
 import type { Blueprint } from '../garage/Blueprint';
-import { freezeDeployment, MissionRunner, type MissionReport } from '../missions/MissionRunner';
+import { MissionRunner, type MissionReport } from '../missions/MissionRunner';
 import { createMissionPlan, type MissionId } from '../missions/Plan';
 import { TrainingClient } from '../missionTraining/TrainingClient';
 import { activePhase } from '../missionTraining/workerProtocol';
-import { createTrainingPlan, DEFAULT_TRAINING_SETTINGS, type TrainingPlan } from '../missionTraining/TrainingPlan';
+import { createTrainingPlan, DEFAULT_TRAINING_SETTINGS, preparedDeployments, type TrainingPlan } from '../missionTraining/TrainingPlan';
 import { artifactReport, makeTrainingArtifact, MAX_TRAINING_ARTIFACT_BYTES, parseTrainingArtifact, trainingCaseCount, type CaseGroup, type TrainingArtifact } from '../missionTraining/TrainingArtifact';
 import { TrainingShelf } from '../missionTraining/TrainingStorage';
 import { FINISH_COLORS } from './BlueprintPreview';
@@ -36,7 +36,7 @@ export function MissionTraining({ entry, active, client, garage, onDeploy }: Pro
   const [shelf] = useState(() => new TrainingShelf());
   const [screen, setScreen] = useState<'setup' | 'run' | 'record'>('setup');
   const [record, setRecord] = useState<TrainingArtifact | null>(null);
-  const [source, setSource] = useState<'imported' | 'local'>('local');
+  const [source, setSource] = useState<'imported' | 'local' | 'example'>('local');
   const [selection, setSelection] = useState<CaseSelection>(championCase);
   const [inspection, setInspection] = useState<MissionReport | null>(null);
   const [notice, setNotice] = useState('');
@@ -44,6 +44,7 @@ export function MissionTraining({ entry, active, client, garage, onDeploy }: Pro
   const [openingEvaluation, setOpeningEvaluation] = useState(false);
   const [saving, setSaving] = useState(false);
   const sequence = useRef(0);
+  const exampleRequest = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const v = useSyncExternalStore(client.subscribe, client.view);
   useEffect(() => {
@@ -51,7 +52,7 @@ export function MissionTraining({ entry, active, client, garage, onDeploy }: Pro
     const visibility = () => { if (document.hidden) client.pause(); };
     document.addEventListener('visibilitychange', visibility);
     return () => {
-      sequence.current++; client.pause(); setOpeningEvaluation(false);
+      sequence.current++; exampleRequest.current?.abort(); client.pause(); setOpeningEvaluation(false);
       document.removeEventListener('visibilitychange', visibility);
     };
   }, [active, client]);
@@ -68,7 +69,7 @@ export function MissionTraining({ entry, active, client, garage, onDeploy }: Pro
   const plan = fromFile ? record?.plan : screen === 'run' ? v.plan : preflight.plan;
   const preview = screen === 'run' ? v.preview : null;
   const field = preview?.group === 'evaluation' ? plan?.evaluation[preview.caseIndex] : plan?.training[preview?.caseIndex ?? 0];
-  const spawn = useMemo(() => field && plan && new MissionRunner(freezeDeployment(field, plan.blueprint)).snapshot(), [field, plan]);
+  const spawn = useMemo(() => plan && new MissionRunner(preparedDeployments(plan).training[0]).snapshot(), [plan]);
   const robot = preview?.robot ?? spawn;
   const rows: CaseLists = fromFile ? archivedCases : { initial: s?.initial?.cases ?? [], champion: s?.champion?.cases ?? [],
     latest: s?.latest?.cases ?? [], reference: s?.reference ?? [], evaluation: s?.evaluation ?? [] };
@@ -81,7 +82,7 @@ export function MissionTraining({ entry, active, client, garage, onDeploy }: Pro
   const paused = screen === 'run' && !working && !v.error && activePhase(s?.phase);
   const status = fromFile ? 'Recorded evidence' : screen === 'setup' ? 'Preflight' : v.error ? 'Worker stopped' :
     v.stopping ? 'Stopping after current chunk' : paused ? 'Paused' : s ? phaseLabels[s.phase] : 'Starting worker';
-  const change = () => { sequence.current++; setOpeningEvaluation(false); setNotice(''); setError(''); setInspection(null); };
+  const change = () => { sequence.current++; exampleRequest.current?.abort(); setOpeningEvaluation(false); setNotice(''); setError(''); setInspection(null); };
   function review(p?: TrainingPlan) {
     change(); client.pause();
     if (p) setSetup({ mission: p.training[0].id, seed: p.training[0].seed ?? 42, blueprint: p.blueprint, settings: { ...p.settings } });
@@ -117,12 +118,30 @@ export function MissionTraining({ entry, active, client, garage, onDeploy }: Pro
   }
   async function read(input?: File) {
     if (!input) return;
+    exampleRequest.current?.abort();
     const token = ++sequence.current;
     try {
       if (input.size > MAX_TRAINING_ARTIFACT_BYTES) throw new Error('Mission controller exceeds the import limit.');
       const text = await input.text();
       if (token === sequence.current) open(parseTrainingArtifact(text), 'imported', championCase);
     } catch (e) { if (token === sequence.current) setError(message(e)); }
+  }
+  async function openExample() {
+    change();
+    const token = sequence.current;
+    const request = new AbortController();
+    exampleRequest.current = request;
+    try {
+      const response = await fetch(import.meta.env.BASE_URL + 'examples/floodplain-training.json', { signal: request.signal });
+      if (!response.ok) throw new Error('Could not load the recorded example. Retry or run the Failure analysis preset.');
+      const file = parseTrainingArtifact(await response.text());
+      if (token !== sequence.current) return;
+      const index = file.evaluation.findIndex(row => row.status === 'failed');
+      const selected = index < 0 ? championCase : { group: 'evaluation' as const, index };
+      open(file, 'example', selected);
+      setInspection(artifactReport(file, selected.group, selected.index));
+    } catch (e) { if (token === sequence.current) setError(message(e)); }
+    finally { if (exampleRequest.current === request) exampleRequest.current = null; }
   }
   async function retain() {
     setSaving(true);
@@ -142,7 +161,7 @@ export function MissionTraining({ entry, active, client, garage, onDeploy }: Pro
     {notice && <p role="status">{notice}</p>}
     <div className="training-layout">
       {screen === 'setup' ? <TrainingPreflight setup={setup} change={next => { change(); setSetup(next); }} garage={garage} start={start} plan={preflight.plan} error={preflight.error}/> :
-        <section className="mission-card training-controls"><h2>{fromFile ? source === 'imported' ? 'Imported controller' : 'Retained controller' : 'Frozen experiment'}</h2>
+        <section className="mission-card training-controls"><h2>{fromFile ? { imported: 'Imported controller', local: 'Retained controller', example: 'Recorded failure example' }[source] : 'Frozen experiment'}</h2>
           {plan && <><strong>{plan.blueprint.name} · {plan.training[0].title}</strong>
             <p>{plan.blueprint.chassis} chassis · {plan.blueprint.motor} motor · {plan.robot.batteryCapacity} EU · {plan.robot.lidarCount} scanner rays</p>
             <p>{plan.architecture.inputs} → {plan.architecture.hidden} → 2 network · genetic seed {plan.settings.seed} · {plan.training.length} training layouts</p></>}
@@ -192,6 +211,7 @@ export function MissionTraining({ entry, active, client, garage, onDeploy }: Pro
           <button className="button" disabled={working} onClick={() => act(f => downloadJson(f, 'navgenome-trained-' + f.plan.training[0].id + '.json'))}><Download size={14}/> Export trained controller</button>
         </>}
         <button className="button" disabled={working} onClick={() => fileInput.current?.click()}><Upload size={14}/> Import trained controller</button>
+        <button className="button" disabled={working} onClick={() => void openExample()}>Open recorded failure example</button>
         <input ref={fileInput} hidden type="file" accept=".json,application/json" aria-label="Mission-trained controller JSON" onChange={e => { void read(e.target.files?.[0]); e.target.value = ''; }}/>
         {shelf.entry && <button className="button" disabled={working} onClick={() => { const entry = shelf.entry!; open(entry.artifact, entry.origin, entry.selection);
           setInspection(artifactReport(entry.artifact, entry.selection.group, entry.selection.index)); }}>Open retained controller</button>}
