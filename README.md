@@ -41,7 +41,7 @@ The first generation had no successes. One of 24 drivers succeeded in generation
 
 This experimental 2D simulator uses simplified motion, sensors and energy costs. It has no validation for physical robots or safety-critical use. Runs can differ across JavaScript engines. Discover resets when you leave. Saved designs and reports stay in this browser on this site unless exported.
 
-[Field guide](docs/GUIDE.md) · [Engine](docs/ENGINE.md) · [Multi-environment training](docs/ROBUST_TRAINING.md) · [Saved robots and recovery](docs/PERSONAL_GARAGE.md)
+[Field guide](docs/GUIDE.md) · [Validation](docs/VALIDATION.md) · [Engine](docs/ENGINE.md) · [Multi-environment training](docs/ROBUST_TRAINING.md) · [Saved robots and recovery](docs/PERSONAL_GARAGE.md)
 
 ## Contributing
 

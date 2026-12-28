@@ -1,6 +1,6 @@
 # Rescue missions
 
-From Garage, open **Missions → First Response → Use recommended design → Deploy autonomously**. The field shows the robot, its trail and its scanner rays. Pocket Navigator follows the advertised beacon bearing until its center enters the marked circle. On the original workshop course, all three reactive starters missed their target. [Workshop measurements](GARAGE_VALIDATION.md)
+From Garage, open **Missions → First Response → Use recommended design → Deploy autonomously**. The field shows the robot, its trail and its scanner rays. Pocket Navigator follows the advertised beacon bearing until its center enters the marked circle. On the original workshop course, all three reactive starters missed their target. [Workshop measurements](VALIDATION.md#garage-and-academy)
 
 ## The six assignments
 
@@ -55,6 +55,6 @@ Campaign scoring lives in `summarizeMission`. A failed autonomous run earns the 
 
 To evolve a controller on the selected assignment and design, choose **Train on this mission**. **Use champion in Missions** restores its exact hardware and mission to the ready check. Deploying starts a new campaign run. After it finishes, **Save robot and run** keeps the pair in your personal Garage. Viewing imported results and inspecting a training case earn no campaign credit. [Mission training](MISSION_TRAINING.md)
 
-These scenarios test the simulated designs under the stated budgets. Fresh variations can share geometry or resemble previously experienced courses. They provide no held-out provenance or evidence of physical rescue capability. [Measured fixtures and platform verification](MISSION_VALIDATION.md)
+These scenarios test the simulated designs under the stated budgets. Fresh variations can share geometry or resemble previously experienced courses. They provide no held-out provenance or evidence of physical rescue capability. [Measured campaign outcomes](VALIDATION.md#rescue-missions)
 
 For a flight you want to revisit, choose **Save robot and flight** in its debrief. **Garage → Open personal collection → Pinned flights** keeps the frozen deployment and links its hardware revision. Select another flight to review parts, actual physical parameters, scenario, budgets, controller and engine versions. Historical physics remains visible in the comparison and its export. [Personal Garage guide](PERSONAL_GARAGE.md)

@@ -1,70 +1,99 @@
-# Local alpha verification
+# Validating NavGenome
 
-> Historical verification record. Screenshots, navigation, dependencies and results reflect the revision tested. See the [current reproduction steps](../CONTRIBUTING.md#local-verification).
+Use this page to repeat the local checks and interpret the results. A successful run establishes how this simulator behaved under a specified configuration. It cannot establish physical robot safety, general navigation ability or how much people enjoy the app.
 
-This historical record covers the initial alpha. See [Benchmark notebook verification](NOTEBOOK_VALIDATION.md) for current platform results and dependency findings.
+## Run the checks
 
-Verified November 18, 2026 against the alpha benchmark and replay implementation. Runs used a small seeded fixture, two Vitest workers, and one Playwright worker. GitHub Actions stayed disabled.
+From the repository root, use Node.js 22.12+ in the 22.x series, 24.x or 26.x with npm. On Windows, substitute `npm.cmd` and `npx.cmd` if PowerShell blocks the script wrappers.
 
-## Native Windows
-
-Windows x64, Node.js 26.7.0, npm 11.4.1, and Playwright Chromium 159.0.8154.6.
-
-```powershell
-npm.cmd run verify:install
-npm.cmd run verify:headless
-npm.cmd run benchmark -- --layouts 2 --output results/alpha-smoke.json
-npm.cmd run benchmark -- --verify results/alpha-smoke.json
-npx.cmd playwright install chromium
-npm.cmd run verify:browser
+```sh
+npm run verify:install
+npm run verify:headless
+npx playwright install chromium
+npm run verify:browser
 ```
 
-- The clean frozen install preserved the lockfile. Running npm in a clean isolated Linux dependency directory repaired its platform entries without changing the versions of existing locked packages.
-- The headless gate passed 141 tests across 11 files, strict TypeScript checking, and the production build. The two repeated headless benchmarks exported identical bytes, and exact CLI verification passed. The two-layout report SHA-256 was 46c1a121511e2d4edb6f834e802752b5368866e75522a81a16096debc37b710d.
-- The five production browser tests passed under /navgenome/. They covered training controls, worker recovery, switching workspaces, malformed and racing imports, the solved and blocked examples, cancellation and restart, report export/import, exact failure replay, keyboard activation and focus, and 1024 px and 390 px layouts. The suite found no unexpected page errors.
-- In Chromium, a 250 ms sample of the reviewed baseline requested 16 animation frames when paused and 15 when complete. The alpha build requested zero frames in each state. Both measurements used the same 60-step controller and browser.
-- Cross-runtime fixture comparison matched geometry, random action seeds, success flags, step counts, checkpoints, and collision counts. Chromium and Node.js differed by up to 3.3491005524410866e-9 in continuous metrics. The browser's worker and interactive replay matched exactly. The small cross-runtime discrepancy is consistent with floating-point differences in native math and does not establish a universal tolerance for other fixtures.
+- **Install** runs `npm ci`, which replaces the local dependency tree, and checks that the lockfile hash stays unchanged. Run it on a fresh checkout or after dependency changes.
+- **Headless** checks the lockfile for platform binaries, runs Vitest and the production build, generates the same two-layout benchmark twice and compares the bytes. It verifies report replay, battery exhaustion under all three policies, campaign fixtures, training regeneration, personal collection checks and a seeded mutation.
+- **Browser** builds for `/navgenome/`, serves the result on loopback and runs Playwright in Chromium. The suite covers keyboard navigation, small screens, worker lifecycle, cancellation, storage recovery, file imports and replay. Failed runs retain diagnostic artifacts at the path printed by the script.
+- **Dependencies** can be checked separately with `npm audit`. This needs registry access. Record the date and lockfile when reporting results because advisory data changes.
 
-## Linux Docker
+For a focused check, use a test file from the [project map](../AGENTS.md). For example, `npx vitest run src/tests/discovery.test.ts` verifies the simulation and `npm run verify:browser -- browser/discovery.spec.ts` exercises the corresponding interface.
 
-Docker Desktop Linux x64, Node.js 24.21.0. A clean isolated npm ci on baseline 33d805d953c20b6acd5cc8c7a695838a0aeea0e4 failed with EUSAGE and missing esbuild and Rollup records. The repaired lockfile installed in the dependency stage and passed its SHA-256 check before and after installation.
+## Platform coverage
 
-```powershell
-docker system df
-docker build --label org.navgenome.verification=navgenome-alpha-1118 --target verification -t navgenome-alpha-1118-verify .
-docker run --rm --name navgenome-alpha-1118-headless --label org.navgenome.verification=navgenome-alpha-1118 --cpus 2 --memory 1g --pids-limit 128 navgenome-alpha-1118-verify npm run verify:headless
-docker build --label org.navgenome.verification=navgenome-alpha-1118 --target runtime --build-arg BASE=/navgenome/ -t navgenome-alpha-1118-runtime .
-docker run -d --name navgenome-alpha-1118-runtime --label org.navgenome.verification=navgenome-alpha-1118 --read-only --cap-drop ALL --security-opt no-new-privileges=true --cpus 1 --memory 192m --pids-limit 64 -p 127.0.0.1::4173 navgenome-alpha-1118-runtime
-docker port navgenome-alpha-1118-runtime 4173/tcp
-$env:NAVGENOME_BROWSER_URL = 'http://127.0.0.1:53465/navgenome/'
-npx.cmd playwright test
+The release preparation for [3bf7ddb](https://github.com/KeelMatrix/navgenome/commit/3bf7ddbfe0227b8faee1b66894ba5395e117a1b5) used a clean source copy on Windows x64 with Node 26.7.0. The frozen install, 317 tests in 31 files, production build, CLI checks and 44 Chromium journeys passed. The audit reported zero findings on that lockfile after the Vitest update.
+
+Earlier revisions passed Linux x64 container checks. The current lockfile check covers native dependencies for Windows, Linux and macOS on x64 and ARM64. Only the Windows x64 run above was performed for this release candidate. No current macOS, ARM64, Firefox or WebKit result is claimed.
+
+To repeat the Linux checks with Docker, build the verification stage and the unprivileged static runtime separately. Run the last command in a terminal you can stop when finished.
+
+```sh
+docker build --target verification -t navgenome-verify .
+docker build --target runtime --build-arg BASE=/navgenome/ -t navgenome-preview .
+docker run --rm --read-only -p 127.0.0.1:4173:4173 navgenome-preview
 ```
 
-The verification target and capped container each passed 141 tests, type checking, the production build, repeated benchmarks, and exact report replay. The report bytes also matched the Windows headless fixture. The runtime served the production build as user node at 127.0.0.1:53465/navgenome/. All five browser tests passed against it from Windows, including module worker startup, fetching the bundled example, report import, and exact replay. Chromium ran on Windows for this check.
+Open [the local preview](http://127.0.0.1:4173/navgenome/). The Docker verification stage runs the headless checks. Browser verification is a separate command.
 
-The runtime image contains the static build and its small HTTP server, with no application dependencies installed in the final layer. For local use, the server listens on loopback by default. For Docker, bind the published port to loopback as shown above.
+## Discover
 
-## macOS and other supported architectures
+Run [the CLI comparison](../CONTRIBUTING.md#reproduce-discover) or choose **Watch robots evolve**. Seed 7 was selected to illustrate improvement followed by failure. There are six generations of 24 drivers on Slalom, with 1,500 ticks per attempt. The first generation had no successes. In generation six one driver reached the goal. The comparison appeared after about 20 seconds on the recording machine. Wall time varies with hardware and browser scheduling.
 
-macOS native execution **not run**. The headless gate checked that the lockfile contains esbuild and Rollup native entries for macOS x64 and ARM64, Linux x64 and ARM64, and Windows x64 and ARM64. Native results cover Windows x64 and Linux x64 only. Node.js 22.12+ within 22.x, 24.x, and 26.x are declared based on package engine requirements. The executed platform/runtime pairs were Windows 26.x and Linux 24.x.
+| Driver | Slalom | Narrow Passages |
+| --- | --- | --- |
+| Best of six generations | Goal at tick 857, zero contact steps | Timed out |
+| Reactive | Goal at tick 831, zero contact steps | Timed out |
+| Random, action seed 7 | Timed out | Timed out |
 
-The same local commands can be run on macOS or Linux with npm in place of npm.cmd. On Linux, Playwright may require system packages for Chromium. The Linux container gate covers headless verification. Native macOS and Linux Chromium checks remain release verification gaps.
+The second course uses the frozen winner. The hand-written driver was faster on Slalom. For comparisons across several layouts, follow [multi-environment training](ROBUST_TRAINING.md) and keep evaluation layouts separate from selection.
 
-## Interpretation
+## Garage and Academy
 
-Benchmarks use separate layout and random-action seed sequences derived from an unsigned 32-bit master seed. Rows become eligible for comparison only when all three policies finish. Reports preserve exact settings and action seeds. An imported hash checks document integrity. Replay checks whether the recorded measurements reproduce.
+In [Garage](GARAGE.md), select each unmodified starter and run the reactive driver on the workshop test yard. The target and 1,500-tick limit stay fixed. Contact steps count ticks with blocked translation. Distance is measured to the target center. EU denotes simulated energy units.
 
-NavGenome is an experimental simulator. Training scores, exploratory benchmark outcomes, and held-out evaluation each answer different questions. The recorded blocked example remains available, and results do not establish performance on physical robots.
+| Starter | End | Ticks | EU left | Contact steps | Distance |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Pocket Navigator | Time limit | 1,500 | 0.15 | 594 | 351.94 |
+| Panorama Scout | Battery | 519 | 0 | 0 | 263.39 |
+| Longhaul Rover | Time limit | 1,500 | 50.74 | 864 | 366.47 |
 
-## Docker cleanup
+The Academy gate is a different field. Choose **Try the gate** and keep the compact body. The balanced, eco and sprint motors finish in 333, 485 and 243 ticks respectively, each without contact. See the [Academy measurements](fixtures/academy-outcomes.json) for the remaining lessons.
 
-The verification resources used label `org.navgenome.verification=navgenome-alpha-1118`. Disposable baseline containers `b99835e7fb87` and `2d48fdd64444`, lock repair container `8f7ad68aa463`, and capped headless container `d399cf3663f0` used `--rm`. After checking IDs, tags, and labels, the runtime container `17e46d503424` and the runtime and verification images `887c8759d4aa`, `9f7c9c6e91d2`, and `8a6779c2b517` were removed. The final label queries returned no containers or images. Shared images, volumes, and the default builder cache were left in place.
+To verify persistence, save the first result, change only the motor, run again and save the comparison. Reload, open Garage and reopen the comparison. Check that replay uses the saved design even after editing the draft. The [return journey](../browser/return-loop.spec.ts) and [storage tests](../browser/personal-storage.spec.ts) also cover interrupted work, concurrent edits and recovery from a failed write.
 
-Docker system df snapshots are daemon-wide and can include concurrent activity.
+## Rescue missions
 
-| Resource | Before | After cleanup |
-| --- | ---: | ---: |
-| Images | 14.57 GB | 15.28 GB |
-| Containers | 319.3 MB | 484.7 MB |
-| Volumes | 0 B | 3.588 MB |
-| Build cache | 26.70 GB | 27.22 GB |
+The [eight campaign cases](fixtures/mission-outcomes.json) use reactive driving at 60 ticks per simulated second. Run `npx vitest run src/tests/mission-fixtures.test.ts` to compare against the fixture. All six recommended designs finish without contact. Unfamiliar Territory uses field seed 42.
+
+| Assignment | Design | End tick | EU used | Outcome |
+| --- | --- | ---: | ---: | --- |
+| First Response | Pocket Navigator | 278 | 8.910 | Complete |
+| Survey Sweep | Longhaul Rover | 774 | 17.129 | Complete |
+| Supply Run | Pocket Navigator | 473 | 15.062 | Complete |
+| Narrow Passage | Gate Scout | 333 | 10.073 | Complete |
+| Unfamiliar Territory | Pocket Navigator | 487 | 15.586 | Complete |
+| Power Outage | Longhaul Rover, extended battery | 1,031 | 22.983 | Complete |
+| Power Outage | Longhaul Rover, light battery | 810 | 18.000 | Battery exhausted |
+| Power Outage | Panorama Scout | 465 | 18.000 | Battery exhausted |
+
+Power Outage caps starting charge at 27 EU. Changing only Longhaul Rover’s battery shows why reaching the relay does not guarantee enough charge for the return leg.
+
+## Mission training
+
+The [recorded training examples](fixtures/mission-training-examples.json) use Pocket Navigator on Unfamiliar Territory, eight candidates per generation and five generations. The training layouts use seeds 42 and 2581720956. Three separate layouts evaluate the frozen champion. Both reactive reference runs completed the training layouts.
+
+| Genetic seed | Selected driver | Training successes, initial → final | Evaluation successes | Total ticks |
+| ---: | --- | --- | --- | ---: |
+| 42 | g5-r7 | 0/2 → 2/2 | 3/3 | 102,493 |
+| 1 | g3-r4 | 0/2 → 1/2 | 1/3 | 107,254 |
+
+On evaluation field 1450100491 the seed-1 driver reached the radio at tick 832, then missed the evacuation beacon at the 1,300-tick limit with zero contacts. Reproduce the case with the [mission training commands](MISSION_TRAINING.md). It illustrates why contact counts alone cannot measure success.
+
+## Replay and maintenance
+
+Replaying a frozen controller tests its behavior. Regenerating training also tests selection and weights. Small floating-point differences between runtimes can affect one check without affecting the other. Report exact matches, bounded roundoff, substantive differences and incompatible versions separately. Preserve the original report when investigating a mismatch.
+
+- For missions, compare the first divergent sensor, wheel command and physics sample using the [diagnostic guide](MISSION_DIAGNOSTICS.md) and [curved-route fixture](fixtures/curved-replay-v2.json).
+- For [benchmarks](TRANSFER_LAB.md), use only common completed layouts, preserve the random policy seed, report success counts and compute arrival times from successes. A cancelled row is incomplete.
+- For a regression, include the revision, runtime, configuration, expected and observed values, and smallest reproducing command. Update the affected section here when measurements change. Explain fixture changes and keep historical numerical evidence tied to its engine version.

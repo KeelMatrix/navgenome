@@ -19,7 +19,7 @@ These findings summarize measurements. Establishing a design cause requires a co
 
 ## The curved replay discrepancy
 
-The reviewed source revision was `5a8f6bf1dcbce89f52d1f1df81fba2bfe7707d26`. Its original `navgenome-fixed-step-v2` code ran in Node 26.7.0 (V8 14.6.202.34-node.28) and Chromium headless shell 159.0.8154.6 (V8 15.9.128.1, Playwright 1.65.1) on Windows 10 build 19045 x64. Both runtimes loaded an identical JavaScript bundle with the real controllers and complete mission runner. The measurement tool reads wheel outputs as applied by physics. Both tested reactive policies already emit normalized commands.
+The source recorded in the fixture is available at `a396b0fa9405c53f88227dd5d9706189d74d3944` in this history. The original `navgenome-fixed-step-v2` code ran in Node 26.7.0 (V8 14.6.202.34-node.28) and Chromium headless shell 159.0.8154.6 (V8 15.9.128.1, Playwright 1.65.1) on Windows 10 build 19045 x64. Both runtimes loaded an identical JavaScript bundle with the real controllers and complete mission runner. The measurement tool reads wheel outputs as applied by physics. Both tested reactive policies already emit normalized commands.
 
 | Engine and case | First sample difference | First difference above `1e-7` | Maximum continuous terminal difference | Maximum continuous tick-field difference |
 | --- | --- | --- | ---: | ---: |
@@ -54,7 +54,7 @@ To reproduce the original and corrected numerical experiments, run the following
 
 ```powershell
 New-Item -ItemType Directory -Path .local/curved-reference
-git archive --format=zip --output=.local/curved-reference/reviewed.zip 5a8f6bf1dcbce89f52d1f1df81fba2bfe7707d26 -- src
+git archive --format=zip --output=.local/curved-reference/reviewed.zip a396b0fa9405c53f88227dd5d9706189d74d3944 -- src
 Expand-Archive -LiteralPath .local/curved-reference/reviewed.zip -DestinationPath .local/curved-reference/reviewed
 node --import tsx scripts/measure-curved-replay.mjs --source .local/curved-reference/reviewed
 node --import tsx scripts/measure-curved-replay.mjs

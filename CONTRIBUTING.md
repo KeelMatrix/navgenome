@@ -20,13 +20,7 @@ npx vitest run src/tests/discovery.test.ts
 npm run build
 ```
 
-For broader changes, run the following checks locally. The first command runs unit tests, a build, CLI experiments and replay checks. The browser check builds under a subpath and starts its own loopback server.
-
-```sh
-npm run verify:headless
-npx playwright install chromium
-npm run verify:browser
-```
+For broader changes, use the [full local checks](docs/VALIDATION.md#run-the-checks). The [platform coverage](docs/VALIDATION.md#platform-coverage) section lists the environments tested and the Docker commands.
 
 To preview the static site under a project path, run `npm run build -- --base=/navgenome/` followed by `npm run serve -- --base /navgenome/`. Use the exact deployment path including capitalization. Use HTTPS or loopback for browser integrity checks.
 

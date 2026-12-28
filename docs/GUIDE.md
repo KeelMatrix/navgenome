@@ -11,7 +11,7 @@ Start with [Discover](../README.md) for the guided comparison. The activities be
 
 **Save robot** in the workshop also saves into your personal Garage. The optional **Blueprint files and shelf** section is for parts-only files. **Research tools** opens mission training, Evolution and Transfer.
 
-[Personal Garage and recovery](PERSONAL_GARAGE.md) · [Academy rules](ACADEMY.md) · [Production walkthrough and platform checks](FLUENCY_VALIDATION.md)
+[Personal Garage and recovery](PERSONAL_GARAGE.md) · [Academy rules](ACADEMY.md) · [Validation and platform coverage](VALIDATION.md)
 
 ![The first gate experiment running in the production Academy](images/loop-active-laptop.png)
 
@@ -23,7 +23,7 @@ Start with [Discover](../README.md) for the guided comparison. The activities be
 4. To investigate a miss, choose **Open recorded failure example**. Its champion reached the first of two posts and ran out of time on two evaluation layouts. Select a finding in the tick inspector to see the sensor readings and wheel outputs. **Rerun this configuration** opens the exact settings for a new live experiment.
 5. Choose **Save controller to Garage** to name the measured champion, or **Use champion in Missions** to deploy it. **Retain controller and case** keeps a quick-access copy with the selected case. **Export trained controller** saves the complete portable evidence.
 
-[Mission training and CLI guide](MISSION_TRAINING.md) · [Training measurements and verification](TRAINING_VALIDATION.md) · [Diagnostic thresholds and replay contract](MISSION_DIAGNOSTICS.md)
+[Mission training and CLI guide](MISSION_TRAINING.md) · [Training measurements and verification](VALIDATION.md#mission-training) · [Diagnostic thresholds and replay contract](MISSION_DIAGNOSTICS.md)
 
 ## Play First Response
 
@@ -32,7 +32,7 @@ Start with [Discover](../README.md) for the guided comparison. The activities be
 3. Read the debrief. The reference robot reached the beacon in 4.63 seconds with zero contacts, using 8.91 energy units over 278 ticks.
 4. Try **Power Outage** with the recommended Longhaul Rover. Choose **Revise in Garage**, change only its battery to **Light**, then return to Missions. Compare that run with the extended battery on the identical assignment.
 
-Progress stays on this browser origin. Download an attempt for standalone replay or export the campaign to keep its retained evidence. Simulator results describe this model and its fixed assignments. Physical operation and safety-critical use have not been validated. [Campaign guide](MISSIONS.md) · [Measured outcomes and local verification](MISSION_VALIDATION.md)
+Progress stays on this browser origin. Download an attempt for standalone replay or export the campaign to keep its retained evidence. Simulator results describe this model and its fixed assignments. Physical operation and safety-critical use have not been validated. [Campaign guide](MISSIONS.md) · [Measured outcomes and local verification](VALIDATION.md#rescue-missions)
 
 ## Build your first robot
 
@@ -44,11 +44,11 @@ Progress stays on this browser origin. Download an attempt for standalone replay
 
 ![Pocket Navigator with its collision disk, scanner fan, parts panel and test-yard controls](images/garage-workshop.png)
 
-[Garage design and energy guide](GARAGE.md) · [Verification and screenshots](GARAGE_VALIDATION.md)
+[Garage design and energy guide](GARAGE.md) · [Workshop measurements](VALIDATION.md#garage-and-academy)
 
 ## Run locally
 
-Use Node.js 22.12 or later in the 22.x series, Node.js 24.x, or Node.js 26.x with npm. Windows, Linux, and macOS have locked dependencies for x64 and ARM64. See [Garage verification](GARAGE_VALIDATION.md) for platforms actually exercised. Dependencies need an internet connection during installation. The app then runs locally without remote services or assets.
+Use Node.js 22.12 or later in the 22.x series, Node.js 24.x, or Node.js 26.x with npm. Windows, Linux, and macOS have locked dependencies for x64 and ARM64. See [platform coverage](VALIDATION.md#platform-coverage) for platforms actually exercised. Dependencies need an internet connection during installation. The app then runs locally without remote services or assets.
 
 ```sh
 git clone https://github.com/KeelMatrix/navgenome.git
