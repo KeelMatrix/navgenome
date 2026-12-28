@@ -1,12 +1,10 @@
-name: Verify and deploy NavGenome
+name: CI
 
 on:
   push:
-    branches: [main]
-    paths-ignore:
-      - README.md
   pull_request:
-    branches: [main]
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +35,7 @@ jobs:
         run: npm run verify:generalist
       - name: Build the Pages site
         id: site
-        if: matrix.suite == 'browser' && github.repository == 'KeelMatrix/navgenome' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: matrix.suite == 'browser' && github.repository == 'KeelMatrix/navgenome' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         run: |
           npm run build -- --base=/navgenome/
           cp LICENSE dist/LICENSE.txt
@@ -48,7 +46,7 @@ jobs:
 
   deploy:
     needs: verify
-    if: github.repository == 'KeelMatrix/navgenome' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.repository == 'KeelMatrix/navgenome' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency: github-pages
