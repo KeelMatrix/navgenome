@@ -53,7 +53,9 @@ The v2 rows are archived measurements. The v4 rows use the current Transfer sess
 | v2 | 1681882769 | Step limit | 1,500 | 39.74034152245417 | 14.850356502341668 |
 | v4 | 1681882769 | Step limit | 1,500 | 39.7403415224542 | 14.850356502342152 |
 
-The v4 robot reached the goal with zero contact ticks on the solved layout. On the blocked layout, translation was blocked during 1,200 ticks. Run `npx.cmd vitest run src/tests/transfer-example.test.ts --maxWorkers=1` to check both measured outcomes and the source provenance hash.
+The v4 robot reached the goal with zero contact ticks on the solved layout. On the blocked layout, translation was blocked during 1,200 ticks. Run `npx vitest run src/tests/transfer-example.test.ts` to replay the frozen weights on both layouts. This checks the two recorded outcomes without training.
+
+Run `npm run verify:generalist` to [repeat the training experiment](ROBUST_TRAINING.md#reproduce-the-recorded-experiment). It recomputes the scientific hash from the new report, compares it with the bundled provenance and compares the regenerated weights and controller metadata with the published file. Exact regeneration can depend on the JavaScript runtime.
 
 Example outcomes are demonstration observations. Repeatedly inspecting layouts and choosing policies after seeing their scores turns those layouts into exploration data; they are no longer untouched holdouts for a later scientific claim. Reserve new environment seeds for final assessment with the headless robustness workflow.
 
@@ -83,7 +85,7 @@ A default single-layout comparison derives its action seed by XORing the layout 
 
 Select **Replay layout** on any completed row. Transfer lab opens the frozen scenario, including its controller, geometry, and random action seed. Run the comparison to verify all three outcomes, or pause and step through a failure. **Safe route** remains a geometric overlay for the viewer. Use **Export comparison** for that layout or return to **Benchmark** to export the full evidence.
 
-Benchmark JSON version 2 records battery capacity, energy used, energy remaining, and the termination reason alongside engine and generator versions, complete environment definitions and generated geometry, frozen controller and robot settings, per-layout random action seeds, raw completed outcomes, completion status, and a summary derived from those outcomes. Earlier benchmark formats are rejected. The import limit is 1 MB. The importer bounds JSON depth, collection sizes, geometry generation, numerical values, and replay work. It reconstructs each environment and checks the supplied summary against the raw data.
+Benchmark JSON version 2 records battery capacity, energy used, energy remaining, and the termination reason alongside engine and generator versions, complete environment definitions and generated geometry, frozen controller and robot settings, per-layout random action seeds, raw completed outcomes, completion status, and a summary derived from those outcomes. Earlier benchmark formats are rejected. The import limit is 1 MB. The importer bounds JSON depth, collection sizes, geometry generation, numerical values, and replay work. It reconstructs each environment, checks the starting distance, feasible travel, first arrival, energy balance and fitness, and recomputes the summary. These checks can reject impossible measurements without certifying the entire trajectory.
 
 Imported measurements stay labeled **Imported** until a replay recomputes that layout's outcomes. The SHA-256 integrity field detects changes to the canonical report. A fabricated report can have a valid hash, so use replay to verify its claims. The browser and CLI compare outcome values exactly. Numerical differences across JavaScript engines or versions can affect floating-point math and policy decisions. Rerun in the original runtime when exact equality is required.
 

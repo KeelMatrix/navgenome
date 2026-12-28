@@ -18,7 +18,6 @@ describe('bundled generalist example', () => {
     const champion = session.snapshot().find(policy => policy.id === 'champion')!;
     expect(champion.result).toMatchObject({ goalReached: end === 'goal', terminationReason: end, steps,
       collisions: contacts, energyUsed, fitness });
-    expect(controller.training.provenance?.reportHash).toBe('9cfff60b030cd6ade1d0da18f041a3b8e7e80ff256bfac9c57897ee46873474c');
     expect(session.report().complete).toBe(true);
   });
 });

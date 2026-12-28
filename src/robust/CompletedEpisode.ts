@@ -26,9 +26,20 @@ export function parseCompletedEpisode(value: unknown, world: World, robot: Robot
   const finalDistance = number(raw.finalDistance, 'final distance', diagonal);
   const startDistance = number(raw.startDistance, 'start distance', diagonal);
   const minDistance = number(raw.minDistance, 'minimum distance', diagonal);
-  if (Math.abs(startDistance - Math.hypot(world.goal.x - world.spawn.x, world.goal.y - world.spawn.y)) > 1e-9
+  const spawnDistance = Math.hypot(world.goal.x - world.spawn.x, world.goal.y - world.spawn.y);
+  if (Math.abs(startDistance - spawnDistance) > 1e-9
     || minDistance > Math.min(startDistance, finalDistance)) throw new Error('Invalid episode distances.');
   const goalReached = finalDistance <= world.goal.radius;
+  const spawnedAtGoal = spawnDistance <= world.goal.radius;
+  if ((steps === 0) !== spawnedAtGoal || (steps === 0 && (
+    !goalReached || finalDistance !== startDistance || minDistance !== startDistance ||
+    raw.distanceTraveled !== 0 || raw.energyUsed !== 0 || raw.energyRemaining !== robot.batteryCapacity
+  ))) throw new Error('Invalid episode initial state.');
+
+  // A navigation episode stops on the first sampled arrival, including a boundary hit.
+  const stride = robot.maxWheelSpeed * robot.fixedDt;
+  if (goalReached ? minDistance !== finalDistance || (steps > 0 && finalDistance + stride < world.goal.radius - 1e-7)
+    : minDistance <= world.goal.radius) throw new Error('Invalid episode first arrival.');
   const timeToGoal = goalReached ? steps * robot.fixedDt : null;
   const energyRemaining = number(raw.energyRemaining, 'remaining energy', robot.batteryCapacity);
   const energyUsed = number(raw.energyUsed, 'consumed energy', robot.batteryCapacity);
@@ -54,6 +65,14 @@ export function parseCompletedEpisode(value: unknown, world: World, robot: Robot
     checkpointsReached: number(raw.checkpointsReached, 'checkpoints reached', world.checkpoints.length, true),
     totalCheckpoints: world.checkpoints.length, fitness: raw.fitness,
   };
+  // The path must get to its closest recorded distance and then back out to the final one.
+  const requiredTravel = (spawnDistance - minDistance) + (finalDistance - minDistance);
+  const maxTravel = (steps - result.stationarySteps) * stride + result.stationarySteps * Math.min(0.01, stride);
+  if (result.distanceTraveled + 1e-7 < requiredTravel || result.distanceTraveled > maxTravel + 1e-7 ||
+    result.distanceTraveled + 1e-7 < (steps - result.stationarySteps) * 0.01) {
+    throw new Error('Invalid episode displacement.');
+  }
+  if (result.checkpointsReached > steps) throw new Error('Invalid episode checkpoint progress.');
   if (Object.keys(raw).length !== Object.keys(result).length) throw new Error('Unexpected episode result fields.');
   if (Math.abs(calculateFitness(result) - result.fitness) > 1e-9) throw new Error('Episode fitness does not match the shared fitness function.');
   return result;

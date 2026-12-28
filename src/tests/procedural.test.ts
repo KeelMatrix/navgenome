@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { World } from '../core/types';
 import type { Difficulty, EnvironmentDefinition } from '../robust/types';
-import { getCourse } from '../environments/Course';
+import { DEFAULT_CONFIG } from '../experiments/ExperimentConfig';
+import { validateConfig } from '../experiments/ExperimentStorage';
+import { createDefaultRobustConfig, validateRobustConfig } from '../robust/RobustConfig';
+import { COURSE_IDS, getCourse } from '../environments/Course';
 import { createBuiltinDefinition, createProceduralDefinition, DEFAULT_GENERATION_PARAMETERS, DIFFICULTY_GEOMETRY, GENERATOR_VERSION, instantiateEnvironment, parseEnvironmentDefinition } from '../environments/ProceduralCourse';
 import { isSegmentClear, validateReachability, validateWorldGeometry } from '../environments/Reachability';
 
@@ -46,7 +49,12 @@ describe('environment identity and schema', () => {
     expect(() => parseEnvironmentDefinition({ ...definition, seed: '42' })).toThrow();
   });
 
-  it.each(['open-field', 'slalom', 'narrow-passages', 'maze'] as const)('preserves exact original %s geometry and seed semantics', family => {
+  it.each(COURSE_IDS)('preserves exact original %s geometry and seed semantics', family => {
+    expect(validateConfig({ ...DEFAULT_CONFIG, courseId: family }).courseId).toBe(family);
+    const config = createDefaultRobustConfig();
+    config.trainingFamilies = [family];
+    config.evolution.courseId = family;
+    expect(validateRobustConfig(config).trainingFamilies).toEqual([family]);
     const instance = instantiateEnvironment(createBuiltinDefinition(family, 17));
     expect(instance.world).toEqual(getCourse(family, 17));
     expect(instance.reachable).toBe(true);

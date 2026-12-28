@@ -13,6 +13,8 @@ npm.cmd run robust-train -- --seed 42 --generations 12 --population 40 --difficu
 npm.cmd run robust-train -- --help
 ```
 
+For an independent regeneration check, run `npm run verify:generalist`. It runs the training command above in a temporary directory and compares the new scientific hash, genome and complete controller with [the published generalist](../public/examples/generalist-controller.json). It leaves the example untouched. Exact regeneration was checked with Node 26.7.0 on Windows x64. For a shorter check of the frozen weights on two layouts, see [Transfer lab](TRANSFER_LAB.md).
+
 The defaults use four training layouts: Open Field, built-in Slalom, and two procedural Slalom layouts. Every candidate sees the same four worlds, in the same order, in every generation. Each episode uses 1,500 fixed steps at 1/60 second unless goal arrival or battery exhaustion ends it earlier. The default network is the existing 13 → 14 → 2 network with 226 parameters.
 
 Training completes before assessment begins. Four held-out worlds contain three new procedural Slalom layouts and Narrow Passages, a built-in family excluded from training. Configuration supports more holdouts, always retaining at least three procedural worlds and one excluded built-in family. Environment seeds are unique across both datasets. Environment generation and genetic operators use separate seeded PRNG streams; random baselines use a third, SHA-256-derived seed domain.
@@ -97,7 +99,7 @@ Open **Controller bench → Import** and select `results/robust-champion.json` t
 npm.cmd run experiment -- --controller results/robust-champion.json --course slalom --seed 42
 ```
 
-The Controller bench selects among the four built-in maps. [Transfer lab](TRANSFER_LAB.md) also replays procedural Slalom layouts, including the recorded solved and blocked holdouts, with simultaneous champion/reactive/random comparison. Reports and champion files are snapshots, not resumable population checkpoints.
+The Controller bench selects among the registered built-in maps. [Transfer lab](TRANSFER_LAB.md) also replays procedural Slalom layouts, including the recorded solved and blocked holdouts, with simultaneous champion/reactive/random comparison. Reports and champion files are snapshots, not resumable population checkpoints.
 
 ## Fast reproducibility check
 

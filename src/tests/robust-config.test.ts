@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultRobustConfig, createEnvironmentSuites, plannedEvaluations, validateRobustConfig } from '../robust/RobustConfig';
+import { COURSE_IDS } from '../environments/Course';
 import { parseRobustArguments } from '../robust/RobustCli';
 
 describe('robust configuration and dataset construction', () => {
@@ -23,9 +24,9 @@ describe('robust configuration and dataset construction', () => {
     const config = createDefaultRobustConfig();
     expect(() => validateRobustConfig({ ...config, trainingFamilies: ['slalom'], proceduralCount: 0 })).toThrow(/2–20/);
     expect(() => validateRobustConfig({ ...config, validationSeed: config.environmentSeed })).toThrow(/independent/);
-    expect(() => validateRobustConfig({ ...config, trainingFamilies: ['open-field','slalom','maze','narrow-passages'] })).toThrow(/held-out/);
+    expect(() => validateRobustConfig({ ...config, trainingFamilies: [...COURSE_IDS] })).toThrow(/held-out/);
     expect(() => validateRobustConfig({ ...config, evolution: { ...config.evolution, courseId: 'maze' },
-      trainingFamilies: ['open-field','narrow-passages','maze'] })).toThrow(/held-out/);
+      trainingFamilies: COURSE_IDS.filter(id => id !== 'slalom') })).toThrow(/held-out/);
     expect(() => validateRobustConfig({ ...config, generator: { ...config.generator, robotRadius: 10 } })).toThrow(/collision radius/);
   });
   it('validates fixed and generated worlds for a wide chassis before starting any evaluation', () => {

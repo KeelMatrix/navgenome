@@ -8,7 +8,7 @@ import { Simulation } from './core/Simulation';
 import { NeuralController } from './controllers/NeuralController';
 import { actionSeed, RandomController } from './controllers/RandomController';
 import { ReactiveController } from './controllers/ReactiveController';
-import { getCourse } from './environments/Course';
+import { COURSES, getCourse } from './environments/Course';
 import { EvolutionRunner } from './evolution/EvolutionRunner';
 import { calculateFitness } from './evolution/Fitness';
 import { cloneConfig, DEFAULT_CONFIG } from './experiments/ExperimentConfig';
@@ -44,7 +44,7 @@ const Academy = lazy(() => import('./components/Academy').then(module => ({ defa
 
 type Status = 'ready' | 'running' | 'paused' | 'stopped' | 'failed';
 type Mode = 'population' | 'champion' | 'reactive' | 'random';
-const courseNames: Record<string, string> = { 'open-field': 'Open Field', slalom: 'Slalom', 'narrow-passages': 'Narrow Passages', maze: 'Maze' };
+const courseNames: Record<string, string> = Object.fromEntries(COURSES.map(course => [course.id, course.name]));
 function copyRobot(sim: Simulation): RobotSnapshot {
   const result = sim.result();
   return { state: { ...sim.state }, observation: { ...sim.observation, lidar: [...sim.observation.lidar] }, trail: sim.trail.map(p => ({ ...p })), fitness: calculateFitness(result) };
@@ -100,7 +100,7 @@ export default function App() {
   const [showLabels, setShowLabels] = useState(false);
   const [testCourse, setTestCourse] = useState(DEFAULT_CONFIG.courseId);
   const [testSeed, setTestSeed] = useState(DEFAULT_CONFIG.seed);
-  const [loadedController, setLoadedController] = useState<ControllerFile | null>(null);
+  const [importedController, setImportedController] = useState<ControllerFile | null>(null);
   const [replayRobot, setReplayRobot] = useState<RobotSnapshot | undefined>();
   const [replayPlaying, setReplayPlaying] = useState(true);
   const [replayRevision, setReplayRevision] = useState(0);
@@ -117,7 +117,10 @@ export default function App() {
   const snapshotRef = useRef(snapshot);
   const runConfigRef = useRef(runConfig);
   const replay = useRef<Simulation | null>(null);
-  const replayControllerRef = useRef<ControllerFile | null>(null);
+  // A replay keeps its original weights even when the worker finds a better driver.
+  const [replayedController, setReplayedController] = useState<ControllerFile | null>(null);
+  const currentController = snapshot.champion ? controllerFile(snapshot.champion, runConfig) : null;
+  const selectedController = mode === 'champion' ? replayedController : importedController ?? currentController;
   snapshotRef.current = snapshot;
   runConfigRef.current = runConfig;
 
@@ -196,13 +199,21 @@ export default function App() {
       try { initializeRun(validateConfig(next)); } catch { /* Keep incomplete edits until Start validates them. */ }
     }
   };
+  const returnToTraining = () => {
+    importVersion.current++;
+    setImportedController(null);
+    setReplayedController(null);
+    setMode('population');
+    setSelectedId(null);
+    setReplayPlaying(false);
+  };
   const start = () => {
     try {
       if (status !== 'paused' || !worker.current) {
         const valid = validateConfig(config);
-        importVersion.current++;
-        initializeRun(valid, true); setMode('population'); setLoadedController(null);
+        initializeRun(valid, true);
       }
+      returnToTraining();
       setNotice(null);
       send({ type: 'run', speed }); setStatus('running');
     } catch (error) {
@@ -212,20 +223,22 @@ export default function App() {
   };
   const pause = () => { send({ type: 'pause' }); setStatus('paused'); };
   const reset = () => {
-    importVersion.current++;
-    try { initializeRun(validateConfig(config)); setStatus('ready'); setMode('population'); setLoadedController(null); }
+    try { initializeRun(validateConfig(config)); setStatus('ready'); returnToTraining(); }
     catch (error) { notify(error instanceof Error ? error.message : 'Invalid configuration.', true); }
   };
   const step = () => {
     try {
       if (!worker.current) initializeRun(validateConfig(config), true);
+      returnToTraining();
       send({ type: 'step' }); setStatus('paused');
     } catch (error) { notify(error instanceof Error ? error.message : 'Invalid configuration.', true); }
   };
   const changeSpeed = (value: string) => { const next = value === 'turbo' ? 'turbo' : Number(value) as TrainingSpeed; setSpeed(next); if (status === 'running') send({ type: 'run', speed: next }); };
   const chooseMode = (next: Mode) => {
+    if (next === 'population') { returnToTraining(); return; }
+    setReplayedController(next === 'champion' ? importedController ?? currentController : null);
     setMode(next); setSelectedId(null); setReplayPlaying(true);
-    if (next !== 'population') { setReplayRevision(n => n + 1); }
+    setReplayRevision(n => n + 1);
   };
   const openWorkspace = (next: Workspace) => {
     if (next === workspace) return;
@@ -247,7 +260,7 @@ export default function App() {
       setReplayPlaying(false);
     }
     if (next === 'transfer') {
-      setTransferController(loadedController ?? (snapshot.champion ? controllerFile(snapshot.champion, runConfig) : null));
+      setTransferController(selectedController);
     }
     setWorkspace(next);
   };
@@ -293,12 +306,10 @@ export default function App() {
       const clearance = validateReachability(getCourse(next.courseId, next.seed), { robotRadius: robot.radius, safetyMargin: 0, gridSize: 10 });
       if (!clearance.reachable) throw new Error('This design cannot clear the selected course. ' + clearance.reason);
       initializeRun(next);
-      importVersion.current++;
+      returnToTraining();
       setConfig(next);
       setAppliedDesign(pendingDesign.name);
       setStatus('ready');
-      setMode('population');
-      setLoadedController(null);
       setTransferController(null);
       setTestCourse(next.courseId);
       setTestSeed(next.seed);
@@ -316,17 +327,15 @@ export default function App() {
 
   useEffect(() => {
     if (mode === 'population') { replay.current = null; return; }
-    const current = snapshotRef.current;
-    const trained = loadedController ?? (current.champion ? controllerFile(current.champion, runConfigRef.current) : null);
-    replayControllerRef.current = mode === 'champion' ? trained : null;
-    const robotConfig = trained ? trained.robot : runConfigRef.current.robot;
+    const trained = replayedController;
+    const robotConfig = trained?.robot ?? importedController?.robot ?? runConfig.robot;
     setReplayRobotConfig(robotConfig);
     const controller = mode === 'champion' && trained ? new NeuralController(trained.genome, trained.architecture) : mode === 'random' ? new RandomController(actionSeed(testSeed)) : new ReactiveController();
     const sim = new Simulation(getCourse(testCourse, testSeed), robotConfig, controller, `${mode}-replay`);
     replay.current = sim;
     setReplayRobot(copyRobot(sim));
     setReplayInfo(mode === 'champion' && trained ? trained.training.provenance ? `Generalist · generation ${trained.training.generation} · ${trained.training.provenance.environmentIds.length} training environments` : `Champion · generation ${trained.training.generation} · trained on ${courseNames[trained.training.courseId]}` : `${mode === 'reactive' ? 'Reactive' : 'Random'} baseline · same physics and episode budget`);
-  }, [mode, testCourse, testSeed, replayRevision, loadedController]);
+  }, [mode, testCourse, testSeed, replayRevision, importedController, replayedController, runConfig]);
 
   useEffect(() => {
     const sim = replay.current;
@@ -357,10 +366,10 @@ export default function App() {
     };
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
-  }, [workspace, replayPlaying, mode, testCourse, testSeed, replayRevision, loadedController]);
+  }, [workspace, replayPlaying, mode, testCourse, testSeed, replayRevision, importedController, replayedController, runConfig]);
 
   const exportController = () => {
-    const c = (mode === 'champion' ? replayControllerRef.current : null) ?? loadedController ?? (snapshot.champion ? controllerFile(snapshot.champion, runConfig) : null);
+    const c = selectedController;
     if (c) { downloadJson(c, `navgenome-champion-g${c.training.generation}.json`); notify('Champion exported with architecture and sensor configuration.'); }
   };
   const exportExperiment = () => { downloadJson(experimentFile(runConfig, snapshot.generation, snapshot.history, snapshot.champion), `navgenome-${runConfig.courseId}-seed${runConfig.seed}.json`); notify('Experiment exported. Contains history and champion; population resumption is not included.'); };
@@ -375,7 +384,7 @@ export default function App() {
       send({ type: 'pause' });
       setStatus(previous => previous === 'running' ? 'paused' : previous);
     }
-    setLoadedController(c); setMode('champion'); setTestCourse(c.training.courseId); setTestSeed(c.training.seed); setReplayPlaying(true); setSelectedId(null);
+    setImportedController(c); setReplayedController(c); setMode('champion'); setTestCourse(c.training.courseId); setTestSeed(c.training.seed); setReplayPlaying(true); setSelectedId(null);
     notify('Champion loaded for independent playback. Training history and population remain in the current run.');
   };
   const restore = () => { importVersion.current++; try { const saved = loadLocal(); if (saved) load(saved); else notify('No saved experiment yet. Completed generations are saved automatically.'); } catch (error) { notify(error instanceof Error ? error.message : 'Could not read local experiment.', true); } };
@@ -397,10 +406,10 @@ export default function App() {
   const inspected = robots.find(r => r.state.id === selectedId) ?? robots.reduce<RobotSnapshot | undefined>((best, r) => !best || r.fitness > best.fitness ? r : best, undefined);
   const viewRobotConfig = isReplay ? replayRobotConfig : runConfig.robot;
   const world = getCourse(isReplay ? testCourse : runConfig.courseId, isReplay ? testSeed : runConfig.seed);
-  const canChampion = !!(snapshot.champion || loadedController);
+  const canChampion = !!selectedController;
   const locked = status === 'running' || status === 'paused';
   const latest = snapshot.history.at(-1);
-  const network = mode === 'champion' ? replayControllerRef.current?.architecture : { inputs: runConfig.robot.lidarCount + 4, hidden: runConfig.hiddenSize, outputs: 2 };
+  const network = mode === 'champion' ? replayedController?.architecture : { inputs: runConfig.robot.lidarCount + 4, hidden: runConfig.hiddenSize, outputs: 2 };
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -431,7 +440,7 @@ export default function App() {
           workspace === 'missions' ? <Missions draft={draft} onDraftChange={setDraft} onGarage={() => openWorkspace('garage')} campaign={campaign}
             trainedPolicy={missionPolicy} preset={missionPreset} onInspectTasks={inspectTasks} onSaveFlight={(name, report, id) => library.saveFlight(name, report, id)}
             savedRunIds={data.attempts.filter(r => r.origin === 'local' && r.workflow === 'mission').map(r => r.id)}
-            onTraining={trainDesign} champion={loadedController ?? (snapshot.champion ? controllerFile(snapshot.champion, runConfig) : null)}/> : workspace === 'transfer' ? <TransferLab initialController={transferController} labRobot={runConfig.robot} designName={appliedDesign} benchmark={benchmark}/> : <>
+            onTraining={trainDesign} champion={selectedController}/> : workspace === 'transfer' ? <TransferLab initialController={transferController} labRobot={runConfig.robot} designName={appliedDesign} benchmark={benchmark}/> : <>
         <section className="workspace-intro"><div><div className="eyebrow"><span/> NEUROEVOLUTION LABORATORY</div><h1>Evolve a navigation controller</h1><p>{appliedDesign && <strong>{appliedDesign} · </strong>}Compare simulated robots as selection and mutation change their network weights between generations.</p></div><div className="run-controls"><span className={`status-chip ${status}`}><i/>{status === 'ready' ? 'Ready to evolve' : status === 'running' ? 'Evolution running' : status === 'paused' ? 'Evolution paused' : status === 'failed' ? 'Training failed' : 'Run stopped'}</span><button className="button button-icon" title="Reset training with current settings" aria-label="Reset training" onClick={reset}><RotateCcw size={16}/></button>{status === 'running' ? <button className="button button-primary" onClick={pause}><Pause size={16}/> Pause evolution</button> : <button className="button button-primary" onClick={start}><Play size={16} fill="currentColor"/> {status === 'paused' ? 'Resume evolution' : 'Start Evolution'}</button>}</div></section>
         <MetricsDashboard snapshot={snapshot} status={status}/>
         <section className="workspace-grid">
@@ -455,7 +464,7 @@ export default function App() {
         <p><strong>{pendingDesign.name}</strong> on {courseNames[config.courseId]}. The disk radius is {reviewedRobot.radius} units, with a {reviewedRobot.wheelbase}-unit wheelbase, wheel speed limit {reviewedRobot.maxWheelSpeed} units/s and turn limit {reviewedRobot.maxAngularSpeed} rad/s.</p>
         <p>{pendingDesign.rays} scanner rays · {pendingDesign.range} units · {pendingDesign.fov}° fan · {reviewedRobot.batteryCapacity} energy units · {reviewedRobot.maxSteps} steps. The new neural network has {pendingDesign.rays + 4} inputs.</p>
         <p>{status === 'ready' && !snapshot.champion ? 'Applying prepares a fresh population.' : 'Applying replaces the current Evolution population and its in-memory history.'} Training starts when you press Start Evolution. Existing controller files and benchmark reports retain their recorded design.</p>
-        {(snapshot.champion || loadedController) && <button className="button" onClick={exportController}>Export current controller</button>}
+        {selectedController && <button className="button" onClick={exportController}>Export current controller</button>}
         <div className="benchmark-actions">
           <button autoFocus className="button" onClick={() => reviewDialog.current?.close()}>Keep working in Garage</button>
           <button className="button button-primary" onClick={applyDesign}>Apply design to Evolution</button>

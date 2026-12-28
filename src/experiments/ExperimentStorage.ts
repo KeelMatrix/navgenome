@@ -1,3 +1,4 @@
+import { isCourseId } from '../environments/Course';
 import type { Champion, ExperimentConfig, GenerationStats, NetworkArchitecture, RobotConfig } from '../core/types';
 import { DEFAULT_CONFIG, cloneConfig } from './ExperimentConfig';
 
@@ -12,7 +13,6 @@ export interface ExperimentFile {
   continuation: 'champion-only';
 }
 const STORAGE_KEY = 'navgenome.experiment.v2';
-const COURSE_IDS = ['open-field', 'slalom', 'narrow-passages', 'maze'];
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected a JSON object.');
   return value as Record<string, unknown>;
@@ -35,7 +35,7 @@ export function validateRobot(value: unknown): RobotConfig {
 }
 export function validateConfig(value: unknown): ExperimentConfig {
   const c = record(value);
-  if (typeof c.courseId !== 'string' || !COURSE_IDS.includes(c.courseId)) throw new Error('Unknown training course.');
+  if (!isCourseId(c.courseId)) throw new Error('Unknown training course.');
   return {
     seed: numeric(c.seed, 'seed', 0, 4294967295, true), courseId: c.courseId,
     populationSize: numeric(c.populationSize, 'population size', 20, 200, true),
@@ -61,7 +61,7 @@ export function parseController(value: unknown): ControllerFile {
   if (!Array.isArray(c.genome) || c.genome.length !== expected) throw new Error(`Invalid genome dimension; expected ${expected} weights.`);
   const genome = c.genome.map(v => numeric(v, 'genome weight', -10, 10));
   const t = record(c.training);
-  if (typeof t.courseId !== 'string' || !COURSE_IDS.includes(t.courseId)) throw new Error('Unknown controller training course.');
+  if (!isCourseId(t.courseId)) throw new Error('Unknown controller training course.');
   let provenance: ControllerFile['training']['provenance'];
   if (t.provenance !== undefined) {
     const p = record(t.provenance);

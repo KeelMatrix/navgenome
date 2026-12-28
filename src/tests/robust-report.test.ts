@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { calculateFitness } from '../evolution/Fitness';
 import { Simulation } from '../core/Simulation';
 import { NeuralController } from '../controllers/NeuralController';
 import { RandomController } from '../controllers/RandomController';
@@ -142,6 +143,14 @@ describe('robust scientific reports and held-out assessment', () => {
     expect(() => assessChampion(config, unfinished, suites.validation)).toThrow(/Finish/);
     const mismatched = copy(config); mismatched.evolution.mutationSigma += .1;
     expect(() => assessChampion(mismatched, runner, suites.validation)).toThrow(/configuration does not match/);
+  });
+
+  it('rejects an impossible held-out failure after recomputing fitness and the scientific hash', () => {
+    const forged = copy(report);
+    const episode = forged.scientific.validation.results[0].result;
+    episode.minDistance = forged.scientific.validationEnvironments[0].world.goal.radius;
+    episode.fitness = calculateFitness(episode);
+    expect(() => parseRobustReport(reseal(forged))).toThrow(/first arrival/);
   });
 
   it('rejects tampering, invalid dimensions, and malformed numeric measurements', () => {

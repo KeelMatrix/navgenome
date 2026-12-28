@@ -1,0 +1,69 @@
+{
+  "engine": "navgenome-fixed-step-v4",
+  "evolutionSeed": 7,
+  "poseSeed": 7,
+  "randomActionSeed": 2769414580,
+  "populationSize": 24,
+  "generations": 6,
+  "maxSteps": 1500,
+  "successes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+  ],
+  "first": {
+    "terminationReason": "step-budget",
+    "steps": 1500,
+    "contactSteps": 0,
+    "finalDistance": 640.55
+  },
+  "courses": [
+    {
+      "id": "slalom",
+      "name": "Slalom",
+      "winner": {
+        "terminationReason": "goal",
+        "steps": 857,
+        "contactSteps": 0,
+        "finalDistance": 25.89
+      },
+      "reactive": {
+        "terminationReason": "goal",
+        "steps": 831,
+        "contactSteps": 0,
+        "finalDistance": 25.61
+      },
+      "random": {
+        "terminationReason": "step-budget",
+        "steps": 1500,
+        "contactSteps": 0,
+        "finalDistance": 694.22
+      }
+    },
+    {
+      "id": "narrow-passages",
+      "name": "Narrow Passages",
+      "winner": {
+        "terminationReason": "step-budget",
+        "steps": 1500,
+        "contactSteps": 23,
+        "finalDistance": 807.62
+      },
+      "reactive": {
+        "terminationReason": "step-budget",
+        "steps": 1500,
+        "contactSteps": 146,
+        "finalDistance": 711.91
+      },
+      "random": {
+        "terminationReason": "step-budget",
+        "steps": 1500,
+        "contactSteps": 0,
+        "finalDistance": 734.92
+      }
+    }
+  ]
+}

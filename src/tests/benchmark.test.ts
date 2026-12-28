@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import bundled from '../../public/examples/generalist-controller.json';
 import { BenchmarkRunner, MAX_REPORT_BYTES, createBenchmarkPlan, createBenchmarkReport, finishedRow, geometryKey, parseBenchmarkReport, scenarioSession, summarizeBenchmark } from '../benchmark/Benchmark';
 import { RandomController } from '../controllers/RandomController';
+import { parseCompletedEpisode } from '../robust/CompletedEpisode';
 import { Simulation } from '../core/Simulation';
 import { createBuiltinDefinition, instantiateEnvironment } from '../environments/ProceduralCourse';
 import { calculateFitness } from '../evolution/Fitness';
@@ -49,6 +50,44 @@ describe('frozen benchmark evidence', () => {
     expect(report.rows[0].results.random).toEqual(result);
     expect(finishedRow(replay)).toEqual(report.rows[0]);
   });
+
+  it('allows an initial arrival only at the unchanged spawn', () => {
+    const robot = fixture().robot;
+    const world = structuredClone(createBenchmarkPlan(fixture(), 42, 'easy', 1).scenarios[0].environment.world);
+    world.goal.x = world.spawn.x;
+    world.goal.y = world.spawn.y;
+    const result = new Simulation(world, robot, new RandomController(0)).result();
+    result.fitness = calculateFitness(result);
+    expect(parseCompletedEpisode(result, world, robot)).toEqual(result);
+    expect(() => parseCompletedEpisode({ ...result, steps: 1 }, world, robot)).toThrow(/initial state/);
+    expect(() => parseCompletedEpisode({ ...result, distanceTraveled: 1e-9 }, world, robot)).toThrow(/initial state/);
+  });
+
+  it.each(['instant win', 'miss after arrival', 'insufficient travel', 'passed the goal'] as const)(
+    'rejects %s even when fitness, summary and integrity are recomputed', async kind => {
+      const runner = new BenchmarkRunner(createBenchmarkPlan(fixture(), 42, 'easy', 1));
+      const rows = finish(runner, 60);
+      const result = rows[0].results.random;
+      const radius = runner.plan.scenarios[0].environment.world.goal.radius;
+      if (kind === 'instant win') {
+        Object.assign(result, { steps: 0, collisions: 0, stationarySteps: 0, checkpointsReached: 0,
+          energyUsed: 0, energyRemaining: runner.plan.controller.robot.batteryCapacity,
+          distanceTraveled: 0, finalDistance: 0, minDistance: 0, goalReached: true,
+          terminationReason: 'goal', timeToGoal: 0 });
+      } else if (kind === 'miss after arrival') {
+        result.minDistance = radius;
+      } else if (kind === 'passed the goal') {
+        Object.assign(result, { finalDistance: radius, minDistance: radius - 1, goalReached: true,
+          terminationReason: 'goal', timeToGoal: result.steps * runner.plan.controller.robot.fixedDt });
+      } else {
+        result.finalDistance = result.startDistance;
+        result.minDistance = result.startDistance - result.distanceTraveled / 2 - 1;
+      }
+      result.fitness = calculateFitness(result);
+      const forged = await createBenchmarkReport(runner.plan, rows, 'complete');
+      const reason = kind === 'instant win' ? /initial state/ : kind === 'insufficient travel' ? /displacement/ : /first arrival/;
+      await expect(parseBenchmarkReport(JSON.stringify(forged))).rejects.toThrow(reason);
+    });
 
   it('preserves a depleted battery in every completed policy and rejects forged energy or a false ending', async () => {
     const controller = fixture();

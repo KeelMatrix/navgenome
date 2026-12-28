@@ -9,12 +9,14 @@ From the repository root, use Node.js 22.12+ in the 22.x series, 24.x or 26.x wi
 ```sh
 npm run verify:install
 npm run verify:headless
+npm run verify:generalist
 npx playwright install chromium
 npm run verify:browser
 ```
 
 - **Install** runs `npm ci`, which replaces the local dependency tree, and checks that the lockfile hash stays unchanged. Run it on a fresh checkout or after dependency changes.
-- **Headless** checks the lockfile for platform binaries, runs Vitest and the production build, generates the same two-layout benchmark twice and compares the bytes. It verifies report replay, battery exhaustion under all three policies, campaign fixtures, training regeneration, personal collection checks and a seeded mutation.
+- **Headless** checks the lockfile for platform binaries, runs Vitest and the production build, generates the same two-layout benchmark twice and compares the bytes. It verifies the Discover fixture and table, report replay, battery exhaustion under all three policies, campaign fixtures, training regeneration, personal collection checks and a seeded mutation.
+- **Generalist** repeats the [recorded training experiment](ROBUST_TRAINING.md#reproduce-the-recorded-experiment) and compares the scientific hash and champion with the bundled example. Frozen replay in the unit suite checks two outcomes independently of this retraining step.
 - **Browser** builds for `/navgenome/`, serves the result on loopback and runs Playwright in Chromium. The suite covers keyboard navigation, small screens, worker lifecycle, cancellation, storage recovery, file imports and replay. Failed runs retain diagnostic artifacts at the path printed by the script.
 - **Dependencies** can be checked separately with `npm audit`. This needs registry access. Record the date and lockfile when reporting results because advisory data changes.
 
@@ -24,7 +26,7 @@ For a focused check, use a test file from the [project map](../AGENTS.md). For e
 
 The earlier release preparation for [3bf7ddb](https://github.com/KeelMatrix/navgenome/commit/3bf7ddbfe0227b8faee1b66894ba5395e117a1b5) used a clean source copy on Windows x64 with Node 26.7.0. The frozen install, 317 tests in 31 files, production build, CLI checks and 44 Chromium journeys passed. The audit reported zero findings on that lockfile after the Vitest update.
 
-Earlier revisions passed Linux x64 container checks. The current lockfile check covers native dependencies for Windows, Linux and macOS on x64 and ARM64. Only the Windows x64 run above was performed for this release candidate. No current macOS, ARM64, Firefox or WebKit result is claimed.
+Earlier revisions passed Linux x64 container checks. The current lockfile check covers native dependencies for Windows, Linux and macOS on x64 and ARM64. The current verification covers Windows x64. No current macOS, ARM64, Firefox or WebKit result is claimed.
 
 To repeat the Linux checks with Docker, build the verification stage and the unprivileged static runtime separately. Run the last command in a terminal you can stop when finished.
 
@@ -38,7 +40,7 @@ Open [the local preview](http://127.0.0.1:4173/navgenome/). The Docker verificat
 
 ## Engine v4
 
-The v4 verification on Windows x64 with Node 26.7.0 passed 320 tests, the headless CLI checks and 45 Chromium journeys against the production build. Two full runs of the 20-seed study produced identical JSON. The browser and Node checks still distinguish frozen replay from training regeneration across runtimes.
+After the maintainer review, Windows x64 with Node 26.7.0 passed 326 tests, the headless CLI checks and 46 Chromium journeys against the production build. The browser suite checks that resuming training after import exports the evolved champion and sends the same weights to Transfer lab. The generalist regeneration check reproduced the scientific hash and controller. Two earlier v4 runs of the 20-seed study produced identical JSON.
 
 Positive yaw is clockwise in screen coordinates. A faster left wheel increases yaw. Manual controls, reactive steering and the neural output mapping use that convention. Recompute wheel-level evidence with v4. The earlier v2 curved-route fixture remains a historical diagnostic.
 
@@ -46,13 +48,19 @@ The [transfer study](ROBUST_TRAINING.md#transfer-across-training-seeds) separate
 
 ## Discover
 
-Run [the CLI comparison](../CONTRIBUTING.md#reproduce-discover) or choose **Watch robots evolve**. Seed 7 was selected to illustrate improvement followed by failure. There are six generations of 24 drivers on Slalom, with 1,500 ticks per attempt. The first generation had no successes. In generation six one driver reached the goal. The comparison appeared after about 20 seconds on the recording machine. Wall time varies with hardware and browser scheduling.
+Run `npm run verify:discover` to retrain the demonstration, replay the winner and run both baselines. It checks the [measurements](fixtures/discovery.json) and the table below. After an intentional change, regenerate both with `npm run verify:discover -- --write` and review the diff. The [CLI comparison](../CONTRIBUTING.md#reproduce-discover) also exports the winner. The seed was selected to illustrate improvement followed by failure.
+
+<!-- discover:start -->
+Evolution and starting pose use seed 7. The random driver uses a separate action seed, 2769414580. Each attempt has a 1500-tick limit.
+
+Successes per generation (out of 24 drivers) were 0, 0, 0, 0, 0, 1.
 
 | Driver | Slalom | Narrow Passages |
 | --- | --- | --- |
-| Best of six generations | Goal at tick 857, zero contact steps | Timed out |
-| Reactive | Goal at tick 831, zero contact steps | Timed out |
-| Random, action seed 7 | Timed out | Timed out |
+| Frozen winner | Goal at tick 857, 0 contact steps | Time limit at tick 1500, 23 contact steps |
+| Reactive | Goal at tick 831, 0 contact steps | Time limit at tick 1500, 146 contact steps |
+| Random, action seed 2769414580 | Time limit at tick 1500, 0 contact steps | Time limit at tick 1500, 0 contact steps |
+<!-- discover:end -->
 
 The second course uses the frozen winner. The hand-written driver was faster on Slalom. For comparisons across several layouts, follow [multi-environment training](ROBUST_TRAINING.md) and keep evaluation layouts separate from selection.
 

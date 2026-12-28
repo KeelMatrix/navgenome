@@ -1,12 +1,12 @@
+import { COURSE_IDS, isCourseId } from '../environments/Course';
 import { geometryKey } from '../environments/Geometry';
 import { SeededRandom } from '../core/Random';
 import { DEFAULT_CONFIG } from '../experiments/ExperimentConfig';
 import { validateRobot } from '../experiments/ExperimentStorage';
 import { createBuiltinDefinition, createProceduralDefinition, DEFAULT_GENERATION_PARAMETERS, instantiateEnvironment } from '../environments/ProceduralCourse';
-import type { BuiltinCourseId, Difficulty, EnvironmentInstance, RobustExperimentConfig } from './types';
+import type { Difficulty, EnvironmentInstance, RobustExperimentConfig } from './types';
 
 export const MAX_TOTAL_EVALUATIONS = 1_000_000;
-export const BUILTIN_FAMILIES: BuiltinCourseId[] = ['open-field', 'slalom', 'narrow-passages', 'maze'];
 function object(value: unknown, label: string): Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${label} must be an object.`);
   return value as Record<string, unknown>;
@@ -31,19 +31,19 @@ export function plannedEvaluations(config: RobustExperimentConfig): number {
 }
 export function validateRobustConfig(value: unknown): RobustExperimentConfig {
   const c = object(value, 'Robust configuration'); const e = object(c.evolution, 'Evolution configuration');
-  if (!Array.isArray(c.trainingFamilies) || c.trainingFamilies.length < 1 || c.trainingFamilies.length > 3 || c.trainingFamilies.some(v => !BUILTIN_FAMILIES.includes(v as BuiltinCourseId)) || new Set(c.trainingFamilies).size !== c.trainingFamilies.length) throw new Error('Training families must contain 1–3 distinct built-in course IDs, leaving a held-out family.');
+  if (!Array.isArray(c.trainingFamilies) || c.trainingFamilies.length < 1 || c.trainingFamilies.length >= COURSE_IDS.length || !c.trainingFamilies.every(isCourseId) || new Set(c.trainingFamilies).size !== c.trainingFamilies.length) throw new Error('Training families must contain distinct built-in course IDs, leaving a held-out family.');
   if (!['easy', 'medium', 'hard'].includes(c.difficulty as string)) throw new Error('Difficulty must be easy, medium, or hard.');
-  if (!c.trainingFamilies.includes(e.courseId)) throw new Error('Primary replay course must be one of the built-in training families.');
+  if (!isCourseId(e.courseId) || !c.trainingFamilies.includes(e.courseId)) throw new Error('Primary replay course must be one of the built-in training families.');
   const g = object(c.generator, 'Generator parameters');
   const robot = validateRobot(e.robot);
   const config: RobustExperimentConfig = {
-    evolution: { seed: number(e.seed, 'Evolution seed', 0, 0xffffffff, true), courseId: e.courseId as BuiltinCourseId,
+    evolution: { seed: number(e.seed, 'Evolution seed', 0, 0xffffffff, true), courseId: e.courseId,
       populationSize: number(e.populationSize, 'Population size', 2, 200, true), hiddenSize: number(e.hiddenSize, 'Hidden size', 2, 64, true),
       mutationRate: number(e.mutationRate, 'Mutation rate', 0, 1), mutationSigma: number(e.mutationSigma, 'Mutation sigma', 0, 2),
       eliteFraction: number(e.eliteFraction, 'Elite fraction', 0.01, 0.5), tournamentSize: number(e.tournamentSize, 'Tournament size', 2, 20, true),
       crossoverRate: number(e.crossoverRate, 'Crossover probability', 0, 1), robot },
     generations: number(c.generations, 'Generation count', 1, 1000, true), difficulty: c.difficulty as Difficulty,
-    trainingFamilies: [...c.trainingFamilies] as BuiltinCourseId[], proceduralCount: number(c.proceduralCount, 'Procedural environment count', 0, 16, true),
+    trainingFamilies: [...c.trainingFamilies], proceduralCount: number(c.proceduralCount, 'Procedural environment count', 0, 16, true),
     validationCount: number(c.validationCount, 'Validation environment count', 4, 32, true),
     environmentSeed: number(c.environmentSeed, 'Training environment seed', 0, 0xffffffff, true), validationSeed: number(c.validationSeed, 'Validation environment seed', 0, 0xffffffff, true),
     generator: { width: number(g.width, 'World width', 480, 1920), height: number(g.height, 'World height', 320, 1200),
@@ -54,7 +54,7 @@ export function validateRobustConfig(value: unknown): RobustExperimentConfig {
   if (config.environmentSeed === config.validationSeed) throw new Error('Training and validation environment seeds must be independent.');
   if (config.generator.robotRadius !== robot.radius) throw new Error('Generator clearance must use the configured robot collision radius.');
   if (config.trainingFamilies.length + config.proceduralCount < 2 || config.trainingFamilies.length + config.proceduralCount > 20) throw new Error('Training suite must contain 2–20 environments.');
-  if (config.proceduralCount && config.trainingFamilies.length === 3 && !config.trainingFamilies.includes('slalom')) {
+  if (config.proceduralCount && config.trainingFamilies.length === COURSE_IDS.length - 1 && !config.trainingFamilies.includes('slalom')) {
     throw new Error('Procedural Slalom also counts as training. Leave another held-out family.');
   }
   const planned = plannedEvaluations(config);
@@ -80,7 +80,7 @@ export function createEnvironmentSuites(input: RobustExperimentConfig): { traini
   for (let i = 0; i < config.proceduralCount; i++) training.push(instantiateEnvironment(createProceduralDefinition(nextSeed(trainRng), config.difficulty, config.generator)));
   const validation: EnvironmentInstance[] = [];
   for (let i = 0; i < config.validationCount - 1; i++) validation.push(instantiateEnvironment(createProceduralDefinition(nextSeed(validRng), config.difficulty, config.generator)));
-  const heldOut = (['narrow-passages', 'maze', 'slalom', 'open-field'] as BuiltinCourseId[]).find(family => !config.trainingFamilies.includes(family) && !(family === 'slalom' && config.proceduralCount > 0))!;
+  const heldOut = COURSE_IDS.find(family => !config.trainingFamilies.includes(family) && !(family === 'slalom' && config.proceduralCount > 0))!;
   validation.push(instantiateEnvironment(createBuiltinDefinition(heldOut, nextSeed(validRng)), robotRadius));
   const layouts = [...training, ...validation];
   if (new Set(layouts.map(env => geometryKey(env.world))).size !== layouts.length) {

@@ -1,7 +1,16 @@
 import type { World } from '../core/types';
 import { SeededRandom } from '../core/Random';
 
-const templates: World[] = [
+function defineCourses<Id extends string>(worlds: (World & { id: Id })[]) {
+  const ids = new Set<string>();
+  for (const { id } of worlds) {
+    if (!/^[a-z][a-z0-9-]*$/.test(id) || ids.has(id)) throw new Error('Invalid or duplicate course ID: ' + id);
+    ids.add(id);
+  }
+  return worlds;
+}
+
+const templates = defineCourses([
   {
     id: 'open-field', name: 'Open Field', description: 'Learn goal-directed motion across an open arena.',
     width: 960, height: 600, spawn: { x: 85, y: 300, heading: 0 }, goal: { x: 875, y: 300, radius: 26 },
@@ -45,7 +54,13 @@ const templates: World[] = [
     ],
     checkpoints: [{ x: 315, y: 440, radius: 80 }, { x: 545, y: 155, radius: 80 }, { x: 785, y: 445, radius: 75 }],
   },
-];
+]);
+
+export type BuiltinCourseId = typeof templates[number]['id'];
+export const COURSE_IDS = templates.map(course => course.id);
+export function isCourseId(value: unknown): value is BuiltinCourseId {
+  return COURSE_IDS.some(id => value === id);
+}
 
 export const COURSES = templates.map(({ id, name, description, width, height }) => ({ id, name, description, width, height }));
 

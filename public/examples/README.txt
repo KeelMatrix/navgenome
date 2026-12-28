@@ -1,6 +1,6 @@
 Generalist controller demonstration
 
-Engine v4 selected these weights at generation 10 of a 12-generation run with evolution seed 42, population 40, medium difficulty and a 100 EU battery. The training provenance points to the version-3 robust report. See docs/ROBUST_TRAINING.md for the reproduction command.
+Engine v4 selected these weights at generation 10 of a 12-generation run with evolution seed 42, population 40, medium difficulty and a 100 EU battery. The training provenance points to the version-3 robust report. Run npm run verify:generalist from the repository root to retrain and check the hash and controller. See docs/ROBUST_TRAINING.md for the configuration.
 
 In Transfer lab, choose the recorded controller and a medium layout:
   582326639 — goal reached in 1,114 steps, 30.94 EU consumed.

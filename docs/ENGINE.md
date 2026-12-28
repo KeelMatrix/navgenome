@@ -94,7 +94,7 @@ The same code, experiment configuration, seed, and execution conditions reproduc
 
 ## Adding a course
 
-Add a `World` template in `src/environments/Course.ts` with a unique ID, display name, dimensions, safe starting pose, target region, and obstacles. List checkpoints in the order robots should traverse them. The `COURSES` options are derived from these templates. `getCourse` returns independent copies and applies the shared seeded starting-pose variation.
+Add a `World` template in `src/environments/Course.ts` with a unique ID, display name, dimensions, safe starting pose, target region, and obstacles. List checkpoints in the order robots should traverse them. The `defineCourses` registry supplies the `BuiltinCourseId` type, the `COURSE_IDS` list, the `isCourseId` validator and the `COURSES` options used for selection and previews. Append new templates to preserve the order used for choosing a held-out course. Run `npx vitest run src/tests/procedural.test.ts src/tests/robust-config.test.ts` to check the registry and suite validation. `getCourse` returns independent copies and applies the shared seeded starting-pose variation.
 
 Keep the robot's entire disk clear of obstacles at both spawn and destination, including the five-unit starting-position variation. Ensure every intended passage is wider than twice the robot radius. Run the course-connectivity test and validate that the episode budget permits traversal at the configured speed. Geometric solvability alone does not guarantee that a short evolutionary run will discover a successful policy.
 

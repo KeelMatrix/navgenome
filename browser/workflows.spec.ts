@@ -467,3 +467,27 @@ test('bench preserves the validation scenario when the driver changes', async ({
     }
   }
 });
+
+test('resuming after import exports and transfers the evolved driver', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', {name, exact: true});
+  await page.getByLabel('Training speed').selectOption('1');
+  await button('Start Evolution').click();
+  await expect(status(page, 'running')).toBeVisible();
+  const imported = structuredClone(bundled);
+  imported.training.generation = 987;
+  await page.locator('input[type=file]').setInputFiles(file('guest.json', JSON.stringify(imported)));
+  await expect(page.locator('.replay-result small')).toContainText('generation 987');
+  await page.getByLabel('Training speed').selectOption('turbo');
+  await button('Resume evolution').click();
+  await expect(page.locator('.save-status')).toContainText('Saved locally', { timeout: 15000 });
+  await button('Pause evolution').click();
+  await expect(status(page, 'paused')).toBeVisible();
+  const run = JSON.parse(await exportJson(page, 'Export run'));
+  expect(run.champion.genome).not.toEqual(imported.genome);
+  const download = page.waitForEvent('download');
+  await page.locator('.bench-actions').getByRole('button', {name:'Champion', exact:true}).click();
+  const exported = JSON.parse(await readFile((await (await download).path())!, 'utf8'));
+  expect(exported).toEqual(run.champion);
+  await transfer(page);
+  expect(JSON.parse(await exportJson(page, 'Export comparison')).controller).toEqual(exported);
+});

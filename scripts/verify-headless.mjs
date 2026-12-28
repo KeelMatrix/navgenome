@@ -100,6 +100,7 @@ for (const key of ['node_modules/esbuild', 'node_modules/vite/node_modules/esbui
 const npm = process.env.npm_execpath;
 if (!npm) throw new Error('Run through npm run verify:headless.');
 run([npm, 'test']);
+run(['--import', 'tsx', 'scripts/verify-discover.ts']);
 const parent = resolve(tmpdir());
 const scratch = mkdtempSync(join(parent, 'navgenome-headless-'));
 try {

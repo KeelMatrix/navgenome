@@ -7,7 +7,7 @@ import { experimentFile, parseImport, validateConfig } from '../src/experiments/
 import { EvolutionRunner } from '../src/evolution/EvolutionRunner';
 import { Simulation } from '../src/core/Simulation';
 import { NeuralController } from '../src/controllers/NeuralController';
-import { getCourse } from '../src/environments/Course';
+import { COURSE_IDS, getCourse } from '../src/environments/Course';
 import { ENGINE_VERSION } from '../src/robust/CompletedEpisode';
 import { calculateFitness } from '../src/evolution/Fitness';
 
@@ -17,7 +17,7 @@ const HELP = `NavGenome — headless evolutionary experiments
   npm run experiment -- --controller results/slalom.json --course maze --seed 77
 
 Options:
-  --course          open-field | slalom | narrow-passages | maze (default slalom)
+  --course          ${COURSE_IDS.join(' | ')} (default slalom)
   --seed            Unsigned 32-bit integer (default 42)
   --population      20–200 candidates (default 60)
   --generations     1–100000 completed generations (default 30)

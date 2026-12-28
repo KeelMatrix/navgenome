@@ -1,15 +1,25 @@
+import { COURSES, getCourse } from '../environments/Course';
 import { ChevronDown, FlaskConical, SlidersHorizontal } from 'lucide-react';
 import type { ExperimentConfig } from '../core/types';
 
 interface Props { config: ExperimentConfig; onChange: (config: ExperimentConfig) => void; locked: boolean }
-const courses = [{ id: 'open-field', name: 'Open field', detail: 'Foundations', type: 0 }, { id: 'slalom', name: 'Slalom', detail: 'Obstacle avoidance', type: 1 }, { id: 'narrow-passages', name: 'Narrow passages', detail: 'Precision control', type: 2 }, { id: 'maze', name: 'Maze', detail: 'Sequential navigation', type: 3 }];
-function CoursePreview({ type }: { type: number }) { return <svg viewBox="0 0 56 36" aria-hidden="true"><rect x="1" y="1" width="54" height="34" rx="3" fill="#111e29" stroke="#2b3d4c" />{type === 1 ? <><rect x="17" y="1" width="5" height="21" fill="#425568"/><rect x="34" y="14" width="5" height="21" fill="#425568" /></> : type === 2 ? <><rect x="25" y="1" width="5" height="13" fill="#425568"/><rect x="25" y="22" width="5" height="13" fill="#425568"/></> : type === 3 ? <><path d="M18 1V24H34V12H55M18 24V35" stroke="#425568" strokeWidth="4" fill="none" /></> : null}<circle cx="8" cy="18" r="3" fill="#70cddd"/><circle cx="48" cy="18" r="3" fill="#6ddeb4"/></svg>; }
+function CoursePreview({ id }: { id: string }) {
+  const world = getCourse(id);
+  return <svg viewBox={`0 0 ${world.width} ${world.height}`} aria-hidden="true">
+    <rect width={world.width} height={world.height} fill="#111e29" />
+    <g fill="#597887">{world.obstacles.map((shape, index) => shape.kind === 'circle'
+      ? <circle key={index} cx={shape.x} cy={shape.y} r={shape.radius}/>
+      : <rect key={index} x={shape.x} y={shape.y} width={shape.width} height={shape.height}/>)}</g>
+    <circle cx={world.spawn.x} cy={world.spawn.y} r={45} fill="#70cddd"/>
+    <circle cx={world.goal.x} cy={world.goal.y} r={45} fill="#6ddeb4"/>
+  </svg>;
+}
 export function TrainingControls({ config, onChange, locked }: Props) {
   const update = (value: Partial<ExperimentConfig>) => onChange({ ...config, ...value });
   return <aside className="setup-panel panel">
     <div className="panel-heading"><span><SlidersHorizontal size={15} /> Experiment setup</span><span className="micro-tag">CONFIG</span></div>
     <fieldset disabled={locked} className="config-fieldset">
-      <div className="field-section"><div className="section-label">ENVIRONMENT<span>01 — 04</span></div><div className="course-grid">{courses.map(course => <button type="button" key={course.id} className={`course-option ${config.courseId === course.id ? 'selected' : ''}`} aria-pressed={config.courseId === course.id} onClick={() => update({ courseId: course.id })}><CoursePreview type={course.type} /><span>{course.name}</span></button>)}</div><p className="field-hint">{courses.find(course => course.id === config.courseId)?.detail}</p></div>
+      <div className="field-section"><div className="section-label">ENVIRONMENT<span>{COURSES.length} courses</span></div><div className="course-grid">{COURSES.map(course => <button type="button" key={course.id} className={`course-option ${config.courseId === course.id ? 'selected' : ''}`} aria-pressed={config.courseId === course.id} onClick={() => update({ courseId: course.id })}><CoursePreview id={course.id} /><span>{course.name}</span></button>)}</div><p className="field-hint">{COURSES.find(course => course.id === config.courseId)?.description}</p></div>
       <div className="field-section"><div className="section-label">EVOLUTION</div>
         <p className="field-hint">Mutation rate controls how often weights change. Strength sets the size of each change. Elites keep their weights intact.</p>
         <label className="range-label" htmlFor="population">Population size <strong>{config.populationSize}<small>robots</small></strong></label><input id="population" type="range" min="20" max="200" step="1" value={config.populationSize} onChange={event => update({ populationSize: Number(event.target.value) })} /><div className="range-limits"><span>20</span><span>200</span></div>

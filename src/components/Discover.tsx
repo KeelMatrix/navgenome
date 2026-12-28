@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Pause, Play, RotateCcw } from 'lucide-react';
 import { Discovery, DISCOVERY, GENERATIONS } from '../evolution/Discovery';
+import { COURSES } from '../environments/Course';
 import { drawWorld } from '../rendering/drawWorld';
 import './discover.css';
 
@@ -101,8 +102,8 @@ export function Discover({ explore }: { explore: () => void }) {
       <p>{detail}</p>
       {choose && <div className="discover-options">
         <label>Next course<select value={course} onChange={e => { setCourse(e.target.value); predict(''); }}>
-          <option value="narrow-passages">Narrow Passages</option>
-          <option value="maze">Maze</option><option value="open-field">Open Field</option>
+          {COURSES.filter(item => item.id !== DISCOVERY.courseId).map(item =>
+            <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></label>
         <label>Will it reach the goal?<select value={prediction} onChange={e => predict(e.target.value)}>
           <option value="">Predict (optional)</option><option value="yes">Yes</option><option value="no">No</option>

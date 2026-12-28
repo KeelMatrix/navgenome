@@ -1,7 +1,8 @@
 import type { EvaluationResult, ExperimentConfig, NetworkArchitecture, RobotConfig, World } from '../core/types';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
-export type BuiltinCourseId = 'open-field' | 'slalom' | 'narrow-passages' | 'maze';
+import type { BuiltinCourseId } from '../environments/Course';
+export type { BuiltinCourseId };
 export interface GenerationParameters { width: number; height: number; robotRadius: number; safetyMargin: number; gridSize: number; maxAttempts: number }
 export type EnvironmentDefinition =
   | { kind: 'builtin'; id: string; family: BuiltinCourseId; seed: number; generatorVersion: 'builtin-v1' }

@@ -1,7 +1,7 @@
 import { SeededRandom } from '../core/Random';
 import type { Obstacle, World } from '../core/types';
 import type { BuiltinCourseId, Difficulty, EnvironmentDefinition, EnvironmentInstance, GenerationParameters } from '../robust/types';
-import { getCourse } from './Course';
+import { getCourse, isCourseId } from './Course';
 import { validateReachability } from './Reachability';
 
 export const GENERATOR_VERSION = 'slalom-v1' as const;
@@ -15,7 +15,6 @@ export const DIFFICULTY_GEOMETRY = Object.freeze({
   hard: geometryBand(5, 0.42, [48, 65], [0.24, 0.32]),
 });
 
-const families: BuiltinCourseId[] = ['open-field', 'slalom', 'narrow-passages', 'maze'];
 const difficulties: Difficulty[] = ['easy', 'medium', 'hard'];
 function object(value: unknown, name: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${name} must be an object`);
@@ -45,7 +44,7 @@ function proceduralId(seed: number, difficulty: Difficulty, p: GenerationParamet
 }
 
 export function createBuiltinDefinition(family: BuiltinCourseId, seed: number): EnvironmentDefinition {
-  if (!families.includes(family)) throw new Error(`Unsupported built-in family: ${family}`);
+  if (!isCourseId(family)) throw new Error(`Unsupported built-in family: ${family}`);
   validateSeed(seed);
   return { kind: 'builtin', id: `builtin-v1:${family}:${seed}`, family, seed, generatorVersion: 'builtin-v1' };
 }

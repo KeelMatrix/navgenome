@@ -1,4 +1,5 @@
 import { createDefaultRobustConfig, environmentSeeds, validateRobustConfig } from './RobustConfig';
+import { COURSE_IDS } from '../environments/Course';
 import type { BuiltinCourseId, Difficulty, RobustExperimentConfig } from './types';
 
 export interface RobustCliOptions { config: RobustExperimentConfig; output: string; championOutput: string; help: boolean }
@@ -12,7 +13,7 @@ Options:
   --population          Candidates per generation, 2–200 (40)
   --generations         Completed generations, 1–1000 (12)
   --families            Comma-separated fixed training courses (open-field,slalom)
-                        Choose 1–3: open-field,slalom,narrow-passages,maze
+                        Choose 1–${COURSE_IDS.length - 1}: ${COURSE_IDS.join(',')}
   --difficulty          Procedural geometry: easy | medium | hard (medium)
   --procedural-count    Procedural training layouts, 0–16 (2)
   --validation-count    Held-out layouts, 4–32 (4; all but one procedural)

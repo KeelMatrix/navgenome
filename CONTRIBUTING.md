@@ -16,7 +16,7 @@ npm run dev
 Stop the dev server when finished. For a focused change, run the affected Vitest file and build. For example,
 
 ```sh
-npx vitest run src/tests/discovery.test.ts
+npm run verify:discover
 npm run build
 ```
 
@@ -29,10 +29,10 @@ To preview the static site under a project path, run `npm run build -- --base=/n
 ```sh
 npm run experiment -- --course slalom --seed 7 --population 24 --generations 6 --output results/discover.json
 npm run experiment -- --controller results/discover.json --course narrow-passages --seed 7
-npx vitest run src/tests/discovery.test.ts
+npm run verify:discover
 ```
 
-The CLI runs 144 evaluations before testing the saved controller. The focused test also runs the reactive and random baselines with the same robot, spawn and 1,500-tick budget per course. The random driver uses action seed 2769414580, derived separately from pose seed 7. Simulator time is 60 ticks per second. The best first-generation robot finishes about 641 units from the Slalom target center. The winner reaches it after 857 ticks. The reactive driver takes 831 ticks. Neither solves Narrow Passages within 25 simulated seconds.
+The training command uses seed 7 for evolution and starting pose. The replay command reuses the pose seed with the saved controller on Narrow Passages. `verify:discover` checks the [published measurements and derived random action seed](docs/VALIDATION.md#discover) by running the demonstration and both baselines with identical robot settings, spawn and tick limits on each course.
 
 Seed 7 was selected after exploring multiple seeds. Treat this comparison as an illustration. For a broader claim, specify training and held-out layouts before selection, freeze the champion and report failures alongside successes. See [assessment design](docs/ROBUST_TRAINING.md).
 
