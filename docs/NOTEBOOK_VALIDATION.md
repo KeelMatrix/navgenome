@@ -1,5 +1,7 @@
 # Benchmark notebook verification
 
+> Historical verification record. Screenshots, navigation, dependencies and results reflect the revision tested. See the [current reproduction steps](../CONTRIBUTING.md#local-verification).
+
 This record covers implementation revision a301df1 and the Windows and Linux checks run on November 18, 2026. The previous [alpha verification](VALIDATION.md) covers the reviewed baseline 6f9e7b3. Measurements here use the notebook revision.
 
 ## Native Windows
@@ -56,7 +58,7 @@ All ten tests passed against the production runtime in **Linux-native Chromium**
 
 Native macOS **not run**. The headless gate checked the locked macOS x64 and ARM64 native variants as well as the Windows and Linux variants. Runtime results cover Windows x64 and Linux x64.
 
-The full development-inclusive audit flagged seven package entries, including the direct advisory for picomatch 4.0.7, transitive reports through Vite, and the Vitest development stack. The registry reported picomatch 4.0.7 as latest and the advisory listed no patched version. The Tinypool and Vitest mocker fixes require newer major lines than the locked dependencies. Dependency versions stayed pinned. These findings remain open for release review. [Picomatch advisory](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) · [Tinypool advisory](https://github.com/advisories/GHSA-85c8-ppgw-ccpr) · [Vitest mocker advisory](https://github.com/advisories/GHSA-qxg6-89mg-rqv8)
+The full development-inclusive audit flagged seven package entries, including the direct advisory for picomatch 4.0.7, transitive reports through Vite, and the Vitest development stack. The registry reported picomatch 4.0.7 as latest and the advisory listed no patched version. The Tinypool and Vitest mocker fixes require newer major lines than the locked dependencies. Dependency versions stayed pinned. These findings applied to the historical lockfile. Run `npm audit` against the current lockfile for updated results. [Picomatch advisory](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) · [Tinypool advisory](https://github.com/advisories/GHSA-85c8-ppgw-ccpr) · [Vitest mocker advisory](https://github.com/advisories/GHSA-qxg6-89mg-rqv8)
 
 ## Docker cleanup
 

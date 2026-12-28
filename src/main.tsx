@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './styles.css';
 
-// A reload opens the Garage, even if the old document was scrolled deep into an experiment.
+// A reload opens Discover, even if the old document was scrolled deep into an experiment.
 // Workspace navigation restores its own focus and position.
 window.history.scrollRestoration = 'manual';
 

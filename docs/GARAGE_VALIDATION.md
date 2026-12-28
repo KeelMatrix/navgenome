@@ -1,5 +1,7 @@
 # Garage verification
 
+> Historical verification record. Screenshots, navigation, dependencies and results reflect the revision tested. See the [current reproduction steps](../CONTRIBUTING.md#local-verification).
+
 The Garage extends baseline `bcf50e0`. Application revision `2139f28` includes the shared engine, report formats, UI, training handoff, and Transfer configuration. Browser fixture revision `4033035` checks the two bodies against the same gate and waits for the exact stopped-speed reading. The measurements below used that implementation on November 23, 2026. Earlier benchmark results in [the notebook validation record](NOTEBOOK_VALIDATION.md) describe an earlier engine.
 
 ## What the starter designs did

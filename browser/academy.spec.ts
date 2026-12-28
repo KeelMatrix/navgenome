@@ -12,6 +12,7 @@ test.beforeEach(async ({page})=>{
   page.on('pageerror',err=>messages.push(err.message));
   page.on('console',line=>{if(line.type()==='error') messages.push(line.text());});
   await page.goto('./');
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await button(page,'Academy').press('Enter');
   await expect(page.getByRole('heading',{name:'Robotics Academy'})).toBeVisible();
 });
@@ -48,6 +49,7 @@ test('fit trials and engineering challenge records survive reload without duplic
   await save(page);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.reload();
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await button(page,'Open personal collection').click();
   await button(page,'Milestones').click();
   await expect(page.getByText('1 of 5 lessons · 1 of 3 challenges earned here.')).toBeVisible();
@@ -94,6 +96,7 @@ test('a failed result save stays exportable after editing and leaving, then retr
   await button(page,'Continue to next activity').click();
   await expect(page.getByRole('heading',{name:'See the problem'})).toBeVisible();
   await page.reload();
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await button(page,'Reopen saved comparison').click();
   await expect(findings(page)).toContainText('Saved in your Garage');
   await findings(page).locator('summary').filter({hasText:'Measurements and technical details'}).click();

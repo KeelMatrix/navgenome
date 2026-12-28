@@ -13,6 +13,7 @@ test('historical physics remains visible in a frozen comparison and its export',
     attempts, slots: attempts.map(a => a.id), completed: [plan.id], best: { [plan.id]: attempts[0].id } };
   await page.addInitScript(([key, raw]) => localStorage.setItem(key, raw), [CAMPAIGN_KEY, JSON.stringify(record)]);
   await page.goto('./');
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await page.getByRole('button', { name: 'Missions', exact: true }).click();
   await expect(page.getByText('Incompatible engines or evidence versions')).toBeVisible();
   await expect(page.getByText('Same scenario, controller, mode and mission budgets')).toHaveCount(0);
@@ -32,6 +33,7 @@ test('changing assignment and budget is visible even when both flights use the s
   }
   await page.addInitScript(([key, raw]) => localStorage.setItem(key, raw), [CAMPAIGN_KEY, session.export()]);
   await page.goto('./');
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await page.getByRole('button', { name: 'Missions', exact: true }).click();
   await expect(page.getByText('Comparison conditions differ')).toBeVisible();
   await expect(page.getByText('Scenario geometry or objective rules differ.')).toBeVisible();

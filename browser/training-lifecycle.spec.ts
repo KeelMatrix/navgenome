@@ -76,6 +76,7 @@ test('mission worker pauses across a Garage visit and retains measured selection
     };
   });
   await page.goto('./');
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await openResearch(page, 'Mission training');
   await button(page, 'Run initial generation').click();
   await expect(status(page)).toHaveText('Initial generation measured');
@@ -124,6 +125,7 @@ test('a fatal mission worker error preserves the last complete champion and perm
     await route.fulfill({ response, body: source + '\nself.addEventListener("message", e => { if (e.data.command === "evolve") throw new Error("training fixture worker exception"); });' });
   }, { times: 1 });
   await page.goto('./');
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await openResearch(page, 'Mission training');
   await button(page, 'Run initial generation').click();
   await expect(status(page)).toHaveText('Initial generation measured');

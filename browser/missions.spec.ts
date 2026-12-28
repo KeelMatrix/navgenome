@@ -16,6 +16,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => messages.push(error.message));
   page.on('console', message => { if (message.type() === 'error') messages.push(message.text()); });
   await page.goto('./');
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await expect(page.getByRole('heading', { name: 'Robot garage' })).toBeVisible();
 });
 test.afterEach(({ page }) => expect(errors.get(page)).toEqual([]));
@@ -86,6 +87,7 @@ test('a newcomer reaches the beacon using keyboard controls and returns to saved
   await expect(page.getByText('Robot and run saved in your Garage.')).toBeVisible();
   await verifyWithCli(path, report, info);
   await page.reload();
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await button(page, 'Open personal collection').click();
   await button(page, 'Pinned runs').click();
   await expect(page.getByRole('combobox', { name: 'Pinned run', exact: true })).toContainText('First beacon');
@@ -204,6 +206,7 @@ test('cancellation, workspace departure and fresh variations keep scenario and p
   await button(page, 'Deploy autonomously').click();
   await expect.poll(async () => Number(await page.getByTestId('mission-tick').innerText())).toBeGreaterThan(0);
   await page.reload();
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await button(page, 'Missions').click();
   await expect(scenario(page)).toHaveText(fresh);
   await expect(page.getByText(/Last measured tick unknown/)).toBeVisible();

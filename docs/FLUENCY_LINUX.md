@@ -1,5 +1,7 @@
 # Linux playback and persistence verification
 
+> Historical verification record. Screenshots, navigation, dependencies and results reflect the revision tested. See the [current reproduction steps](../CONTRIBUTING.md#local-verification).
+
 Verification on November 24, 2026 used source `5469d40d1af3611a75ceac2abecd05bb94c58a30`. The suite ran against a Git archive so that edits in the Windows checkout could not change an in-flight test. The Chromium job uses the Linux browser distributed for the repository's pinned Playwright dependency. The second browser job targets the packaged application at `/navgenome/`.
 
 Docker Engine 29.7.2 ran Debian 12.15 on linux/amd64, Node v24.21.0, npm 11.19.0, V8 13.6.233.17-node.53 and Linux Chromium headless shell 159.0.8154.6. Frozen installation preserved the archived lockfile SHA-256 `47c9e68c4b2cfd03d830ae289b759c35f01d2f298f3cfa3584e3a7179116a5f1`. The Windows checkout contains 2,691 CRLF line endings and has SHA-256 `f64126c2dcc1f0aed28bff10d922fe63e6864583c89056939b84ba0a37ff5c77`. Normalizing the checkout's line endings reproduced the archived file byte for byte.

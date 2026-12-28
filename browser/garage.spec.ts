@@ -6,6 +6,7 @@ const errors = new WeakMap<Page,string[]>();
 test.beforeEach(async ({page}) => {
   const list: string[] = []; errors.set(page,list); page.on('pageerror', e => list.push(e.message));
   await page.goto('./');
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await expect(page.getByRole('heading',{name:'Robot garage'})).toBeVisible();
 });
 test.afterEach(({page}) => expect(errors.get(page)).toEqual([]));
@@ -56,6 +57,7 @@ test('saved blueprints reopen, import races preserve the latest choice and Lab t
   await button(page,'Save blueprint').click();
   await expect(page.getByText('Saved Yard prototype in this browser.')).toBeVisible();
   await page.reload();
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await page.getByText('Blueprint files and shelf',{exact:true}).click();
   await button(page,'Open saved').click();
   await expect(page.getByLabel('Robot name')).toHaveValue('Yard prototype');

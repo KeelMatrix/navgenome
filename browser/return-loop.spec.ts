@@ -16,6 +16,7 @@ test('a first gate run stays watchable, survives a Garage detour, and reopens on
   page.on('console', entry => { if (entry.type() === 'error') errors.push(entry.text()); });
   await page.setViewportSize({width:1366,height:768});
   await page.goto('./');
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   const first = button(page,'Try the gate');
   await expect(first).toBeInViewport();
   // Discover the primary action using ordinary tab order from the fresh document.
@@ -65,6 +66,7 @@ test('a first gate run stays watchable, survives a Garage detour, and reopens on
 
   await page.setViewportSize({width:390,height:844});
   await page.reload();
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   const home = page.getByRole('region',{name:'Continue your work'});
   await expect(home).toContainText('Gate Scout');
   await expect(home).toContainText('Revision 2');

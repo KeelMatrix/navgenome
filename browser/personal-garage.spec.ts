@@ -15,6 +15,7 @@ test.beforeEach(async({page})=>{
   page.on('pageerror',e=>seen.push(e.message));
   page.on('console',m=>{if(m.type()==='error') seen.push(m.text());});
   await page.goto('./');
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
 });
 test.afterEach(({page})=>expect(failures.get(page)).toEqual([]));
 
@@ -53,6 +54,7 @@ test('named robots and controllers survive reload and a portable collection open
   await importFile(page,example,'Floodplain rescue');
   await importFile(page,makeTrainingArtifact(secondPlan,trainer.snapshot()),'Longhaul baseline');
   await page.reload();
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await expect(page.getByLabel('Robot name')).toHaveValue('Longhaul Rover');
   await button(page,'Open personal collection').click();
   await button(page,'Controllers').click();
@@ -90,6 +92,7 @@ test('named robots and controllers survive reload and a portable collection open
     const imported = await fresh.newPage();
     const errors:string[]=[]; imported.on('pageerror',e=>errors.push(e.message));
     await imported.goto(page.url());
+    await imported.getByRole('button', {name:'Garage', exact:true}).click();
     await button(imported,'Open personal collection').click();
     await (await files(imported)).setInputFiles({name:'library.json',mimeType:'application/json',buffer:Buffer.from(raw)});
     await expect(imported.getByRole('region',{name:'Import preview'})).toContainText('2 controllers');
@@ -112,6 +115,7 @@ test('archiving a revised robot preserves historical measurements and its explic
   await importFile(page,failed,'Light pack failure');
   await importFile(page,success,'Extended pack return');
   await page.reload();
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await expect(page.getByRole('region',{name:'Continue your work'})).toContainText('Extended pack return');
   await button(page,'Open pinned run').press('Enter');
   await expect(page.getByRole('heading',{name:'Extended pack return'})).toBeVisible();

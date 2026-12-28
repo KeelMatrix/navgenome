@@ -1,5 +1,7 @@
 # Personal Garage and Academy on Linux
 
+> Historical verification record. Screenshots, navigation, dependencies and results reflect the revision tested. See the [current reproduction steps](../CONTRIBUTING.md#local-verification).
+
 Verification used local Docker Desktop 29.7.2, Debian 12.15 for linux/amd64, Node 24.21.0, npm 11.19.0, V8 13.6.233.17-node.53 and Playwright's native Chromium 159.0.8154.6. The development baseline was `ce9a3030ddf38d4fb5ff762cb4286b41cc6e52d5`. All containers and images created for these runs carry `org.navgenome.verification=garage4-2411-c708`. Commands below are standalone PowerShell one-liners run from the checkout.
 
 ## First integration

@@ -13,6 +13,7 @@ for (const id of ['supply-run','power-outage'] as const) {
     const plan = createMissionPlan(id);
     const nodeReport = new MissionRunner(freezeDeployment(plan,plan.recommended)).finish();
     await page.goto('./');
+    await page.getByRole('button', {name:'Garage', exact:true}).click();
     await page.getByRole('button',{name:'Missions',exact:true}).click();
     const file = (name: string, data: unknown) => ({ name, mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data)) });
     await page.getByLabel('Attempt JSON file').setInputFiles(file('node-attempt.json',nodeReport));

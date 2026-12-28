@@ -1,5 +1,7 @@
 # Rescue campaign verification on Linux
 
+> Historical verification record. Screenshots, navigation, dependencies and results reflect the revision tested. See the [current reproduction steps](../CONTRIBUTING.md#local-verification).
+
 Application and test revision `ac2916b93784de0eb11c8e852c2c7590087dd949`, based on `25f4902e181bd469d1a19c4c89ad5fa9c8c51a06`. The Windows host ran Linux x64 Debian Bookworm containers on Docker Desktop Engine 29.7.2. The test image used Node 24.21.0, npm 11.19.0 and V8 13.6.233.17-node.53. Playwright 1.65.1 launched the Linux-native Google Chrome for Testing headless shell 159.0.8154.6.
 
 ## Frozen install and gates

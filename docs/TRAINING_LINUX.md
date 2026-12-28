@@ -1,5 +1,7 @@
 # Mission training on Linux
 
+> Historical verification record. Screenshots, navigation, dependencies and results reflect the revision tested. See the [current reproduction steps](../CONTRIBUTING.md#local-verification).
+
 The development baseline was `5a8f6bf1dcbce89f52d1f1df81fba2bfe7707d26`. Linux checks ran on the local Docker Desktop 29.7.2 engine, platform `linux/amd64`, on November 24, 2026. The task used the label `org.navgenome.verification=missiontrain-2411-b7d9`.
 
 The final source revision `01bba3f` passed the frozen install, the full headless gate (270 tests plus real CLIs), all 29 production-browser journeys and the same 29 journeys against a separate, read-only UID 1000 release server under `/navgenome/`.

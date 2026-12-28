@@ -1,5 +1,7 @@
 # Mission training validation
 
+> Historical verification record. Screenshots, navigation, dependencies and results reflect the revision tested. See the [current reproduction steps](../CONTRIBUTING.md#local-verification).
+
 Measured on 2026-11-24. The checkout started clean on local `main` at the reviewed campaign revision `5a8f6bf1dcbce89f52d1f1df81fba2bfe7707d26`. The final application and test revision was `01bba3fcf3f052f980e2b647cc78fc9587ddcccb`. Later commits record documentation. [How to run the experiment](MISSION_TRAINING.md)
 
 ## Measured controllers

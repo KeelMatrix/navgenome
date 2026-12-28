@@ -1,0 +1,47 @@
+.discover {
+  max-width: 1240px;
+  margin: clamp(14px, 5vh, 60px) auto 0;
+  display: grid;
+  grid-template-columns: 38fr 62fr;
+  align-items: center;
+  gap: 24px 5%;
+}
+.discover-tag, .discover figcaption span {
+  font: 600 11px var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #82dfd0;
+}
+.discover h1 {
+  margin: 18px 0;
+  font-size: clamp(34px, 4vw, 58px);
+  line-height: 1.05;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.discover p { color: #b0c1d0; font-size: 16px; line-height: 1.6; margin: 0 0 22px; }
+.discover figure { margin: 0; border: 1px solid #334953; border-radius: 14px; overflow: hidden; background: #121f29; }
+.discover figcaption, .discover-results div, .discover footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.discover figcaption { padding: 15px 18px; font-size: 14px; flex-wrap: wrap; }
+.discover canvas { width: 100%; height: auto; display: block; }
+.discover-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.discover-actions .button-primary { padding: 15px 20px; height: auto; font-size: 15px; }
+.discover-results { margin-top: 18px; font-size: 13px; color: #a8bac9; line-height: 1.7; }
+.discover-results strong { color: #ffc064; }
+.discover-results div:first-child:not(:only-child) strong { color: #cce5f4; }
+.discover footer { grid-column: 1 / -1; border-top: 1px solid var(--line); padding: 15px 0; align-items: start; flex-wrap: wrap; }
+.discover details { max-width: 680px; }
+.discover summary { cursor: pointer; font-size: 14px; color: #b5cad4; padding: 10px 0; }
+.discover details p { font-size: 14px; margin: 8px 0; }
+.discover :focus-visible { outline: 2px solid #78e6dc; outline-offset: 3px; }
+@media (max-width: 800px) {
+  .discover { grid-template-columns: 1fr; margin: 0 auto; gap: 14px; max-width: 580px; }
+  .discover h1 { margin: 10px 0; font-size: 32px; }
+  .discover p { font-size: 14px; line-height: 1.45; margin-bottom: 12px; }
+  .discover-results { margin-top: 10px; }
+  .discover figcaption { padding: 10px; font-size: 12px; }
+  .discover figcaption span { font-size: 10px; }
+}
+@media (max-width: 520px) {
+  .workspace-switch > button svg { display: none; }
+}

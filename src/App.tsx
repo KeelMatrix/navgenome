@@ -1,3 +1,4 @@
+import { Discover } from './components/Discover';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Activity, ArrowUpRight, Box, Check, ChevronRight, Cpu, Download, FlaskConical, FolderOpen, Info, Pause, Play, RotateCcw, Save, SkipForward, Square, Upload, X, Zap } from 'lucide-react';
 import type { EvolutionSnapshot, ExperimentConfig, RobotSnapshot } from './core/types';
@@ -47,7 +48,7 @@ function copyRobot(sim: Simulation): RobotSnapshot {
   return { state: { ...sim.state }, observation: { ...sim.observation, lidar: [...sim.observation.lidar] }, trail: sim.trail.map(p => ({ ...p })), fitness: calculateFitness(result) };
 }
 export default function App() {
-  const [workspace, setWorkspace] = useState<Workspace>('garage');
+  const [workspace, setWorkspace] = useState<Workspace>('discover');
   const [academyDesk] = useState(() => new AcademyDesk());
   const navigation = useRef<HTMLElement>(null);
   const garageReturn = useRef<GarageReturn | null>(null);
@@ -400,8 +401,8 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <a className="brand" href="#" aria-label="NavGenome home" onClick={e => { e.preventDefault(); openWorkspace('garage'); }}><span className="brand-mark"><Box size={24} strokeWidth={1.6}/></span><span className="brand-copy">NAV<span>GENOME</span><small>AUTONOMOUS ROBOTICS LAB</small></span></a>
-        <span className="header-divider"/><span className="header-context"><FlaskConical size={15}/> {workspace === 'garage' ? 'Garage' : workspace === 'academy' ? 'Academy' : workspace === 'missions' ? 'Missions' : workspace === 'training' ? 'Mission training' : workspace === 'transfer' ? 'Transfer workspace' : 'Evolution workspace'} <ChevronRight size={13}/> <b>{workspace === 'garage' ? 'Robot workshop' : workspace === 'academy' ? 'Engineering activities' : workspace === 'missions' ? 'Rescue campaign' : workspace === 'training' ? 'Controller workshop' : workspace === 'transfer' ? 'Policy comparison' : 'Experiment setup'}</b></span>
+        <a className="brand" href="#" aria-label="NavGenome home" onClick={e => { e.preventDefault(); openWorkspace('discover'); }}><span className="brand-mark"><Box size={24} strokeWidth={1.6}/></span><span className="brand-copy">NAV<span>GENOME</span><small>AUTONOMOUS ROBOTICS LAB</small></span></a>
+        <span className="header-divider"/><span className="header-context"><FlaskConical size={15}/> {workspace === 'discover' ? 'Discover' : workspace === 'garage' ? 'Garage' : workspace === 'academy' ? 'Academy' : workspace === 'missions' ? 'Missions' : workspace === 'training' ? 'Mission training' : workspace === 'transfer' ? 'Transfer workspace' : 'Evolution workspace'} <ChevronRight size={13}/> <b>{workspace === 'discover' ? 'Guided experiment' : workspace === 'garage' ? 'Robot workshop' : workspace === 'academy' ? 'Engineering activities' : workspace === 'missions' ? 'Rescue campaign' : workspace === 'training' ? 'Controller workshop' : workspace === 'transfer' ? 'Policy comparison' : 'Experiment setup'}</b></span>
         <div className="header-right"><span className="local-badge"><i/> Local engine</span>{workspace === 'evolution' && <><button className="button button-ghost" onClick={() => setHelpOpen(true)}><Info size={15}/> How it works</button><button className="button button-ghost" onClick={exportExperiment} title="Export configuration, metrics and champion"><Download size={15}/><span>Export run</span></button></>}</div>
       </header>
       <main className="app-main">
@@ -410,7 +411,7 @@ export default function App() {
           <MissionTraining entry={trainingEntry} garage={draft} client={trainer} active={workspace === 'training'} onDeploy={useMissionChampion}
             shelf={shelf} onSaveController={(name, artifact, origin) => library.saveController(name, artifact, origin)}/>
         </Suspense>}
-        {workspace === 'training' ? null : workspace === 'academy' ? <Suspense fallback={<p role="status">Opening Robotics Academy…</p>}>
+        {workspace === 'discover' ? <Discover explore={() => openWorkspace('evolution')}/> : workspace === 'training' ? null : workspace === 'academy' ? <Suspense fallback={<p role="status">Opening Robotics Academy…</p>}>
           <Academy draft={draft} desk={academyDesk} onInspect={inspectTasks}
             completed={data.investigations.filter(row => row.earned && row.origin === 'local').map(row => row.activity)}
             onSave={async outcome => { await library.saveAcademy(outcome); }} onGarage={() => openWorkspace('garage')}/>

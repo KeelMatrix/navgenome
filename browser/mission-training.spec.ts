@@ -13,6 +13,7 @@ test.beforeEach(async ({ page }) => {
   errors.set(page, messages);
   page.on('pageerror', e => messages.push(e.message));
   await page.goto('./');
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
 });
 test.afterEach(({ page }) => expect(errors.get(page)).toEqual([]));
 
@@ -95,6 +96,7 @@ test('train a mission robot, inspect an evaluation failure and fly the portable 
   expect(result.recomputed.events).toEqual(artifact.evaluation[1].events);
   expect(result.recomputed.status).toBe('failed');
   await page.reload();
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await openResearch(page, 'Mission training');
   await button(page, 'Open retained controller').click();
   await expect(page.getByLabel('Evidence to inspect')).toHaveValue('evaluation');

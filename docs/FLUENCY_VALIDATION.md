@@ -1,5 +1,7 @@
 # Workshop usability and verification
 
+> Historical verification record. Screenshots, navigation, dependencies and results reflect the revision tested. See the [current reproduction steps](../CONTRIBUTING.md#local-verification).
+
 On 2026-11-24 the local and remote `main` branches both started at `64db180b7609db4b3573ba37ee5075ed3c20fc0b`, with a clean checkout. This cycle used the existing assignments, Academy activities, controller rules, fixed-step engine and personal Garage database.
 
 ## Walkthrough before the changes

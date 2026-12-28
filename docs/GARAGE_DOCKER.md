@@ -1,5 +1,7 @@
 # Garage verification on Linux
 
+> Historical verification record. Screenshots, navigation, dependencies and results reflect the revision tested. See the [current reproduction steps](../CONTRIBUTING.md#local-verification).
+
 Docker Desktop Engine 29.7.2 ran the application locally on Linux x64 (Debian Bookworm), using Node 24.21.0 and V8 13.6.233.17-node.53. The runtime source matches `2139f28`. Playwright 1.65.1 used its installed Linux Chromium headless shell 159.0.8154.6 (revision 1255). Native macOS execution was not run.
 
 ## Frozen install, headless tests and CLI

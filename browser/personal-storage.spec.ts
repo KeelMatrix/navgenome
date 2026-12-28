@@ -6,6 +6,7 @@ import { PERSONAL_DB } from '../src/personal/LibraryStore';
 const button = (p:Page,name:string) => p.getByRole('button',{name,exact:true});
 async function workshop(p:Page) {
   await p.goto('./');
+  await p.getByRole('button', {name:'Garage', exact:true}).click();
   await expect(button(p,'Save robot')).toBeEnabled();
 }
 async function rename(p:Page,name:string) {
@@ -97,6 +98,7 @@ test('Garage recovers a quota-aborted transaction and preserves damaged IndexedD
     };
   }),PERSONAL_DB);
   await page.reload();
+  await page.getByRole('button', {name:'Garage', exact:true}).click();
   await expect(button(page,'Save robot')).toBeEnabled();
   await rename(page,'Recoverable workshop'); await button(page,'Save robot').click();
   await button(page,'Open personal collection').click();

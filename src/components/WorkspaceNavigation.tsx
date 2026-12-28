@@ -1,8 +1,8 @@
 import { useRef, useState, type RefObject } from 'react';
 import { Activity, BookOpen, ChevronDown, Cpu, FlaskConical, Wrench, Zap } from 'lucide-react';
 
-export type Workspace = 'garage' | 'missions' | 'academy' | 'training' | 'evolution' | 'transfer';
-const primary = [['garage', 'Garage', Wrench], ['academy', 'Academy', BookOpen], ['missions', 'Missions', Activity]] as const;
+export type Workspace = 'discover' | 'garage' | 'missions' | 'academy' | 'training' | 'evolution' | 'transfer';
+const primary = [['discover', 'Discover', FlaskConical], ['garage', 'Garage', Wrench], ['academy', 'Academy', BookOpen], ['missions', 'Missions', Activity]] as const;
 const research = [['training', 'Mission training', Zap], ['evolution', 'Evolution', Cpu], ['transfer', 'Transfer lab', FlaskConical]] as const;
 
 export function WorkspaceNavigation({ navigation, workspace, open }: {
