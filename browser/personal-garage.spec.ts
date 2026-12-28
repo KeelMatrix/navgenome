@@ -123,8 +123,14 @@ test('archiving a revised robot preserves historical measurements and its explic
   await expect(button(page,'Open pinned run')).toBeFocused();
   await button(page,'Open saved robot').press('Enter');
   await button(page,'Edit in workshop').click();
-  await page.getByLabel('Robot name').fill('Renamed wagon');
-  await page.getByLabel('Cosmetic finish').selectOption('indigo');
+  await expect(page.getByRole('heading', {name:'Robot garage'})).toBeFocused();
+  const robotName = page.getByLabel('Robot name');
+  await expect(robotName).toHaveValue('Survey wagon');
+  await robotName.fill('Renamed wagon');
+  await robotName.press('Enter');
+  await page.getByLabel('Cosmetic finish').selectOption('teal');
+  await expect(robotName).toHaveValue('Renamed wagon');
+  await expect(page.getByLabel('Cosmetic finish')).toHaveValue('teal');
   await button(page,'Save robot').click();
   await expect(page.getByText(/Saved Renamed wagon · hardware revision/)).toBeVisible();
   await button(page,'Open personal collection').click();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { ArrowDownRight, ArrowUpRight, BatteryCharging, Blocks, Check, ChevronDown, CircleDot, Copy, Download, FolderOpen, Gauge, Paintbrush, PencilRuler, Radar, Save, Trash2, Upload } from 'lucide-react';
 import { downloadJson } from '../experiments/ExperimentStorage';
 import { energyRate } from '../core/Energy';
@@ -56,7 +56,8 @@ export function Garage({ draft, onDraftChange, onUseDesign, onMissions, onTraini
     return () => { sequence.current++; };
   }, [shelf]);
   useEffect(()=>{if (deleteTarget) confirmDelete.current?.showModal();},[deleteTarget]);
-  useEffect(()=>{
+  // Restore focus before the workshop accepts input so a late focus change cannot interrupt a rename.
+  useLayoutEffect(()=>{
     if (!focusAfterSwitch.current) return;
     (document.getElementById(focusAfterSwitch.current) ?? document.getElementById('workshop-title'))?.focus();
     focusAfterSwitch.current = '';
