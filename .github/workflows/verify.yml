@@ -1,0 +1,63 @@
+name: Verify and deploy NavGenome
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - README.md
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [headless, browser]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.7.0'
+          cache: npm
+      - run: npm run verify:install
+      - if: matrix.suite == 'browser'
+        run: npx playwright install --with-deps chromium
+      - run: npm run verify:${{ matrix.suite }}
+      - if: matrix.suite == 'headless'
+        run: npm run verify:generalist
+      - name: Build the Pages site
+        id: site
+        if: matrix.suite == 'browser' && github.repository == 'KeelMatrix/navgenome' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          npm run build -- --base=/navgenome/
+          cp LICENSE dist/LICENSE.txt
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.site.outcome == 'success'
+        with:
+          path: dist
+
+  deploy:
+    needs: verify
+    if: github.repository == 'KeelMatrix/navgenome' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency: github-pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment
