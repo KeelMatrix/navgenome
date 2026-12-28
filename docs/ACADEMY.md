@@ -14,7 +14,7 @@ Saved runs retain their original measurements after hardware changes. Repeated s
 
 ## Five experiments
 
-Measured with the recommended defaults on fixed-step engine v3. Each comparison below used the same scenario except the explicit comparison of training and evaluation fields. [Detailed measurements, objective ticks, sensor samples and mutation parameters](fixtures/academy-outcomes.json)
+Measured with the recommended defaults on fixed-step engine v4. Each comparison below used the same scenario except the explicit comparison of training and evaluation fields. [Detailed measurements, objective ticks, sensor samples and mutation parameters](fixtures/academy-outcomes.json)
 
 | Lesson | User action | Measured feedback |
 | --- | --- | --- |

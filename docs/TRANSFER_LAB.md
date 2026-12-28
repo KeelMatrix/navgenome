@@ -42,18 +42,18 @@ This action-seed namespace is separate from environment generation and genetic r
 
 ## Interpreting results
 
-The bundled controller comes from a recorded 12-generation, population-40 experiment with evolution seed 42. Its weights and training provenance come from the pre-battery engine. The Transfer example pairs those weights with the explicit 100 EU battery. The original scientific-results hash remains in the controller file.
+The bundled controller was regenerated using the [default robust experiment](ROBUST_TRAINING.md) on engine v4 with a 100 EU battery. Its weights were selected at generation 10 of 12, with population 40 and evolution seed 42.
 
-The v2 rows below are the archived Transfer replay expectations from revision `5a8f6bf`. The v3 rows are fresh measurements using `TransferSession` from revision `33bed1f` on Windows x64, Node 26.7.0 (V8 14.6.202.34-node.28). Both layouts use medium difficulty and a 1,500-step limit.
+The v2 rows are archived measurements. The v4 rows use the current Transfer session on Windows x64 with Node 26.7.0. Both medium layouts have a 1,500-step limit.
 
 | Replay engine | Layout seed | Termination | Steps | Energy used (EU) | Navigation fitness |
 | --- | ---: | --- | ---: | ---: | ---: |
 | v2 | 582326639 | Goal | 1,114 | 30.94338259140099 | 1135.2312813096346 |
-| v3 | 582326639 | Goal | 1,114 | 30.943382591401047 | 1135.2312813096348 |
+| v4 | 582326639 | Goal | 1,114 | 30.943382591401047 | 1135.2312813096348 |
 | v2 | 1681882769 | Step limit | 1,500 | 39.74034152245417 | 14.850356502341668 |
-| v3 | 1681882769 | Step limit | 1,500 | 39.7403415224542 | 14.850356502342152 |
+| v4 | 1681882769 | Step limit | 1,500 | 39.7403415224542 | 14.850356502342152 |
 
-The v3 robot reached the goal with zero contact ticks on the solved layout. On the blocked layout, translation was blocked during 1,200 ticks. Run `npx.cmd vitest run src/tests/transfer-example.test.ts --maxWorkers=1` to check both measured outcomes and the source provenance hash.
+The v4 robot reached the goal with zero contact ticks on the solved layout. On the blocked layout, translation was blocked during 1,200 ticks. Run `npx.cmd vitest run src/tests/transfer-example.test.ts --maxWorkers=1` to check both measured outcomes and the source provenance hash.
 
 Example outcomes are demonstration observations. Repeatedly inspecting layouts and choosing policies after seeing their scores turns those layouts into exploration data; they are no longer untouched holdouts for a later scientific claim. Reserve new environment seeds for final assessment with the headless robustness workflow.
 

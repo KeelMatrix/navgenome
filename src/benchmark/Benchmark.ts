@@ -1,3 +1,5 @@
+import { geometryKey } from '../environments/Geometry';
+export { geometryKey } from '../environments/Geometry';
 import { canonicalScientificJson as canonical } from '../core/CanonicalJson';
 import { SeededRandom } from '../core/Random';
 import type { EvaluationResult, World } from '../core/types';
@@ -57,11 +59,6 @@ function uint(value: unknown, max: number, label: string): number {
 function difficultyOf(value: unknown): Difficulty {
   if (value === 'easy' || value === 'medium' || value === 'hard') return value;
   throw new Error('Unknown benchmark difficulty.');
-}
-
-/** Ignore IDs, spawn jitter, and obstacle ordering when checking obstacle geometry. */
-export function geometryKey(world: World): string {
-  return canonical([world.width, world.height, world.obstacles.map(obstacle => canonical(obstacle)).sort()]);
 }
 
 function trainingGeometry(controller: ControllerFile): Set<string> | null {

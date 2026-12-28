@@ -111,7 +111,7 @@ Population size, mutation probability and strength, elite fraction, seed, episod
 
 ## Simulation and controllers
 
-The engine uses continuous 2D coordinates and a fixed default `dt = 1/60` second. Differential-drive commands determine linear velocity `(right + left) / 2` and angular velocity `(right - left) / wheelbase`, with a configured angular-speed cap. Exact arc integration and movement subdivision reduce wall tunneling risk. Colliding translation is blocked while turning remains possible.
+The engine uses continuous 2D coordinates and a fixed default `dt = 1/60` second. Differential-drive commands determine linear velocity `(right + left) / 2` and angular velocity `(left - right) / wheelbase`, with a configured angular-speed cap. Exact arc integration and movement subdivision reduce wall tunneling risk. Colliding translation is blocked while turning remains possible.
 
 Nine default LiDAR rays sense rectangles, circles, and boundaries across a 180° forward fan. Observations also include normalized goal distance, relative goal bearing, and the robot's linear/angular velocity. Controllers receive observations only, never obstacle geometry or mutable world state.
 
@@ -148,6 +148,8 @@ Success always scores at least 780; a failure scores at most 650. Merely traveli
 
 Charts show completed generations only. Mean fitness and success rate can regress. History retains the last 1,000 generations; trails are bounded. The compute-rate metric measures evaluation work and excludes deliberate worker pacing, pauses, rendering, and message transport. Headless benchmarks separately measure whole-run wall throughput.
 
+The Controller bench keeps the chosen validation map and pose seed when you switch drivers. The random replay uses a separate action seed. **Run five random trials** shows the seed and outcome of each drive, the number of arrivals and mean final distance. The first trial uses the replay action seed.
+
 ## Saving and importing
 
 - **Export run** downloads versioned experiment JSON: configuration, seed, course, generation, metrics, architecture, and champion.
@@ -175,6 +177,8 @@ Run a fuller benchmark with exact repeatability checks and baseline/transfer com
 ```powershell
 npx.cmd tsx scripts/benchmark.ts --course slalom --seed 42 --population 60 --generations 30 --out results/benchmark.json
 ```
+
+During controller replay, `--steps` overrides the stored episode limit for that evaluation only. The output records the effective limit.
 
 ## Robust training across environments
 

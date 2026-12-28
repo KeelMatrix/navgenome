@@ -22,7 +22,7 @@ For a focused check, use a test file from the [project map](../AGENTS.md). For e
 
 ## Platform coverage
 
-The release preparation for [3bf7ddb](https://github.com/KeelMatrix/navgenome/commit/3bf7ddbfe0227b8faee1b66894ba5395e117a1b5) used a clean source copy on Windows x64 with Node 26.7.0. The frozen install, 317 tests in 31 files, production build, CLI checks and 44 Chromium journeys passed. The audit reported zero findings on that lockfile after the Vitest update.
+The earlier release preparation for [3bf7ddb](https://github.com/KeelMatrix/navgenome/commit/3bf7ddbfe0227b8faee1b66894ba5395e117a1b5) used a clean source copy on Windows x64 with Node 26.7.0. The frozen install, 317 tests in 31 files, production build, CLI checks and 44 Chromium journeys passed. The audit reported zero findings on that lockfile after the Vitest update.
 
 Earlier revisions passed Linux x64 container checks. The current lockfile check covers native dependencies for Windows, Linux and macOS on x64 and ARM64. Only the Windows x64 run above was performed for this release candidate. No current macOS, ARM64, Firefox or WebKit result is claimed.
 
@@ -35,6 +35,14 @@ docker run --rm --read-only -p 127.0.0.1:4173:4173 navgenome-preview
 ```
 
 Open [the local preview](http://127.0.0.1:4173/navgenome/). The Docker verification stage runs the headless checks. Browser verification is a separate command.
+
+## Engine v4
+
+The v4 verification on Windows x64 with Node 26.7.0 passed 320 tests, the headless CLI checks and 45 Chromium journeys against the production build. Two full runs of the 20-seed study produced identical JSON. The browser and Node checks still distinguish frozen replay from training regeneration across runtimes.
+
+Positive yaw is clockwise in screen coordinates. A faster left wheel increases yaw. Manual controls, reactive steering and the neural output mapping use that convention. Recompute wheel-level evidence with v4. The earlier v2 curved-route fixture remains a historical diagnostic.
+
+The [transfer study](ROBUST_TRAINING.md#transfer-across-training-seeds) separates layout changes from new course families and records five random action seeds per layout.
 
 ## Discover
 

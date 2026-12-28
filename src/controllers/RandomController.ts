@@ -1,6 +1,11 @@
 import { SeededRandom } from '../core/Random';
 import type { RobotAction, RobotController } from '../core/types';
 
+/** Separate the action stream from the two pose draws in getCourse. */
+export function actionSeed(poseSeed: number, trial = 0): number {
+  return (poseSeed ^ 0xa511e9b3 ^ Math.imul(trial, 0x9e3779b9)) >>> 0;
+}
+
 /** Holds random wheel commands for 20 frames so the baseline explores coherently. */
 export class RandomController implements RobotController {
   private rng: SeededRandom;

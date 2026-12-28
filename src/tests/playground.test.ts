@@ -5,6 +5,12 @@ import { GARAGE_YARD, Playground, wheelCommand } from '../garage/Playground';
 import { isSegmentClear } from '../environments/Reachability';
 
 describe('garage test yard', () => {
+  it('turns clockwise on right input by driving the left wheel faster', () => {
+    const right = wheelCommand(new Set(['ArrowRight']));
+    expect(right.leftWheel).toBeGreaterThan(right.rightWheel);
+    const left = wheelCommand(new Set(['ArrowLeft']));
+    expect(left.rightWheel).toBeGreaterThan(left.leftWheel);
+  });
   it('offers a narrow shortcut for the compact chassis and an outside route for every starter', () => {
     const passageStart = { x: 112, y: 132 }, passageEnd = { x: 190, y: 132 };
     expect(isSegmentClear(GARAGE_YARD, passageStart, passageEnd, deriveDesign(STARTERS[0]!).robot.radius)).toBe(true);

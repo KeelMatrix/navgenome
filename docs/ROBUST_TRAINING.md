@@ -39,7 +39,7 @@ Training completes before assessment begins. Four held-out worlds contain three 
 The maximum workload is checked before simulation:
 
 ```text
-episodes = generations × population × trainingLayouts + 3 × validationLayouts
+episodes = generations × population × trainingLayouts + 7 × validationLayouts
 ```
 
 The runner also checks its remaining episode budget before starting each generation. Work is sequential on one JavaScript thread; there is no worker pool, external model, GPU, GUI, or persistent training service. History is capped at 1,000 generations. Procedural retries are bounded and grid allocation is limited. Output paths are overwritten by a successful run; choose distinct paths to retain multiple experiments.
@@ -60,45 +60,32 @@ Generation logs summarize the entire evaluated population. Their mean success ra
 
 Every baseline uses exactly the champion's sensors, physics, episode budget, and held-out worlds. Random controller seeds are stored per episode. Completion-time means include successful episodes only; failure-distance means include failures only. An empty group is `null`. Collision counts measure timesteps with blocked translation, not distinct impacts.
 
-## Historical measurements from engine v1
+## Transfer across training seeds
 
-These pre-battery results describe the original controller training run. The current engine measures energy and may terminate an episode earlier.
+Repeat the study from the repository root with `node --import tsx scripts/transfer-study.ts`. The [recorded results](fixtures/transfer-study.json) contain per-run hashes, rates and random action seeds. This study uses 20 evolution seeds (101–120), six generations of 24 candidates per seed, medium difficulty and a 1,500-tick budget. Each seed also derives fresh training and validation layouts.
 
-Measured on Windows 10 with Node 26.7.0 on November 18, 2026. This is one seed and four held-out layouts, not a statistical estimate across runs.
+Selection sees Open Field, built-in Slalom and two procedural Slaloms. For a like-for-like comparison, only those two procedural training layouts are paired with the three new procedural Slaloms at the same difficulty. Narrow Passages measures transfer to a different task.
 
-| Measurement | Training champion | Unseen champion |
+| Measure | Observed | 95% interval |
 | --- | ---: | ---: |
-| Success | 4/4 (100%) | 1/4 (25%) |
-| Mean fitness | 1,133.618 | 411.420 |
-| Worst fitness | 1,116.510 | 14.850 |
-| Median fitness | 1,131.672 | 247.799 |
-| Mean successful completion time | 18.279 s | 18.567 s |
-| Mean blocked-translation steps | 22.25 | 585.25 |
-| Mean final distance on failures | — | 433.175 |
+| Procedural Slalom training | 15/40 (37.5%) | 7.1% to 67.9% |
+| Unseen procedural Slalom | 13/60 (21.7%) | 0% to 52.0% |
+| Paired training minus unseen success | 15.8 percentage points | −44.9 to 76.6 points |
+| Narrow Passages transfer | 0/20 (0%) | 0% to 30.4% |
 
-Aggregate training fitness improved from 94.633 in generation 1 to 1,128.486 in generation 10. That generation's champion remained selected through generation 12. Final population mean aggregate fitness was 292.143; mean training success was 21.875%. Neither number is the champion's success rate.
+Each interval uses the 20 run-level values as independent samples, assuming independent seed streams. The two-sided Hoeffding margin is the range width times `sqrt(log(40) / (2 × 20))`, clipped to feasible values. Success rates range from zero to one. Paired differences range from −1 to 1. These conservative bounds are pointwise. The paired interval includes zero, so the direction of the gap remains uncertain. Narrow Passages is a fixed map with varied starting poses. It cannot establish performance across all other families.
 
-| Controller on identical held-out worlds | Success | Mean fitness | Worst fitness | Mean collisions |
-| --- | ---: | ---: | ---: | ---: |
-| Evolved champion | 1/4 (25%) | 411.420 | 14.850 | 585.25 |
-| Reactive baseline | 2/4 (50%) | 675.552 | 54.759 | 208.75 |
-| Random baseline | 0/4 (0%) | −11.586 | −52.229 | 51.75 |
+## Reading a single report
 
-The evolved champion performed well on its training layouts and failed on most unseen layouts. Training minus validation mean fitness was **722.198**, and the success gap was **75 percentage points**. The reactive baseline performed better in this assessment. No controller was reselected or retrained after observing these results.
+Each held-out layout gets one champion run, one reactive run and five random trials. The random action seed includes a separate domain, the evolution and validation seeds, environment ID and trial index. In `baselines.random.statistics` the count refers to episodes. See `generalization.randomByLayout` for per-layout action seeds, average fitness and success rates. The default 12-generation run totals 1,948 episodes.
 
-The worst unseen layout was `slalom-v1:slalom:medium:1681882769:w960:h600:r9:m4:g12:a32`, with fitness 14.850 and 1,200 blocked-translation steps. The other unseen procedural seeds were 582326639 (success) and 2151272701 (failure). Narrow Passages seed 490252485 also failed within the budget, with fitness 454.916.
+`generalization.matchedGap` compares only procedural Slalom under the same generator settings. Without procedural training it is null. `crossFamilyTransfer` lists the results for families absent from training. Any overall validation average mixes tasks and should be interpreted only as a description of that suite.
 
-The run executed **1,932 episodes**: 1,920 training, 4 champion assessment, and 8 baseline episodes. It advanced **2,859,248 actual physics steps**. Measured generation, training, and assessment wall time was **10.086 seconds**, excluding report checking and file I/O; timing depends on machine load.
 
-Scientific-results SHA-256:
-
-```text
-fe348abb22f63f00de99ee004a1e7ea7076cbb51f15f60745e23964e52d21a29
-```
 
 ## Reports, reconstruction, and browser replay
 
-The version-2 `navgenome-robust-report` has three parts: `scientific`, its `scientificHash`, and `performance.wallMs`. Scientific data includes complete environment definitions and accepted worlds, configuration, generator and engine versions, selection criteria, history, champion, all champion/baseline episode results (including termination reason and energy used/remaining), summaries, gaps, and exact work counts. Canonical JSON key ordering makes hashes independent of object insertion order. Timing and output paths do not enter the scientific hash.
+The version-3 `navgenome-robust-report` has three parts: `scientific`, its `scientificHash`, and `performance.wallMs`. Scientific data includes complete environment definitions and accepted worlds, configuration, generator and engine versions, selection criteria, history, champion, all champion/baseline episode results (including termination reason and energy used/remaining), summaries, gaps, and exact work counts. Canonical JSON key ordering makes hashes independent of object insertion order. Timing and output paths do not enter the scientific hash.
 
 `parseRobustReport` checks configuration, hash, exact environment reconstruction, dataset separation, architecture, robot settings, episode budgets and fitness, summary statistics, history, and counts. `instantiateEnvironment(definition)` reconstructs each recorded world without silently substituting another map. The parser verifies internal consistency; it is not a cryptographic attestation that an untrusted report was produced by an actual run. The saved configuration allows the experiment to be rerun independently.
 
@@ -120,7 +107,7 @@ npm.cmd run robust-train -- --seed 42 --generations 2 --population 4 --steps 120
 (Get-Content -Raw results/robust-smoke-a.json | ConvertFrom-Json).scientificHash -eq (Get-Content -Raw results/robust-smoke-b.json | ConvertFrom-Json).scientificHash
 ```
 
-The comparison should return `True` for two runs in the same runtime. The 36-episode workload checks reproducibility.
+The comparison should return `True` for two runs in the same runtime. The 52-episode workload checks reproducibility.
 
 ## Limits and validation
 

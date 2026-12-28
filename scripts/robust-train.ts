@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { parseRobustArguments, ROBUST_HELP } from '../src/robust/RobustCli';
-import { createEnvironmentSuites, plannedEvaluations } from '../src/robust/RobustConfig';
+import { ASSESSMENT_RUNS, createEnvironmentSuites, plannedEvaluations } from '../src/robust/RobustConfig';
 import { RobustEvolutionRunner } from '../src/robust/RobustEvolutionRunner';
 import { assessChampion, createRobustReport, exportRobustChampion, parseRobustReport } from '../src/robust/RobustReport';
 import { parseController } from '../src/experiments/ExperimentStorage';
@@ -16,7 +16,7 @@ async function main(): Promise<void> {
   const started = performance.now();
   const suite = createEnvironmentSuites(config);
   console.log(`NavGenome robust evolution · seed ${config.evolution.seed} · ${suite.training.length} training / ${suite.validation.length} held-out layouts · ${plannedEvaluations(config)} planned episodes`);
-  const runner = new RobustEvolutionRunner(config.evolution, suite.training, { maxTotalEvaluations: config.maxTotalEvaluations - suite.validation.length * 3 });
+  const runner = new RobustEvolutionRunner(config.evolution, suite.training, { maxTotalEvaluations: config.maxTotalEvaluations - suite.validation.length * ASSESSMENT_RUNS });
   for (let generation = 0; generation < config.generations; generation++) {
     const s = runner.runGeneration();
     console.log(`G${String(s.generation).padStart(3, '0')} | aggregate best ${s.best.toFixed(2)} mean ${s.mean.toFixed(2)} worst ${s.worst.toFixed(2)} | mean training success ${(s.meanSuccessRate * 100).toFixed(1)}% | ${s.evaluatedEpisodes} episodes`);

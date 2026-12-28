@@ -1,9 +1,6 @@
 Generalist controller demonstration
 
-The original weights were selected at generation 10 of a pre-battery, 12-generation
-training experiment (evolution seed 42, population 40, medium difficulty).
-The training provenance and SHA-256 refer to that historical experiment.
-The version-2 example pairs the weights and original robot geometry with a 100 EU battery.
+Engine v4 selected these weights at generation 10 of a 12-generation run with evolution seed 42, population 40, medium difficulty and a 100 EU battery. The training provenance points to the version-3 robust report. See docs/ROBUST_TRAINING.md for the reproduction command.
 
 In Transfer lab, choose the recorded controller and a medium layout:
   582326639 — goal reached in 1,114 steps, 30.94 EU consumed.

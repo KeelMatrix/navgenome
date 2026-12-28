@@ -13,7 +13,7 @@ export function integratePhysics(state: RobotState, action: RobotAction, world: 
   const leftSpeed = left * config.maxWheelSpeed;
   const rightSpeed = right * config.maxWheelSpeed;
   const velocity = (leftSpeed + rightSpeed) / 2;
-  const angular = clamp((rightSpeed - leftSpeed) / config.wheelbase, -config.maxAngularSpeed, config.maxAngularSpeed);
+  const angular = clamp((leftSpeed - rightSpeed) / config.wheelbase, -config.maxAngularSpeed, config.maxAngularSpeed);
   // The robot disk cannot cross a thin wall between these samples: travel per
   // sample is less than half its radius, including at large configured speeds.
   const subdivisions = Math.max(1, Math.ceil(Math.abs(velocity * config.fixedDt) / (config.radius * 0.4)), Math.ceil(Math.abs(angular * config.fixedDt) / 0.12));

@@ -24,7 +24,7 @@ export function wheelCommand(held: ReadonlySet<string>): RobotAction {
   const down = (arrow: string, key: string) => Number(held.has(arrow) || held.has(key));
   const forward = down('ArrowUp', 'KeyW') - down('ArrowDown', 'KeyS');
   const turn = down('ArrowRight', 'KeyD') - down('ArrowLeft', 'KeyA');
-  return { leftWheel: clamp(forward - turn * 0.65, -1, 1), rightWheel: clamp(forward + turn * 0.65, -1, 1) };
+  return { leftWheel: clamp(forward + turn * 0.65, -1, 1), rightWheel: clamp(forward - turn * 0.65, -1, 1) };
 }
 
 class ManualDrive implements RobotController {

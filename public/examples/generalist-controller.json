@@ -15,9 +15,9 @@
     "lidarRange": 150,
     "lidarFov": 3.141592653589793,
     "goalSensing": true,
+    "batteryCapacity": 100,
     "fixedDt": 0.016666666666666666,
-    "maxSteps": 1500,
-    "batteryCapacity": 100
+    "maxSteps": 1500
   },
   "genome": [
     0.5610768056845603,
@@ -261,7 +261,7 @@
         "slalom-v1:slalom:medium:2220003291:w960:h600:r9:m4:g12:a32"
       ],
       "aggregateFitness": 1128.4855471098963,
-      "reportHash": "fe348abb22f63f00de99ee004a1e7ea7076cbb51f15f60745e23964e52d21a29",
+      "reportHash": "9cfff60b030cd6ade1d0da18f041a3b8e7e80ff256bfac9c57897ee46873474c",
       "primaryCourseRole": "replay-default"
     }
   }

@@ -34,7 +34,7 @@ export class EvolutionRunner {
   private generationDurationMs = 0;
   private generationSteps = 0;
 
-  constructor(config: ExperimentConfig) {
+  constructor(config: ExperimentConfig, founder?: readonly number[]) {
     this.config = cloneConfig(config);
     if (!Number.isInteger(config.populationSize) || config.populationSize < 1 || config.populationSize > 1000) throw new RangeError('Population size must be an integer between 1 and 1000.');
     if (!Number.isInteger(config.hiddenSize) || config.hiddenSize < 1 || config.hiddenSize > 128) throw new RangeError('Hidden size must be an integer between 1 and 128.');
@@ -52,6 +52,7 @@ export class EvolutionRunner {
     this.population = Array.from({ length: config.populationSize }, (_, index) => ({
       id: `g1-r${index + 1}`, genome: createGenome(this.architecture, this.rng), result: null,
     }));
+    if (founder) this.population[0]!.genome = [...founder];
     this.startGeneration();
   }
 

@@ -1,3 +1,4 @@
+import { geometryKey } from '../environments/Geometry';
 import { SeededRandom } from '../core/Random';
 import { DEFAULT_CONFIG } from '../experiments/ExperimentConfig';
 import { validateRobot } from '../experiments/ExperimentStorage';
@@ -23,8 +24,10 @@ export function createDefaultRobustConfig(): RobustExperimentConfig {
     difficulty: 'medium', trainingFamilies: ['open-field', 'slalom'], proceduralCount: 2, validationCount: 4,
     ...environmentSeeds(DEFAULT_CONFIG.seed), generator: { ...DEFAULT_GENERATION_PARAMETERS }, maxTotalEvaluations: 100_000 };
 }
+export const RANDOM_TRIALS = 5;
+export const ASSESSMENT_RUNS = RANDOM_TRIALS + 2;
 export function plannedEvaluations(config: RobustExperimentConfig): number {
-  return config.generations * config.evolution.populationSize * (config.trainingFamilies.length + config.proceduralCount) + config.validationCount * 3;
+  return config.generations * config.evolution.populationSize * (config.trainingFamilies.length + config.proceduralCount) + config.validationCount * ASSESSMENT_RUNS;
 }
 export function validateRobustConfig(value: unknown): RobustExperimentConfig {
   const c = object(value, 'Robust configuration'); const e = object(c.evolution, 'Evolution configuration');
@@ -51,6 +54,9 @@ export function validateRobustConfig(value: unknown): RobustExperimentConfig {
   if (config.environmentSeed === config.validationSeed) throw new Error('Training and validation environment seeds must be independent.');
   if (config.generator.robotRadius !== robot.radius) throw new Error('Generator clearance must use the configured robot collision radius.');
   if (config.trainingFamilies.length + config.proceduralCount < 2 || config.trainingFamilies.length + config.proceduralCount > 20) throw new Error('Training suite must contain 2–20 environments.');
+  if (config.proceduralCount && config.trainingFamilies.length === 3 && !config.trainingFamilies.includes('slalom')) {
+    throw new Error('Procedural Slalom also counts as training. Leave another held-out family.');
+  }
   const planned = plannedEvaluations(config);
   if (planned > config.maxTotalEvaluations) throw new Error(`Requested ${planned} episodes exceeds --max-evaluations ${config.maxTotalEvaluations}. Reduce population, generations, or suite size.`);
   // Ask the generator's own validator to check its complete parameter contract.
@@ -74,7 +80,11 @@ export function createEnvironmentSuites(input: RobustExperimentConfig): { traini
   for (let i = 0; i < config.proceduralCount; i++) training.push(instantiateEnvironment(createProceduralDefinition(nextSeed(trainRng), config.difficulty, config.generator)));
   const validation: EnvironmentInstance[] = [];
   for (let i = 0; i < config.validationCount - 1; i++) validation.push(instantiateEnvironment(createProceduralDefinition(nextSeed(validRng), config.difficulty, config.generator)));
-  const heldOut = (['narrow-passages', 'maze', 'slalom', 'open-field'] as BuiltinCourseId[]).find(family => !config.trainingFamilies.includes(family))!;
+  const heldOut = (['narrow-passages', 'maze', 'slalom', 'open-field'] as BuiltinCourseId[]).find(family => !config.trainingFamilies.includes(family) && !(family === 'slalom' && config.proceduralCount > 0))!;
   validation.push(instantiateEnvironment(createBuiltinDefinition(heldOut, nextSeed(validRng)), robotRadius));
+  const layouts = [...training, ...validation];
+  if (new Set(layouts.map(env => geometryKey(env.world))).size !== layouts.length) {
+    throw new Error('Duplicate obstacle geometry in training or validation. Choose another suite seed.');
+  }
   return { training, validation };
 }

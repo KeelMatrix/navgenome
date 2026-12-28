@@ -22,7 +22,7 @@ describe('arc numerics and per-tick replay', () => {
     state.heading = 1.3;
     const delta = 1e-9, start = { ...state };
     integratePhysics(state,{ leftWheel: .8, rightWheel: .8+delta },world,robot);
-    const angle = delta*robot.maxWheelSpeed/robot.wheelbase*robot.fixedDt;
+    const angle = -delta*robot.maxWheelSpeed/robot.wheelbase*robot.fixedDt;
     const travel = (.8+delta/2)*robot.maxWheelSpeed*robot.fixedDt;
     expect(Math.abs(state.x-start.x-travel*Math.cos(start.heading+angle/2))).toBeLessThan(1e-12);
     expect(Math.abs(state.y-start.y-travel*Math.sin(start.heading+angle/2))).toBeLessThan(1e-12);

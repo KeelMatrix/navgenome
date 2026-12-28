@@ -16,11 +16,11 @@ The motion equations are:
 
 ```
 v = (vLeft + vRight) / 2
-omega = clamp((vRight - vLeft) / wheelbase, -maxAngularSpeed, maxAngularSpeed)
+omega = clamp((vLeft - vRight) / wheelbase, -maxAngularSpeed, maxAngularSpeed)
 headingNext = heading + omega * dt
 ```
 
-For a turn, the position follows the exact constant-velocity arc during the timestep. Straight motion uses the limiting linear equation. Reverse motion, rotation in place, and stopping all follow directly from the two wheel commands. In this coordinate convention a faster right wheel produces a clockwise turn.
+For a turn, the position follows the exact constant-velocity arc during the timestep. Straight motion uses the limiting linear equation. Reverse motion, rotation in place, and stopping all follow directly from the two wheel commands. In this coordinate convention a faster left wheel produces a clockwise turn. A faster right wheel turns counterclockwise. Engine v4 uses these physical wheel names throughout the simulation, manual controls and traces. The neural network emits the right wheel first and the left wheel second.
 
 Physics advances at a fixed default timestep of 1/60 second. Increasing training speed executes more of these fixed steps; it does not increase the timestep. Each motion step is subdivided to limit travel to 0.4 robot radii per subdivision and heading change to 0.12 radians. Circle-versus-circle, circle-versus-rectangle, and world-boundary checks block colliding translation. Rotation remains possible while blocked, so a circular robot can turn away from a wall. A physics step with one or more blocked subdivisions adds one collision to the episode count.
 

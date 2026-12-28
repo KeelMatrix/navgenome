@@ -16,8 +16,12 @@ function finish(activity: ActivityId, options: AcademyOptions = {}, grant=32) {
 
 describe('Academy experiments', () => {
   it.each(ACTIVITIES.map(a=>[a.id] as const))('reproduces measured %s flights through the mission runner', activity => {
-    const o=finish(activity);
+    const session = new AcademySession(prepareAcademy(activity, {example}));
+    while (!session.result) session.advance(32);
+    const o = session.result;
     const expected=fixture.activities.find((r:{activity:string})=>r.activity===activity);
+    expect(session.observations.map(row => row.firstAction)).toEqual(
+      expected.flights.map((flight: {observations: {firstAction: unknown}}) => flight.observations.firstAction));
     expect(o.reports.map(r=>r.measurements.steps)).toEqual(expected.flights.map((r:{ticks:number})=>r.ticks));
     expect(o.reports.map(r=>r.events)).toEqual(expected.flights.map((r:{events:unknown})=>r.events));
     expect(o.reports.map(r=>r.measurements.energyUsed)).toEqual(expected.flights.map((r:{energyUsed:number})=>r.energyUsed));

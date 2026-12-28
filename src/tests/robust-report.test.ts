@@ -41,10 +41,15 @@ describe('robust scientific reports and held-out assessment', () => {
     expect(parsed.scientific.history).toHaveLength(2);
     expect(parsed.scientific.trainingEnvironments).toEqual(suites.training);
     expect(parsed.scientific.validationEnvironments).toEqual(suites.validation);
-    expect(parsed.scientific.counts).toEqual({ trainingEvaluations: 16, validationEvaluations: 4, baselineEvaluations: 8, totalEvaluations: 28,
-      trainingPhysicsSteps: 960, validationPhysicsSteps: 240, baselinePhysicsSteps: 480, totalPhysicsSteps: 1680 });
+    expect(parsed.scientific.counts).toEqual({ trainingEvaluations: 16, validationEvaluations: 4, baselineEvaluations: 24, totalEvaluations: 44,
+      trainingPhysicsSteps: 960, validationPhysicsSteps: 240, baselinePhysicsSteps: 1440, totalPhysicsSteps: 2640 });
     expect(report.scientificHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(report.scientific.generalization.meanFitnessGap).toBe(report.scientific.trainingStatistics.meanFitness - report.scientific.validation.statistics.meanFitness);
+    const g = report.scientific.generalization;
+    expect(g.proceduralTraining?.environmentCount).toBe(1);
+    expect(g.proceduralEvaluation.environmentCount).toBe(3);
+    expect(g.crossFamilyTransfer.map(row => row.family)).toEqual(['narrow-passages']);
+    expect(g.matchedGap?.meanFitness).toBe(g.proceduralTraining!.meanFitness - g.proceduralEvaluation.meanFitness);
+    expect(g.randomByLayout.every(row => new Set(row.actionSeeds).size === 5)).toBe(true);
   });
 
   it('uses stable key ordering and excludes wall-clock timing from the scientific hash', () => {
@@ -85,14 +90,14 @@ describe('robust scientific reports and held-out assessment', () => {
 
   it('evaluates baselines on exactly the same worlds and physics budgets', () => {
     const ids = suites.validation.map(environment => environment.definition.id);
-    for (const result of [assessment.validation, assessment.baselines.reactive, assessment.baselines.random]) {
+    for (const result of [assessment.validation, assessment.baselines.reactive]) {
       expect(result.results.map(episode => episode.environmentId)).toEqual(ids);
       expect(result.results.every(episode => episode.result.maxSteps === config.evolution.robot.maxSteps)).toBe(true);
     }
     expect(assessment.baselines.reactive.results).toEqual(evaluateController(suites.validation, config.evolution.robot, () => new ReactiveController()));
     const random = evaluateController(suites.validation, config.evolution.robot, environment => new RandomController(randomBaselineSeed(config, environment.definition.id)))
       .map(result => ({ ...result, controllerSeed: randomBaselineSeed(config, result.environmentId) }));
-    expect(assessment.baselines.random.results).toEqual(random);
+    expect(assessment.baselines.random.results.slice(0, ids.length)).toEqual(random);
     expect(new Set(random.map(result => result.controllerSeed)).size).toBe(ids.length);
     const differentDomainInput = copy(config); differentDomainInput.evolution.seed++;
     expect(randomBaselineSeed(differentDomainInput, ids[0]!)).not.toBe(randomBaselineSeed(config, ids[0]!));
@@ -157,6 +162,12 @@ describe('robust scientific reports and held-out assessment', () => {
     expect(() => parseRobustReport(reseal(fitness))).toThrow(/fitness does not match/);
     const stats = copy(report); stats.scientific.validation.statistics.meanFitness++;
     expect(() => parseRobustReport(reseal(stats))).toThrow(/Assessment statistics/);
+    const altered = copy(report);
+    altered.scientific.generalization.matchedGap!.successRate++;
+    expect(() => parseRobustReport(reseal(altered))).toThrow(/Generalization/);
+    const seeds = copy(report);
+    seeds.scientific.baselines.random.results[4].controllerSeed = seeds.scientific.baselines.random.results[0].controllerSeed;
+    expect(() => parseRobustReport(reseal(seeds))).toThrow(/Random baseline seed/);
     const counts = copy(report); counts.scientific.counts.totalEvaluations++;
     expect(() => parseRobustReport(reseal(counts))).toThrow(/Evaluation counts/);
     const budget = copy(report); budget.scientific.baselines.random.results[0]!.result.maxSteps++;

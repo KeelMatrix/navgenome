@@ -32,7 +32,7 @@ npm run experiment -- --controller results/discover.json --course narrow-passage
 npx vitest run src/tests/discovery.test.ts
 ```
 
-The CLI runs 144 evaluations before testing the saved controller. The focused test also runs the reactive and random baselines with the same robot, spawn and 1,500-tick budget per course. The random driver uses action seed 7. Simulator time is 60 ticks per second. The best first-generation robot finishes about 641 units from the Slalom target center. The winner reaches it after 857 ticks. The reactive driver takes 831 ticks. Neither solves Narrow Passages within 25 simulated seconds.
+The CLI runs 144 evaluations before testing the saved controller. The focused test also runs the reactive and random baselines with the same robot, spawn and 1,500-tick budget per course. The random driver uses action seed 2769414580, derived separately from pose seed 7. Simulator time is 60 ticks per second. The best first-generation robot finishes about 641 units from the Slalom target center. The winner reaches it after 857 ticks. The reactive driver takes 831 ticks. Neither solves Narrow Passages within 25 simulated seconds.
 
 Seed 7 was selected after exploring multiple seeds. Treat this comparison as an illustration. For a broader claim, specify training and held-out layouts before selection, freeze the champion and report failures alongside successes. See [assessment design](docs/ROBUST_TRAINING.md).
 

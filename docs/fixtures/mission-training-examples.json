@@ -1,7 +1,7 @@
 {
   "format": "navgenome-measured-training-examples",
   "version": 1,
-  "engine": "navgenome-fixed-step-v3",
+  "engine": "navgenome-fixed-step-v4",
   "fitnessVersion": 1,
   "recordedWith": {
     "platform": "win32",

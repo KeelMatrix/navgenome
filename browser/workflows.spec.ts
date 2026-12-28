@@ -450,3 +450,20 @@ test('profiles the largest bounded plan and report import', async ({ page }) => 
   console.log('Largest benchmark fixture (8 layouts, 32 provenance IDs, max genome, 1 MB import) planning '
     + planning.toFixed(1) + ' ms, import to status ' + importing.toFixed(1) + ' ms');
 });
+
+test('bench preserves the validation scenario when the driver changes', async ({ page }) => {
+  await page.locator('input[type=file]').setInputFiles(file('controller.json', JSON.stringify(bundled)));
+  const driver = page.getByLabel('Controller to evaluate');
+  await expect(driver).toHaveValue('champion');
+  await page.getByLabel('Validation course').selectOption('maze');
+  await page.getByLabel('Validation seed').fill('313');
+  for (const mode of ['reactive', 'random', 'champion']) {
+    await driver.selectOption(mode);
+    await expect(page.getByLabel('Validation course')).toHaveValue('maze');
+    await expect(page.getByLabel('Validation seed')).toHaveValue('313');
+    if (mode === 'random') {
+      await page.getByRole('button', {name:'Run five random trials'}).click();
+      await expect(page.getByText(/mean final distance/)).toBeVisible();
+    }
+  }
+});

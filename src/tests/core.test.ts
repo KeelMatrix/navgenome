@@ -52,10 +52,10 @@ describe('differential drive and episodes', () => {
     expect(sim.observation.linearVelocity).toBeCloseTo(1);
   });
 
-  it('turns clockwise with right wheel faster and stays in place for opposite wheels', () => {
+  it('turns counterclockwise with right wheel faster and stays in place for opposite wheels', () => {
     const sim = new Simulation(emptyWorld(), DEFAULT_ROBOT, constant({ leftWheel: -0.5, rightWheel: 0.5 }));
     sim.step();
-    expect(sim.state.heading).toBeCloseTo(4 / 60);
+    expect(sim.state.heading).toBeCloseTo(-4 / 60);
     expect(sim.state.x).toBe(100);
     expect(sim.state.y).toBe(300);
     expect(sim.state.stationarySteps).toBe(1);
@@ -64,9 +64,9 @@ describe('differential drive and episodes', () => {
   it('integrates a curved path and supports reverse movement', () => {
     const sim = new Simulation(emptyWorld(), DEFAULT_ROBOT, constant({ leftWheel: 0, rightWheel: 0.5 }));
     for (let n = 0; n < 30; n++) sim.step();
-    expect(sim.state.heading).toBeCloseTo(1);
+    expect(sim.state.heading).toBeCloseTo(-1);
     expect(sim.state.x).toBeCloseTo(100 + 10 * Math.sin(1));
-    expect(sim.state.y).toBeCloseTo(300 + 10 * (1 - Math.cos(1)));
+    expect(sim.state.y).toBeCloseTo(300 - 10 * (1 - Math.cos(1)));
     const reverse = new Simulation(emptyWorld(), DEFAULT_ROBOT, constant({ leftWheel: -1, rightWheel: -1 }));
     reverse.step();
     expect(reverse.state.x).toBeLessThan(100);
@@ -231,8 +231,8 @@ describe('finite simulated energy', () => {
       sim.step();
       return sim.state;
     };
-    expect(turn(20).angularVelocity).toBe(1.25);
-    expect(turn(10).angularVelocity).toBe(2.5);
+    expect(turn(20).angularVelocity).toBe(-1.25);
+    expect(turn(10).angularVelocity).toBe(-2.5);
     expect(turn(20).energyUsed).toBe(turn(10).energyUsed);
   });
 });
@@ -313,7 +313,7 @@ describe('neural and baseline controllers', () => {
     policy.reset({ lidarCount: 4, lidarFov: 2 * Math.PI });
     expect(policy.act(observation)).toEqual({ leftWheel: .8, rightWheel: .8 });
     policy.reset({ lidarCount: 4, lidarFov: Math.PI / 6 });
-    expect(policy.act(observation).rightWheel).toBeGreaterThan(policy.act(observation).leftWheel);
+    expect(policy.act(observation).leftWheel).toBeGreaterThan(policy.act(observation).rightWheel);
   });
   it('uses the documented genome layout and dimensions', () => {
     expect(genomeSize(architecture)).toBe(226);

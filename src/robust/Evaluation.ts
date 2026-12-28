@@ -57,7 +57,12 @@ function checkedResults(results: readonly EnvironmentEvaluation[]): EnvironmentE
 
 /** Summary terms are episode-weighted, with null for empty successful/failed groups. */
 export function summarizeEvaluations(results: readonly EnvironmentEvaluation[]): EvaluationStatistics {
-  const checked = checkedResults(results);
+  return summarizeEpisodes(checkedResults(results));
+}
+
+/** Caller has already checked each single-trial suite. Counts refer to episodes. */
+export function summarizeEpisodes(checked: readonly EnvironmentEvaluation[]): EvaluationStatistics {
+  if (!checked.length) throw new Error('Cannot summarize zero episodes.');
   const scores = checked.map(entry => entry.result.fitness).sort((a, b) => a - b);
   const successful = checked.filter(entry => entry.result.goalReached);
   const failed = checked.filter(entry => !entry.result.goalReached);

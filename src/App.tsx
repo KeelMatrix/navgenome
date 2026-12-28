@@ -1,10 +1,12 @@
+import { ReturnProgress } from './components/ReturnProgress';
+import { RandomTrials } from './components/RandomTrials';
 import { Discover } from './components/Discover';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Activity, ArrowUpRight, Box, Check, ChevronRight, Cpu, Download, FlaskConical, FolderOpen, Info, Pause, Play, RotateCcw, Save, SkipForward, Square, Upload, X, Zap } from 'lucide-react';
 import type { EvolutionSnapshot, ExperimentConfig, RobotSnapshot } from './core/types';
 import { Simulation } from './core/Simulation';
 import { NeuralController } from './controllers/NeuralController';
-import { RandomController } from './controllers/RandomController';
+import { actionSeed, RandomController } from './controllers/RandomController';
 import { ReactiveController } from './controllers/ReactiveController';
 import { getCourse } from './environments/Course';
 import { EvolutionRunner } from './evolution/EvolutionRunner';
@@ -181,6 +183,7 @@ export default function App() {
   const initializeRun = (valid: ExperimentConfig, activate = false) => {
     const initial = new EvolutionRunner(valid).snapshot();
     disposeWorker();
+    setTestCourse(valid.courseId); setTestSeed(valid.seed);
     setRunConfig(valid); runConfigRef.current = valid;
     setSnapshot(initial); snapshotRef.current = initial;
     setSelectedId(null); setSavedGeneration(0);
@@ -222,7 +225,7 @@ export default function App() {
   const changeSpeed = (value: string) => { const next = value === 'turbo' ? 'turbo' : Number(value) as TrainingSpeed; setSpeed(next); if (status === 'running') send({ type: 'run', speed: next }); };
   const chooseMode = (next: Mode) => {
     setMode(next); setSelectedId(null); setReplayPlaying(true);
-    if (next !== 'population') { setTestCourse(loadedController?.training.courseId ?? runConfig.courseId); setTestSeed(loadedController?.training.seed ?? runConfig.seed); setReplayRevision(n => n + 1); }
+    if (next !== 'population') { setReplayRevision(n => n + 1); }
   };
   const openWorkspace = (next: Workspace) => {
     if (next === workspace) return;
@@ -318,7 +321,7 @@ export default function App() {
     replayControllerRef.current = mode === 'champion' ? trained : null;
     const robotConfig = trained ? trained.robot : runConfigRef.current.robot;
     setReplayRobotConfig(robotConfig);
-    const controller = mode === 'champion' && trained ? new NeuralController(trained.genome, trained.architecture) : mode === 'random' ? new RandomController(testSeed) : new ReactiveController();
+    const controller = mode === 'champion' && trained ? new NeuralController(trained.genome, trained.architecture) : mode === 'random' ? new RandomController(actionSeed(testSeed)) : new ReactiveController();
     const sim = new Simulation(getCourse(testCourse, testSeed), robotConfig, controller, `${mode}-replay`);
     replay.current = sim;
     setReplayRobot(copyRobot(sim));
@@ -411,7 +414,11 @@ export default function App() {
           <MissionTraining entry={trainingEntry} garage={draft} client={trainer} active={workspace === 'training'} onDeploy={useMissionChampion}
             shelf={shelf} onSaveController={(name, artifact, origin) => library.saveController(name, artifact, origin)}/>
         </Suspense>}
-        {workspace === 'discover' ? <Discover explore={() => openWorkspace('evolution')}/> : workspace === 'training' ? null : workspace === 'academy' ? <Suspense fallback={<p role="status">Opening Robotics Academy…</p>}>
+        {workspace === 'discover' ? <>
+          <ReturnProgress data={data} campaign={campaign.data} openAcademy={openAcademy}
+            garage={() => openWorkspace('garage')} missions={() => openWorkspace('missions')}/>
+          <Discover explore={() => openWorkspace('evolution')}/>
+        </> : workspace === 'training' ? null : workspace === 'academy' ? <Suspense fallback={<p role="status">Opening Robotics Academy…</p>}>
           <Academy draft={draft} desk={academyDesk} onInspect={inspectTasks}
             completed={data.investigations.filter(row => row.earned && row.origin === 'local').map(row => row.activity)}
             onSave={async outcome => { await library.saveAcademy(outcome); }} onGarage={() => openWorkspace('garage')}/>
@@ -439,7 +446,7 @@ export default function App() {
           </div>
           <RobotInspector robot={inspected} robotConfig={viewRobotConfig} controllerType={mode === 'reactive' ? 'Reactive baseline' : mode === 'random' ? 'Random baseline' : 'Neural network'}/>
         </section>
-        <section className="bottom-grid"><EvolutionCharts history={snapshot.history}/><aside className="run-panel"><div className="panel-heading"><span><FlaskConical size={15}/> Controller bench</span><span className="small-badge">VALIDATION</span></div><p>Replay the champion or compare baselines on a fresh course and seed.</p><div className="bench-row"><select aria-label="Controller to evaluate" value={mode} onChange={e => chooseMode(e.target.value as Mode)}><option value="population">Training population</option><option value="champion" disabled={!canChampion}>Neural champion</option><option value="reactive">Reactive baseline</option><option value="random">Random baseline</option></select></div><div className="bench-row"><select aria-label="Validation course" disabled={!isReplay} value={testCourse} onChange={e => { setTestCourse(e.target.value); setReplayPlaying(true); }}>{Object.entries(courseNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select><input aria-label="Validation seed" title="Validation seed" type="number" min="0" max="4294967295" disabled={!isReplay} value={testSeed} onChange={e => { const n = Number(e.target.value); if (Number.isInteger(n) && n >= 0 && n <= 4294967295 && n !== testSeed) { setTestSeed(n); setReplayPlaying(true); } }}/></div><div className="bench-actions"><button className="button" disabled={!canChampion} onClick={exportController}><Download size={13}/> Champion</button><button className="button" onClick={() => fileInput.current?.click()}><Upload size={13}/> Import</button><button className="button button-icon" aria-label="Load local champion" title="Load last automatically saved champion" onClick={restore}><FolderOpen size={14}/></button></div><input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={e => { void importFile(e.target.files?.[0]); e.target.value = ''; }}/><div className="save-status"><Save size={11}/>{savedGeneration ? `Saved locally · generation ${savedGeneration}` : 'Autosave after each generation'}</div></aside></section>
+        <section className="bottom-grid"><EvolutionCharts history={snapshot.history}/><aside className="run-panel"><div className="panel-heading"><span><FlaskConical size={15}/> Controller bench</span><span className="small-badge">VALIDATION</span></div><p>Replay the champion or compare baselines on a fresh course and seed.</p><div className="bench-row"><select aria-label="Controller to evaluate" value={mode} onChange={e => chooseMode(e.target.value as Mode)}><option value="population">Training population</option><option value="champion" disabled={!canChampion}>Neural champion</option><option value="reactive">Reactive baseline</option><option value="random">Random baseline</option></select></div><div className="bench-row"><select aria-label="Validation course" disabled={!isReplay} value={testCourse} onChange={e => { setTestCourse(e.target.value); setReplayPlaying(true); }}>{Object.entries(courseNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select><input aria-label="Validation seed" title="Validation seed" type="number" min="0" max="4294967295" disabled={!isReplay} value={testSeed} onChange={e => { const n = Number(e.target.value); if (Number.isInteger(n) && n >= 0 && n <= 4294967295 && n !== testSeed) { setTestSeed(n); setReplayPlaying(true); } }}/></div>{mode === 'random' && <RandomTrials key={JSON.stringify([testCourse,testSeed,viewRobotConfig])} world={world} seed={testSeed} robot={viewRobotConfig}/>}<div className="bench-actions"><button className="button" disabled={!canChampion} onClick={exportController}><Download size={13}/> Champion</button><button className="button" onClick={() => fileInput.current?.click()}><Upload size={13}/> Import</button><button className="button button-icon" aria-label="Load local champion" title="Load last automatically saved champion" onClick={restore}><FolderOpen size={14}/></button></div><input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={e => { void importFile(e.target.files?.[0]); e.target.value = ''; }}/><div className="save-status"><Save size={11}/>{savedGeneration ? `Saved locally · generation ${savedGeneration}` : 'Autosave after each generation'}</div></aside></section>
         <footer className="app-footer"><span><span className="footer-dot"/> Deterministic physics · Seed {isReplay ? testSeed : runConfig.seed} · {viewRobotConfig.lidarCount} LiDAR rays · {mode === 'reactive' ? 'Reactive baseline' : mode === 'random' ? 'Random baseline' : `${network?.inputs} → ${network?.hidden} → 2 network`}</span><span>{latest ? `${snapshot.totalEvaluations.toLocaleString()} evaluations completed` : 'Sensor → neural network → action → selection'}<ArrowUpRight size={12}/></span></footer>
         </>}
       </main>

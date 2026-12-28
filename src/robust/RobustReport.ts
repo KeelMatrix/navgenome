@@ -7,8 +7,8 @@ import { RandomController } from '../controllers/RandomController';
 import { ENGINE_VERSION, isRecordedEngine, parseCompletedEpisode, type RecordedEngine } from './CompletedEpisode';
 import { parseController, type ControllerFile } from '../experiments/ExperimentStorage';
 import { instantiateEnvironment, parseEnvironmentDefinition } from '../environments/ProceduralCourse';
-import { aggregateEvaluation, evaluateController, evaluateGenome, summarizeEvaluations } from './Evaluation';
-import { createEnvironmentSuites, validateRobustConfig } from './RobustConfig';
+import { aggregateEvaluation, evaluateController, evaluateGenome, summarizeEpisodes, summarizeEvaluations } from './Evaluation';
+import { RANDOM_TRIALS, createEnvironmentSuites, validateRobustConfig } from './RobustConfig';
 import type { RobustEvolutionRunner } from './RobustEvolutionRunner';
 import type { EnvironmentEvaluation, EnvironmentInstance, EvaluationStatistics, RobustChampion, RobustExperimentConfig, RobustGenerationStats } from './types';
 
@@ -21,7 +21,7 @@ export interface RobustAssessment {
 export interface RobustScientificResults {
   configuration: RobustExperimentConfig;
   generatorVersion: 'slalom-v1';
-  engine: { physics: RecordedEngine; controller: 'tanh-feedforward-v1'; randomBaselineSeedDomain: 'navgenome-validation-random-v1' };
+  engine: { physics: RecordedEngine; controller: 'tanh-feedforward-v1'; randomBaselineSeedDomain: 'navgenome-validation-random-v2' };
   aggregation: { formula: '0.7 * meanFitness + 0.3 * worstFitness'; meanWeight: 0.7; worstWeight: 0.3 };
   trainingEnvironments: EnvironmentInstance[];
   validationEnvironments: EnvironmentInstance[];
@@ -31,19 +31,14 @@ export interface RobustScientificResults {
   trainingStatistics: EvaluationStatistics;
   validation: ControllerAssessment;
   baselines: { reactive: ControllerAssessment; random: ControllerAssessment };
-  generalization: {
-    trainingMeanFitness: number; validationMeanFitness: number; meanFitnessGap: number;
-    trainingSuccessRate: number; validationSuccessRate: number; successRateGap: number;
-    worstUnseenEnvironmentId: string; worstUnseenFitness: number;
-    gapDirection: 'training-minus-validation';
-  };
+  generalization: ReturnType<typeof compareFamilies>;
   counts: {
     trainingEvaluations: number; validationEvaluations: number; baselineEvaluations: number; totalEvaluations: number;
     trainingPhysicsSteps: number; validationPhysicsSteps: number; baselinePhysicsSteps: number; totalPhysicsSteps: number;
   };
 }
 export interface RobustReport {
-  format: 'navgenome-robust-report'; version: 2;
+  format: 'navgenome-robust-report'; version: 3;
   scientific: RobustScientificResults;
   scientificHash: string;
   performance: { wallMs: number };
@@ -54,9 +49,34 @@ const equal = (left: unknown, right: unknown): boolean => canonicalScientificJso
 const digest = (value: unknown): string => createHash('sha256').update(canonicalScientificJson(value)).digest('hex');
 export function scientificResultsHash(report: Pick<RobustReport, 'scientific'>): string { return digest(report.scientific); }
 
+/** Compare procedural Slalom only with the same generator and difficulty.
+ * A built-in course from a different family is a separate transfer task. */
+export function compareFamilies(training: EnvironmentInstance[], held: EnvironmentInstance[],
+  train: EnvironmentEvaluation[], validation: EnvironmentEvaluation[], random: EnvironmentEvaluation[]) {
+  const procedural = (env: EnvironmentInstance) => env.definition.kind === 'procedural';
+  const selected = train.filter((_, i) => procedural(training[i]));
+  const seen = selected.length ? summarizeEvaluations(selected) : null;
+  const unseen = summarizeEvaluations(validation.filter((_, i) => procedural(held[i])));
+  const families = new Set(training.map(env => env.definition.family));
+  const transfer = held.flatMap((env, i) => families.has(env.definition.family) ? [] :
+    [{ family: env.definition.family, environmentId: env.definition.id, result: validation[i].result }]);
+  return {
+    proceduralTraining: seen, proceduralEvaluation: unseen,
+    matchedGap: seen ? { successRate: seen.successRate - unseen.successRate,
+      meanFitness: seen.meanFitness - unseen.meanFitness } : null,
+    crossFamilyTransfer: transfer,
+    randomByLayout: held.map(env => {
+      const trials = random.filter(row => row.environmentId === env.definition.id);
+      return { environmentId: env.definition.id, actionSeeds: trials.map(row => row.controllerSeed!),
+        successRate: trials.filter(row => row.result.goalReached).length / trials.length,
+        meanFitness: summarizeEpisodes(trials).meanFitness };
+    }),
+  };
+}
+
 /** Domain-separated from both genetic randomness and environment generation. */
-export function randomBaselineSeed(config: RobustExperimentConfig, environmentId: string): number {
-  return createHash('sha256').update(`navgenome-validation-random-v1:${config.evolution.seed}:${config.validationSeed}:${environmentId}`).digest().readUInt32LE(0);
+export function randomBaselineSeed(config: RobustExperimentConfig, environmentId: string, trial = 0): number {
+  return createHash('sha256').update(`navgenome-validation-random-v2:${config.evolution.seed}:${config.validationSeed}:${environmentId}:${trial}`).digest().readUInt32LE(0);
 }
 
 function requireSplit(config: RobustExperimentConfig, training: EnvironmentInstance[], validation: EnvironmentInstance[]): void {
@@ -89,11 +109,12 @@ export function assessChampion(configValue: RobustExperimentConfig, runner: Robu
   const champion = clone(original), before = digest(original);
   const validation = evaluateGenome([...champion.genome], champion.architecture, validationSuite, champion.robot).results;
   const reactive = evaluateController(validationSuite, champion.robot, () => new ReactiveController());
-  const random = evaluateController(validationSuite, champion.robot, environment => new RandomController(randomBaselineSeed(config, environment.definition.id)))
-    .map(result => ({ ...result, controllerSeed: randomBaselineSeed(config, result.environmentId) }));
+  const random = Array.from({ length: RANDOM_TRIALS }, (_, trial) =>
+    evaluateController(validationSuite, champion.robot, environment => new RandomController(randomBaselineSeed(config, environment.definition.id, trial)))
+    .map(result => ({ ...result, controllerSeed: randomBaselineSeed(config, result.environmentId, trial) }))).flat();
   if (digest(runner.champion) !== before) throw new Error('Validation mutated the training champion.');
   const assessment = (results: EnvironmentEvaluation[]): ControllerAssessment => ({ statistics: summarizeEvaluations(results), results });
-  return { champion, validation: assessment(validation), baselines: { reactive: assessment(reactive), random: assessment(random) } };
+  return { champion, validation: assessment(validation), baselines: { reactive: assessment(reactive), random: { results: random, statistics: summarizeEpisodes(random) } } };
 }
 
 /** Call after assessment with total elapsed wall time; this function performs no additional simulations. */
@@ -104,25 +125,19 @@ export function createRobustReport(configValue: RobustExperimentConfig, runner: 
   if (!equal(champion, assessment.champion)) throw new Error('Training champion changed after validation; assessment no longer matches.');
   if (!Number.isFinite(wallMs) || wallMs < 0) throw new Error('Wall-clock runtime must be a finite non-negative number.');
   const trainingStatistics = summarizeEvaluations(champion.evaluation.results), validationStatistics = assessment.validation.statistics;
-  const worst = assessment.validation.results.reduce((left, right) => right.result.fitness < left.result.fitness ? right : left);
   const steps = (results: EnvironmentEvaluation[]) => results.reduce((sum, evaluation) => sum + evaluation.result.steps, 0);
   const validationPhysicsSteps = steps(assessment.validation.results), baselinePhysicsSteps = steps(assessment.baselines.reactive.results) + steps(assessment.baselines.random.results);
   const validationEvaluations = assessment.validation.results.length, baselineEvaluations = assessment.baselines.reactive.results.length + assessment.baselines.random.results.length;
   const scientific: RobustScientificResults = clone({
     configuration, generatorVersion: 'slalom-v1',
-    engine: { physics: ENGINE_VERSION, controller: 'tanh-feedforward-v1', randomBaselineSeedDomain: 'navgenome-validation-random-v1' },
+    engine: { physics: ENGINE_VERSION, controller: 'tanh-feedforward-v1', randomBaselineSeedDomain: 'navgenome-validation-random-v2' },
     aggregation: { formula: '0.7 * meanFitness + 0.3 * worstFitness', meanWeight: 0.7, worstWeight: 0.3 },
     trainingEnvironments: runner.trainingSuite, validationEnvironments: validationSuite,
     selection: { criterion: 'aggregate-training-fitness', validationExcluded: true, completedGenerations: configuration.generations },
     history: runner.history, champion,
     trainingStatistics, validation: assessment.validation, baselines: assessment.baselines,
-    generalization: {
-      trainingMeanFitness: trainingStatistics.meanFitness, validationMeanFitness: validationStatistics.meanFitness,
-      meanFitnessGap: trainingStatistics.meanFitness - validationStatistics.meanFitness,
-      trainingSuccessRate: trainingStatistics.successRate, validationSuccessRate: validationStatistics.successRate,
-      successRateGap: trainingStatistics.successRate - validationStatistics.successRate,
-      worstUnseenEnvironmentId: worst.environmentId, worstUnseenFitness: worst.result.fitness, gapDirection: 'training-minus-validation',
-    },
+    generalization: compareFamilies(runner.trainingSuite, validationSuite, champion.evaluation.results,
+      assessment.validation.results, assessment.baselines.random.results),
     counts: {
       trainingEvaluations: runner.totalEvaluations, validationEvaluations, baselineEvaluations,
       totalEvaluations: runner.totalEvaluations + validationEvaluations + baselineEvaluations,
@@ -130,7 +145,7 @@ export function createRobustReport(configValue: RobustExperimentConfig, runner: 
       totalPhysicsSteps: runner.totalSteps + validationPhysicsSteps + baselinePhysicsSteps,
     },
   } satisfies RobustScientificResults);
-  return { format: 'navgenome-robust-report', version: 2, scientific, scientificHash: digest(scientific), performance: { wallMs } };
+  return { format: 'navgenome-robust-report', version: 3, scientific, scientificHash: digest(scientific), performance: { wallMs } };
 }
 
 /** courseId is solely a browser replay default. Fitness remains the genuine aggregate training score. */
@@ -167,15 +182,15 @@ function parseEnvironmentInstance(value: unknown, robotRadius: number): Environm
 }
 
 function parseResults(value: unknown, environments: EnvironmentInstance[], robot: RobotConfig, config: RobustExperimentConfig, random: boolean): EnvironmentEvaluation[] {
-  if (!Array.isArray(value) || value.length !== environments.length) throw new Error('Evaluation count does not match environment suite.');
+  if (!Array.isArray(value) || value.length !== environments.length * (random ? RANDOM_TRIALS : 1)) throw new Error('Evaluation count does not match environment suite.');
   return value.map((item, index) => {
     const evaluation = record(item, 'environment evaluation');
     keys(evaluation, random ? ['environmentId', 'result', 'controllerSeed'] : ['environmentId', 'result'], 'environment evaluation');
-    const environment = environments[index]!;
+    const environment = environments[index % environments.length]!;
     if (evaluation.environmentId !== environment.definition.id) throw new Error('Evaluation environment IDs/order do not match the declared suite.');
     const result = parseCompletedEpisode(evaluation.result, environment.world, robot);
     const parsed: EnvironmentEvaluation = { environmentId: environment.definition.id, result };
-    if (random) { const seed = randomBaselineSeed(config, environment.definition.id); if (evaluation.controllerSeed !== seed) throw new Error('Random baseline seed does not match the independent seed domain.'); parsed.controllerSeed = seed; }
+    if (random) { const seed = randomBaselineSeed(config, environment.definition.id, Math.floor(index / environments.length)); if (evaluation.controllerSeed !== seed) throw new Error('Random baseline seed does not match the independent seed domain.'); parsed.controllerSeed = seed; }
     return parsed;
   });
 }
@@ -185,7 +200,7 @@ export function parseRobustReport(value: unknown): RobustReport {
   if (typeof value === 'string') { if (value.length > 20_000_000) throw new Error('Robust report exceeds 20 MB limit.'); value = JSON.parse(value) as unknown; }
   const root = record(value, 'robust report');
   keys(root, ['format', 'version', 'scientific', 'scientificHash', 'performance'], 'robust report');
-  if (root.format !== 'navgenome-robust-report' || root.version !== 2) throw new Error('Unsupported robust report format or version.');
+  if (root.format !== 'navgenome-robust-report' || root.version !== 3) throw new Error('Unsupported robust report format or version.');
   const s = record(root.scientific, 'scientific results');
   keys(s, ['configuration', 'generatorVersion', 'engine', 'aggregation', 'trainingEnvironments', 'validationEnvironments', 'selection', 'history', 'champion', 'trainingStatistics', 'validation', 'baselines', 'generalization', 'counts'], 'scientific results');
   if (typeof root.scientificHash !== 'string' || !/^[a-f0-9]{64}$/.test(root.scientificHash) || digest(s) !== root.scientificHash) throw new Error('Report scientific hash mismatch.');
@@ -194,7 +209,7 @@ export function parseRobustReport(value: unknown): RobustReport {
   same(s.generatorVersion, 'slalom-v1', 'Generator version');
   const engine = record(s.engine, 'engine configuration');
   if (!isRecordedEngine(engine.physics)) throw new Error('Unsupported recorded physics engine.');
-  same(engine, { physics: engine.physics, controller: 'tanh-feedforward-v1', randomBaselineSeedDomain: 'navgenome-validation-random-v1' }, 'Engine configuration');
+  same(engine, { physics: engine.physics, controller: 'tanh-feedforward-v1', randomBaselineSeedDomain: 'navgenome-validation-random-v2' }, 'Engine configuration');
   same(s.aggregation, { formula: '0.7 * meanFitness + 0.3 * worstFitness', meanWeight: .7, worstWeight: .3 }, 'Aggregation definition');
   if (!Array.isArray(s.trainingEnvironments) || s.trainingEnvironments.length > 20 || !Array.isArray(s.validationEnvironments) || s.validationEnvironments.length > 32) throw new Error('Invalid environment suites.');
   const reconstruct = (value: unknown) => parseEnvironmentInstance(value, configuration.evolution.robot.radius);
@@ -222,7 +237,7 @@ export function parseRobustReport(value: unknown): RobustReport {
   same(s.trainingStatistics, trainingStatistics, 'Training statistics');
   const parseAssessment = (value: unknown, random: boolean): ControllerAssessment => {
     const a = record(value, 'controller assessment'); keys(a, ['statistics', 'results'], 'controller assessment');
-    const results = parseResults(a.results, validationEnvironments, controller.robot, configuration, random), statistics = summarizeEvaluations(results);
+    const results = parseResults(a.results, validationEnvironments, controller.robot, configuration, random), statistics = random ? summarizeEpisodes(results) : summarizeEvaluations(results);
     same(a.statistics, statistics, 'Assessment statistics'); return { results, statistics };
   };
   const validation = parseAssessment(s.validation, false), base = record(s.baselines, 'baselines');
@@ -242,8 +257,8 @@ export function parseRobustReport(value: unknown): RobustReport {
     return stat;
   });
   if (Math.max(...history.map(item => item.best)) !== champion.evaluation.fitness || history[champion.generation - 1]!.best !== champion.evaluation.fitness) throw new Error('Champion does not match the best aggregate training score.');
-  const worst = validation.results.reduce((left, right) => right.result.fitness < left.result.fitness ? right : left);
-  const generalization: RobustScientificResults['generalization'] = { trainingMeanFitness: trainingStatistics.meanFitness, validationMeanFitness: validation.statistics.meanFitness, meanFitnessGap: trainingStatistics.meanFitness - validation.statistics.meanFitness, trainingSuccessRate: trainingStatistics.successRate, validationSuccessRate: validation.statistics.successRate, successRateGap: trainingStatistics.successRate - validation.statistics.successRate, worstUnseenEnvironmentId: worst.environmentId, worstUnseenFitness: worst.result.fitness, gapDirection: 'training-minus-validation' };
+  const generalization = compareFamilies(trainingEnvironments, validationEnvironments, trainingResults,
+    validation.results, baselines.random.results);
   same(s.generalization, generalization, 'Generalization gap');
   const sumSteps = (results: EnvironmentEvaluation[]) => results.reduce((total, result) => total + result.result.steps, 0);
   const trainingEvaluations = history.reduce((total, item) => total + item.evaluatedEpisodes, 0), validationEvaluations = validation.results.length, baselineEvaluations = baselines.reactive.results.length + baselines.random.results.length;
@@ -254,5 +269,5 @@ export function parseRobustReport(value: unknown): RobustReport {
   const p = record(root.performance, 'performance'); keys(p, ['wallMs'], 'performance');
   const wallMs = number(p.wallMs, 'wall-clock runtime');
   const scientific: RobustScientificResults = { configuration, generatorVersion: 'slalom-v1', engine: s.engine as RobustScientificResults['engine'], aggregation: s.aggregation as RobustScientificResults['aggregation'], trainingEnvironments, validationEnvironments, selection: s.selection as RobustScientificResults['selection'], history, champion, trainingStatistics, validation, baselines, generalization, counts };
-  return { format: 'navgenome-robust-report', version: 2, scientific, scientificHash: root.scientificHash, performance: { wallMs } };
+  return { format: 'navgenome-robust-report', version: 3, scientific, scientificHash: root.scientificHash, performance: { wallMs } };
 }

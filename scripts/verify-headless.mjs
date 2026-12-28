@@ -104,6 +104,11 @@ const parent = resolve(tmpdir());
 const scratch = mkdtempSync(join(parent, 'navgenome-headless-'));
 try {
   run([npm, 'run', 'build', '--', '--outDir', join(scratch, 'dist')]);
+  const replay = jsonCli('experiment', ['--controller', 'public/examples/generalist-controller.json',
+    '--course','slalom','--steps','60']);
+  assert.equal(replay.robot.maxSteps, 60);
+  assert.equal(replay.result.maxSteps, 60);
+  assert.equal(replay.result.steps, 60);
   const a = join(scratch, 'benchmark-a.json');
   const b = join(scratch, 'benchmark-b.json');
   for (const file of [a, b]) run(['--import', 'tsx', 'scripts/benchmark-controller.ts', '--layouts', '2', '--output', file]);
@@ -111,7 +116,7 @@ try {
   run(['--import', 'tsx', 'scripts/benchmark-controller.ts', '--verify', a]);
   const controller = join(scratch, 'battery-controller.json');
   run(['--import', 'tsx', 'scripts/robust-train.ts', '--population', '2', '--generations', '1', '--steps', '60',
-    '--battery', '0.1', '--procedural-count', '0', '--max-evaluations', '16', '--output', join(scratch, 'battery-training.json'),
+    '--battery', '0.1', '--procedural-count', '0', '--max-evaluations', '32', '--output', join(scratch, 'battery-training.json'),
     '--champion-output', controller]);
   const depleted = join(scratch, 'battery-benchmark.json');
   run(['--import', 'tsx', 'scripts/benchmark-controller.ts', '--controller', controller, '--layouts', '1', '--output', depleted]);

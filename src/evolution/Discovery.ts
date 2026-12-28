@@ -11,7 +11,18 @@ export const TEST_COURSE = 'narrow-passages';
 
 // One bounded, local experiment. Replay never advances the population.
 export class Discovery {
-  readonly runner = new EvolutionRunner(DISCOVERY);
+  readonly runner: EvolutionRunner;
+  constructor(readonly baseline?: Champion, courseId = DISCOVERY.courseId, mutationRate = DISCOVERY.mutationRate) {
+    this.runner = new EvolutionRunner({ ...DISCOVERY, courseId, mutationRate }, baseline?.genome);
+  }
+
+  challenge(rate: number) {
+    const original = this.baseline ?? this.runner.champion;
+    if (!this.done || !original || (!this.baseline && this.phase !== 'test')) throw new Error('Finish the transfer attempt first.');
+    const next = new Discovery(original, this.field.id, rate);
+    next.phase = 'training';
+    return next;
+  }
   first: Champion | null = null;
   trials: Simulation[] = [];
   phase: 'preview' | 'training' | 'comparison' | 'test' = 'preview';
@@ -30,14 +41,14 @@ export class Discovery {
     }));
   }
 
-  replay(test: boolean) {
+  replay(test: boolean, course = TEST_COURSE) {
     const { champion, architecture, config } = this.runner;
     if (!this.first || !champion || this.runner.generation <= GENERATIONS) return;
     this.phase = test ? 'test' : 'comparison';
-    const world = test ? getCourse(TEST_COURSE, config.seed) : this.runner.world;
+    const world = test ? getCourse(course, config.seed) : this.runner.world;
     const make = (entry: Champion, id: string) => new Simulation(world, config.robot,
       new NeuralController(entry.genome, architecture), id);
-    this.trials = test ? [make(champion, 'winner')] : [make(this.first, 'first'), make(champion, 'winner')];
+    this.trials = test ? [make(champion, 'winner')] : [make(this.baseline ?? this.first, 'first'), make(champion, 'winner')];
   }
 
   advance(steps: number) {

@@ -56,10 +56,11 @@ async function main() {
     if (!controller) throw new Error('Experiment contains no champion.');
     const courseId = args.course ?? controller.training.courseId;
     const seed = args.seed ? Number(args.seed) : controller.training.seed;
-    const simulation = new Simulation(getCourse(courseId, seed), controller.robot, new NeuralController(controller.genome, controller.architecture));
+    const robot = { ...controller.robot, maxSteps: args.steps ? config.robot.maxSteps : controller.robot.maxSteps };
+    const simulation = new Simulation(getCourse(courseId, seed), robot, new NeuralController(controller.genome, controller.architecture));
     while (!simulation.state.done) simulation.step();
     const result = simulation.result(); result.fitness = calculateFitness(result);
-    console.log(JSON.stringify({ mode: 'controller-evaluation', engine: ENGINE_VERSION, courseId, seed, robot: controller.robot, training: controller.training, result }, null, 2));
+    console.log(JSON.stringify({ mode: 'controller-evaluation', engine: ENGINE_VERSION, courseId, seed, robot, training: controller.training, result }, null, 2));
     return;
   }
   const generations = args.generations ? Number(args.generations) : 30;

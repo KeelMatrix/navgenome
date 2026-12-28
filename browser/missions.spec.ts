@@ -87,6 +87,7 @@ test('a newcomer reaches the beacon using keyboard controls and returns to saved
   await expect(page.getByText('Robot and run saved in your Garage.')).toBeVisible();
   await verifyWithCli(path, report, info);
   await page.reload();
+  await expect(page.getByRole('region', {name: 'Your progress'})).toContainText('First Response · 1261 points');
   await page.getByRole('button', {name:'Garage', exact:true}).click();
   await button(page, 'Open personal collection').click();
   await button(page, 'Pinned runs').click();

@@ -1,8 +1,28 @@
 # NavGenome
 
-**Watch robots evolve, then change the course.** NavGenome is an experimental robotics playground that runs in your browser. Can a driver that learns to steer around three obstacles handle a maze of walls?
+**Can a robot that learned one course find its way through another?** NavGenome is an experimental robotics playground. Breed a better driver in your browser, then put it to the test.
 
-![Live training on Slalom, a replay of two generations, and a test on Narrow Passages](docs/images/discover.gif)
+[Play NavGenome locally](#run-locally) · [Field guide](docs/GUIDE.md) · [Validation](docs/VALIDATION.md)
+
+![Slalom training and a transfer attempt on Narrow Passages, recorded at roughly three times normal speed](docs/images/discover.gif)
+
+## Take the challenge
+
+1. **Pick a course.** Choose Open Field, Maze or Narrow Passages. Predict whether the best Slalom driver will reach the green target.
+2. **Watch robots evolve.** Each trail is an independent drive. Six generations of 24 robots compete on Slalom. Compare the first generation’s best driver in blue with the overall winner in gold.
+3. **Test on a new course.** The winner gets one attempt with its steering rules frozen.
+4. **Train to beat this course.** Choose how often the network weights should mutate. The original winner joins 23 random drivers for six generations on your chosen course. Can the new driver beat the original on the same track?
+
+Each run happens locally. Discover uses seed 7 so you can repeat the challenge. For measured results, including the hand-written driver, see [the comparison](docs/VALIDATION.md#discover). For a broader test, see [20 independent training runs](docs/ROBUST_TRAINING.md#transfer-across-training-seeds).
+
+## Build a robot or take a rescue assignment
+
+| [Garage](docs/GARAGE.md) | [Rescue missions](docs/MISSIONS.md) |
+| --- | --- |
+| [![Robot workbench with starter designs and parts](docs/images/garage-workshop.png)](docs/images/garage-workshop.png) | [![Pocket Navigator collecting a medical kit on Supply Run](docs/images/supply-run.png)](docs/images/supply-run.png) |
+| Choose **Try the gate** and compare motors on the same route. | Try **Supply Run**. Collect the medical kit and deliver it to the hospital. |
+
+Save a robot or an [Academy](docs/ACADEMY.md) comparison, or finish a mission. When you return, Discover shows your saved work and suggests a challenge. The guided training run itself resets when you leave. Export [saved work](docs/PERSONAL_GARAGE.md) before switching browsers or sites.
 
 ## Run locally
 
@@ -13,35 +33,13 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Choose **Watch robots evolve**. Each trail shows a separate attempt to reach the green target. The robots can overlap because they run independently.
+Open the local URL printed by Vite. Choose **Watch robots evolve** to start with the defaults.
 
-## Can the winner adapt?
+## What the experiment measures
 
-1. **Watch** 24 robots try Slalom. Each neural network controls two wheels using distance sensors, target information and motion. Better drivers pass their network weights to the next generation, with random changes.
-2. **Compare** the best first-generation driver in blue with the best of six generations in gold. Both get the same start and time budget.
-3. **Test on a new course** moves the winning driver to Narrow Passages. Its weights stay fixed. Predict where it will get stuck before you press the button.
+Each neural network converts distance readings, target information and motion into two wheel commands. Selection changes the network weights between generations. Reaching the goal beats every miss. [Evolution](docs/GUIDE.md#configure-an-evolution-run) lets you change the setup. [Transfer lab](docs/TRANSFER_LAB.md) compares controllers across layouts.
 
-Discover uses seed 7, chosen to show both improvement and failure. The animation above is a sped-up screen recording. The app computes each run locally.
-
-| Driver | Slalom | Narrow Passages |
-| --- | --- | --- |
-| Best of six generations | Reached target in 14.28 s | Timed out |
-| Hand-written reactive driver | Reached target in 13.85 s | Timed out |
-| Random wheel commands | Timed out | Timed out |
-
-The first generation had no successes. One of 24 drivers succeeded in generation six. The reactive driver still finished faster. This example illustrates selection on one layout and says little about performance across many layouts. [Reproduce the comparison](CONTRIBUTING.md#reproduce-discover).
-
-## Try another question
-
-- **Does a faster motor save energy?** Open [Garage](docs/GARAGE.md) → **Try the gate**. Change the motor and compare two runs. [Academy](docs/ACADEMY.md) has four more experiments.
-- **Can you complete a rescue on a smaller battery?** Try [Missions](docs/MISSIONS.md) → **Power Outage** with two battery sizes.
-- **Did the driver learn the route?** Open **Research tools** → [Evolution](docs/GUIDE.md#configure-an-evolution-run) to change the seed, or [Transfer lab](docs/TRANSFER_LAB.md) to compare drivers across layouts.
-
-## Scope and status
-
-This experimental 2D simulator uses simplified motion, sensors and energy costs. It has no validation for physical robots or safety-critical use. Runs can differ across JavaScript engines. Discover resets when you leave. Saved designs and reports stay in this browser on this site unless exported.
-
-[Field guide](docs/GUIDE.md) · [Validation](docs/VALIDATION.md) · [Engine](docs/ENGINE.md) · [Multi-environment training](docs/ROBUST_TRAINING.md) · [Saved robots and recovery](docs/PERSONAL_GARAGE.md)
+The [2D engine](docs/ENGINE.md) simplifies motion, sensors and energy use. Results can vary across JavaScript engines. This simulator has no validation for physical robots or safety-critical use.
 
 ## Contributing
 

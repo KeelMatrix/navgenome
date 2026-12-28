@@ -14,6 +14,8 @@ test('a keyboard visitor can evolve, pause, compare, test and explore', async ({
   const began = Date.now();
   await page.keyboard.press('Enter');
   await button('Pause').press('Enter');
+  await page.getByLabel('Will it reach the goal?').selectOption('no');
+  await page.getByLabel('Mutation rate for the rematch').selectOption('0.3');
   await expect(page.locator('figcaption')).toContainText('Paused');
   await button('Resume').press('Enter');
   await expect(button('Test on a new course')).toBeVisible({ timeout: 55000 });
@@ -26,7 +28,10 @@ test('a keyboard visitor can evolve, pause, compare, test and explore', async ({
   await expect(button('Compare on Slalom')).toBeVisible({timeout: 12000});
   await expect(results).toContainText('808 units');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await button('Replay').click();
+  await expect(page.getByText(/You called it/)).toBeVisible();
+  await button('Train to beat this course').click();
+  await expect(page.locator('figcaption')).toContainText('Narrow Passages');
+  await expect(button('Pause')).toBeVisible();
   await button('Garage').click();
   await expect(page.getByRole('heading', { name: 'Robot garage' })).toBeVisible();
   await page.getByRole('link', { name: 'NavGenome home' }).click();

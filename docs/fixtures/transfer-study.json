@@ -1,0 +1,1188 @@
+{
+  "engine": "navgenome-fixed-step-v4",
+  "population": 24,
+  "generations": 6,
+  "interval": "95% Hoeffding by independent training seed",
+  "trainingSlalom": {
+    "mean": 0.375,
+    "lower95": 0.0713192690458474,
+    "upper95": 0.6786807309541526
+  },
+  "unseenSlalom": {
+    "mean": 0.21666666666666665,
+    "lower95": 0,
+    "upper95": 0.5203473976208193
+  },
+  "pairedSlalomGap": {
+    "mean": 0.15833333333333335,
+    "lower95": -0.4490281285749719,
+    "upper95": 0.7656947952416385
+  },
+  "narrowPassages": {
+    "mean": 0,
+    "lower95": 0,
+    "upper95": 0.3036807309541526
+  },
+  "runs": [
+    {
+      "seed": 101,
+      "scientificHash": "9c891ffb7a3dd2342c1819dc4f2fe97eff1b42068a2c9da3923c841b4aa1b3c0",
+      "trainingSuccess": 0,
+      "heldOutSuccess": 0,
+      "matchedGap": 0,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:2884478091:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            400493657,
+            3709756763,
+            4012753922,
+            1759313283,
+            1206242736
+          ],
+          "successRate": 0,
+          "meanFitness": 3.4262347033428355
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:483340380:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            1204438119,
+            2303627729,
+            2090057405,
+            3509836723,
+            3050949454
+          ],
+          "successRate": 0,
+          "meanFitness": -3.180949756049891
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:1288984261:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            331771336,
+            1423834040,
+            1443856633,
+            111222976,
+            1708020031
+          ],
+          "successRate": 0,
+          "meanFitness": 13.999449084808347
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:796446193",
+          "actionSeeds": [
+            3907683996,
+            2949434215,
+            862126072,
+            1053631085,
+            2192266577
+          ],
+          "successRate": 0,
+          "meanFitness": -12.922624722647367
+        }
+      ]
+    },
+    {
+      "seed": 102,
+      "scientificHash": "977f556c78ef6bf68181ea0ad5af31725053093b058e425753cfbd9f449b7301",
+      "trainingSuccess": 0,
+      "heldOutSuccess": 0,
+      "matchedGap": 0,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:757060602:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            1388016487,
+            653913188,
+            538987875,
+            357667085,
+            2674548699
+          ],
+          "successRate": 0,
+          "meanFitness": -1.9663816533282787
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:3357974393:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            3146894708,
+            497755290,
+            3402299968,
+            1654036870,
+            722886044
+          ],
+          "successRate": 0,
+          "meanFitness": 15.023641859046847
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:2917460438:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            4126920102,
+            1494016753,
+            2144986763,
+            1677638380,
+            2780702415
+          ],
+          "successRate": 0,
+          "meanFitness": -24.07106146791169
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:4049835336",
+          "actionSeeds": [
+            3118112403,
+            4127945128,
+            1892442768,
+            3829208154,
+            1193731472
+          ],
+          "successRate": 0,
+          "meanFitness": 7.922829266844936
+        }
+      ]
+    },
+    {
+      "seed": 103,
+      "scientificHash": "e3eb6c12cdb61c248de3879e2a5fba1eface583237c9a0f58f3eafc7fa862b28",
+      "trainingSuccess": 0,
+      "heldOutSuccess": 0,
+      "matchedGap": 0,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:3167367403:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            2408427619,
+            2134165233,
+            2613333766,
+            2481889971,
+            318611920
+          ],
+          "successRate": 0,
+          "meanFitness": 24.581467083259636
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:1473833513:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            3402173496,
+            3459185237,
+            305986859,
+            3507287226,
+            1498022485
+          ],
+          "successRate": 0,
+          "meanFitness": 20.783459855199673
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:2381027387:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            459630468,
+            2880512167,
+            2589269539,
+            2386744410,
+            333241131
+          ],
+          "successRate": 0,
+          "meanFitness": 1.8926785808211086
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:3154587531",
+          "actionSeeds": [
+            2333577737,
+            3871761105,
+            2997491184,
+            2911059811,
+            3827784860
+          ],
+          "successRate": 0,
+          "meanFitness": -4.9125346583443665
+        }
+      ]
+    },
+    {
+      "seed": 104,
+      "scientificHash": "53ea09f3415dad1f8e609826a74937490a253608bd745f1eba5d7c01d1325cb2",
+      "trainingSuccess": 1,
+      "heldOutSuccess": 0.3333333333333333,
+      "matchedGap": 0.6666666666666667,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:3247606558:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            3448110703,
+            3729279913,
+            3112472194,
+            2578566707,
+            2920329334
+          ],
+          "successRate": 0,
+          "meanFitness": -5.850544043607456
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:2799373198:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            4073935815,
+            4047949045,
+            598415067,
+            2538654298,
+            3693092210
+          ],
+          "successRate": 0,
+          "meanFitness": -7.68070348540494
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:3108306911:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            4102944062,
+            2605408591,
+            2682566499,
+            3328204759,
+            2562054005
+          ],
+          "successRate": 0,
+          "meanFitness": -4.506222703880255
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:2267456462",
+          "actionSeeds": [
+            4244271558,
+            1806912173,
+            3653951839,
+            2464817262,
+            2911227364
+          ],
+          "successRate": 0,
+          "meanFitness": 5.063401982336125
+        }
+      ]
+    },
+    {
+      "seed": 105,
+      "scientificHash": "7d76b56292b77d35d19481b5ee3b7efd04d7ebff4ebeaae5836df201206d36e1",
+      "trainingSuccess": 1,
+      "heldOutSuccess": 1,
+      "matchedGap": 0,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:3190032580:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            620728873,
+            683702430,
+            3104916223,
+            2966832791,
+            58268694
+          ],
+          "successRate": 0,
+          "meanFitness": 4.898684215644102
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:2910502805:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            1533786224,
+            2392237302,
+            1241291852,
+            344965951,
+            2275985511
+          ],
+          "successRate": 0,
+          "meanFitness": 24.93170734507692
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:764707297:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            3088255293,
+            4044867265,
+            3863794034,
+            1765522220,
+            2113908037
+          ],
+          "successRate": 0,
+          "meanFitness": 0.833386250122401
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:2677101293",
+          "actionSeeds": [
+            2979927108,
+            2441318586,
+            2773808436,
+            2424887559,
+            3817601287
+          ],
+          "successRate": 0,
+          "meanFitness": -11.233643737129741
+        }
+      ]
+    },
+    {
+      "seed": 106,
+      "scientificHash": "34c0a35e08954051889f94b771c4518ee4c7eea369675a68e9cd360e6b674c85",
+      "trainingSuccess": 0.5,
+      "heldOutSuccess": 0,
+      "matchedGap": 0.5,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:3677085428:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            475967347,
+            3963977224,
+            462118228,
+            376165275,
+            1264146691
+          ],
+          "successRate": 0,
+          "meanFitness": 23.550440638518083
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:970270327:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            487326524,
+            1509596843,
+            817314625,
+            822841185,
+            215563425
+          ],
+          "successRate": 0,
+          "meanFitness": -15.980404276979705
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:2611033144:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            1111175784,
+            250909451,
+            889322544,
+            3038963337,
+            3594226709
+          ],
+          "successRate": 0,
+          "meanFitness": -11.966192180686075
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:1316258052",
+          "actionSeeds": [
+            3628720625,
+            3600263092,
+            2100949392,
+            3435289073,
+            4221778609
+          ],
+          "successRate": 0,
+          "meanFitness": -15.049990794904454
+        }
+      ]
+    },
+    {
+      "seed": 107,
+      "scientificHash": "3b1f1bf26c786fa7284b1f7cee66be5dc560d0a342ec086008f1ad12aaad50e0",
+      "trainingSuccess": 0.5,
+      "heldOutSuccess": 0.3333333333333333,
+      "matchedGap": 0.16666666666666669,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:3756746543:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            725285560,
+            1972706756,
+            240877550,
+            3212520640,
+            1031120304
+          ],
+          "successRate": 0,
+          "meanFitness": -1.2062721176881537
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:1906064144:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            3909550268,
+            2722164607,
+            342459382,
+            454912841,
+            1517242863
+          ],
+          "successRate": 0,
+          "meanFitness": 20.59132944938198
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:2910627670:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            18623237,
+            956963248,
+            3973946058,
+            369509479,
+            3326128558
+          ],
+          "successRate": 0,
+          "meanFitness": -5.641681155224044
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:4271759781",
+          "actionSeeds": [
+            4062464230,
+            1420145707,
+            2729971309,
+            1014055433,
+            20935986
+          ],
+          "successRate": 0,
+          "meanFitness": -12.265630737897059
+        }
+      ]
+    },
+    {
+      "seed": 108,
+      "scientificHash": "b5243e00c1cd6ead30dfd12cd8d907d1e75ebf2603bbf195edee15250615ee8a",
+      "trainingSuccess": 0,
+      "heldOutSuccess": 0,
+      "matchedGap": 0,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:757812643:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            1113733984,
+            1517750846,
+            1970064855,
+            4175949911,
+            1517036594
+          ],
+          "successRate": 0,
+          "meanFitness": -12.428507309351916
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:217303567:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            145686595,
+            3239852842,
+            2633493713,
+            1453586785,
+            3189952587
+          ],
+          "successRate": 0,
+          "meanFitness": 6.333707987083656
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:221775385:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            2751864687,
+            741119976,
+            3809890241,
+            1276797307,
+            1980130860
+          ],
+          "successRate": 0,
+          "meanFitness": 21.335346975151076
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:3480117221",
+          "actionSeeds": [
+            3627872294,
+            2506091764,
+            4265259438,
+            536203069,
+            2656826481
+          ],
+          "successRate": 0,
+          "meanFitness": 20.750060637330733
+        }
+      ]
+    },
+    {
+      "seed": 109,
+      "scientificHash": "dc7d0119d792ccc4a7bc524131b65621d2b4e5bf9383eed8de2a1795da6c9e6c",
+      "trainingSuccess": 0,
+      "heldOutSuccess": 0,
+      "matchedGap": 0,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:2260730448:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            2303754159,
+            4241375517,
+            2473540970,
+            2717619108,
+            3394496871
+          ],
+          "successRate": 0,
+          "meanFitness": 3.413768398385928
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:1669642525:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            727549112,
+            2443538453,
+            2332275731,
+            3265825763,
+            2647750863
+          ],
+          "successRate": 0,
+          "meanFitness": 9.705991352435525
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:224421150:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            2492179298,
+            3591945740,
+            1912582543,
+            3509098352,
+            3376112146
+          ],
+          "successRate": 0,
+          "meanFitness": 1.546464067612348
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:1557731968",
+          "actionSeeds": [
+            3385771964,
+            28615828,
+            38513046,
+            323918395,
+            1769193303
+          ],
+          "successRate": 0,
+          "meanFitness": 3.468620983077562
+        }
+      ]
+    },
+    {
+      "seed": 110,
+      "scientificHash": "f5aa2d08672646f421a5091506af2575327123b4b97741cf3086db537bd70b39",
+      "trainingSuccess": 0.5,
+      "heldOutSuccess": 0.3333333333333333,
+      "matchedGap": 0.16666666666666669,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:619056120:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            1737115423,
+            3184815463,
+            1436508501,
+            1643827694,
+            4179326013
+          ],
+          "successRate": 0,
+          "meanFitness": 29.587798212161147
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:2745110574:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            3730500432,
+            2536050869,
+            3270967010,
+            3745288662,
+            1480167283
+          ],
+          "successRate": 0,
+          "meanFitness": 3.472325614502637
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:411775697:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            108638222,
+            1318345224,
+            241528681,
+            2366782365,
+            985144125
+          ],
+          "successRate": 0,
+          "meanFitness": -19.671381292798834
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:2351344076",
+          "actionSeeds": [
+            1189856405,
+            2477547570,
+            904299757,
+            210435309,
+            998231038
+          ],
+          "successRate": 0,
+          "meanFitness": -8.444441456738442
+        }
+      ]
+    },
+    {
+      "seed": 111,
+      "scientificHash": "ff51809cce2ee4a916cb7c69a5a0225106c1667e9d25a1468015c3c1db3e0ca0",
+      "trainingSuccess": 1,
+      "heldOutSuccess": 0.3333333333333333,
+      "matchedGap": 0.6666666666666667,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:972846485:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            931902742,
+            3973612470,
+            1352541018,
+            765670806,
+            2261136337
+          ],
+          "successRate": 0,
+          "meanFitness": 3.4088427284099234
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:1408384006:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            472141712,
+            3352605338,
+            4266011390,
+            793117381,
+            1648037881
+          ],
+          "successRate": 0,
+          "meanFitness": 5.392514906137567
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:1406513919:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            1360410362,
+            3688337830,
+            3293947866,
+            2265091631,
+            3166969136
+          ],
+          "successRate": 0,
+          "meanFitness": 29.85126974447851
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:3558806268",
+          "actionSeeds": [
+            766314086,
+            2050592468,
+            1289525308,
+            3949999287,
+            942424388
+          ],
+          "successRate": 0,
+          "meanFitness": 0.0618454059816127
+        }
+      ]
+    },
+    {
+      "seed": 112,
+      "scientificHash": "81a03b0ef35d9f84bcba9f1d6957dd7130edac90ef867c60ae5e2d3f618cba6c",
+      "trainingSuccess": 0.5,
+      "heldOutSuccess": 0,
+      "matchedGap": 0.5,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:4054055219:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            3720577440,
+            2446544225,
+            1938233076,
+            3346705434,
+            1532293183
+          ],
+          "successRate": 0,
+          "meanFitness": 11.202858104706294
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:2935653272:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            2784754668,
+            552281998,
+            261569080,
+            2786285373,
+            89066409
+          ],
+          "successRate": 0,
+          "meanFitness": 15.402522025754088
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:1293539662:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            528907896,
+            2615645284,
+            2219808151,
+            3869417979,
+            2698410239
+          ],
+          "successRate": 0,
+          "meanFitness": -0.060111282522239406
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:3940472196",
+          "actionSeeds": [
+            2642320483,
+            512753256,
+            4189856824,
+            584692790,
+            2095016300
+          ],
+          "successRate": 0,
+          "meanFitness": -11.86382784808626
+        }
+      ]
+    },
+    {
+      "seed": 113,
+      "scientificHash": "18683466b15c043a5a4488f6fea24129b444f0372c396882298a7162e3f0f2bc",
+      "trainingSuccess": 1,
+      "heldOutSuccess": 1,
+      "matchedGap": 0,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:1201389082:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            195223121,
+            3610875764,
+            3655826737,
+            1765585496,
+            2603179153
+          ],
+          "successRate": 0,
+          "meanFitness": 16.630676207639823
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:2950313247:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            3735089098,
+            1275601566,
+            1514491516,
+            2023660512,
+            3017372650
+          ],
+          "successRate": 0,
+          "meanFitness": -2.224211909587517
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:3285357561:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            3963356824,
+            3125005101,
+            1175519784,
+            3060385745,
+            1343196101
+          ],
+          "successRate": 0,
+          "meanFitness": 35.182608675233105
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:4125964427",
+          "actionSeeds": [
+            1271304479,
+            39406346,
+            3271012250,
+            3087919191,
+            3723805604
+          ],
+          "successRate": 0,
+          "meanFitness": -17.70728118146144
+        }
+      ]
+    },
+    {
+      "seed": 114,
+      "scientificHash": "d1c6165ceb4e1e648305751fafeae837bfae8251ba5c7cb6a3252814511c8a28",
+      "trainingSuccess": 0.5,
+      "heldOutSuccess": 0,
+      "matchedGap": 0.5,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:1838613785:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            2819339524,
+            200277254,
+            208455025,
+            2596958851,
+            2238546465
+          ],
+          "successRate": 0,
+          "meanFitness": 22.474670519409628
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:2738864325:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            4212999121,
+            991287562,
+            2599099868,
+            3389084125,
+            334798929
+          ],
+          "successRate": 0,
+          "meanFitness": 7.5274414585472345
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:3964349816:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            4132467648,
+            2904866874,
+            3904495019,
+            1694478142,
+            494511690
+          ],
+          "successRate": 0,
+          "meanFitness": 9.024118353131923
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:1977020969",
+          "actionSeeds": [
+            2772070608,
+            489532898,
+            51207798,
+            3490599394,
+            4077164927
+          ],
+          "successRate": 0,
+          "meanFitness": -26.05732624755515
+        }
+      ]
+    },
+    {
+      "seed": 115,
+      "scientificHash": "b318c05e8dd82dc43c63d7328ac339c0e00e1a63c219a5baf4f5c7188c6f4273",
+      "trainingSuccess": 0.5,
+      "heldOutSuccess": 0,
+      "matchedGap": 0.5,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:3249843774:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            1167120539,
+            1915523003,
+            2188796400,
+            2290003881,
+            2748453109
+          ],
+          "successRate": 0,
+          "meanFitness": -19.16902026636213
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:523097177:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            2694503959,
+            2095384466,
+            3814707579,
+            2140482870,
+            245963620
+          ],
+          "successRate": 0,
+          "meanFitness": -20.49416631747454
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:311721964:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            331611644,
+            3531704731,
+            2854207271,
+            1149603906,
+            51836680
+          ],
+          "successRate": 0,
+          "meanFitness": -30.472213047321432
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:78836135",
+          "actionSeeds": [
+            462202230,
+            1907440114,
+            935466014,
+            1702236572,
+            1240602513
+          ],
+          "successRate": 0,
+          "meanFitness": 3.037307075579111
+        }
+      ]
+    },
+    {
+      "seed": 116,
+      "scientificHash": "be1b39512ef023a1c0ea8a5dc27179c5130c3a64fbd98fb98dea8ddd939c117b",
+      "trainingSuccess": 0,
+      "heldOutSuccess": 0,
+      "matchedGap": 0,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:2931059836:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            4037663819,
+            2603514155,
+            3346616058,
+            3049905679,
+            3932187036
+          ],
+          "successRate": 0,
+          "meanFitness": -2.838515443183133
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:3090055867:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            2452404174,
+            3663555800,
+            2519422360,
+            1415984473,
+            4072510658
+          ],
+          "successRate": 0,
+          "meanFitness": 16.444386398524607
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:2042983877:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            2764098371,
+            2899904889,
+            763223737,
+            1273003988,
+            1050180886
+          ],
+          "successRate": 0,
+          "meanFitness": -3.540583793993507
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:361858426",
+          "actionSeeds": [
+            4283187679,
+            3495786541,
+            792425982,
+            768043472,
+            2742081581
+          ],
+          "successRate": 0,
+          "meanFitness": 5.967183329558351
+        }
+      ]
+    },
+    {
+      "seed": 117,
+      "scientificHash": "943a244edf35fd7f002a8d81898365080a18d080d9648d810cdffcc830aa6eba",
+      "trainingSuccess": 0.5,
+      "heldOutSuccess": 1,
+      "matchedGap": -0.5,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:2953917246:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            937394039,
+            3715794012,
+            937063316,
+            749970226,
+            489871553
+          ],
+          "successRate": 0,
+          "meanFitness": -16.883028647474312
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:2061532845:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            1218074053,
+            1096606633,
+            2268824420,
+            2603385535,
+            1709498766
+          ],
+          "successRate": 0,
+          "meanFitness": 17.895405799514396
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:3376955520:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            2664820055,
+            2408679355,
+            1020823519,
+            3080343590,
+            3172764391
+          ],
+          "successRate": 0,
+          "meanFitness": 5.3133246167018795
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:1932526887",
+          "actionSeeds": [
+            1979320813,
+            2082395878,
+            2508906475,
+            1533139833,
+            2129191719
+          ],
+          "successRate": 0,
+          "meanFitness": 8.072025322049008
+        }
+      ]
+    },
+    {
+      "seed": 118,
+      "scientificHash": "1f69e7374f15fc7c6424a5744eec836228befa5273c5591c23a800256d40cd82",
+      "trainingSuccess": 0,
+      "heldOutSuccess": 0,
+      "matchedGap": 0,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:4293162793:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            3441918655,
+            1777041169,
+            284678191,
+            2480550107,
+            2407231820
+          ],
+          "successRate": 0,
+          "meanFitness": 27.71355437116578
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:1420151642:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            3851239542,
+            3882991558,
+            1946018179,
+            4131071984,
+            3345447241
+          ],
+          "successRate": 0,
+          "meanFitness": -24.4655501026205
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:2404143895:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            4166885134,
+            180091614,
+            718644380,
+            2282333073,
+            1297473336
+          ],
+          "successRate": 0,
+          "meanFitness": -6.020595974616396
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:560040621",
+          "actionSeeds": [
+            2644703079,
+            977557382,
+            1452757455,
+            2721393075,
+            3270193076
+          ],
+          "successRate": 0,
+          "meanFitness": -11.253110161941363
+        }
+      ]
+    },
+    {
+      "seed": 119,
+      "scientificHash": "4e374c5675d7144f0026ac20feb56baef7c063eae62ac068e2938ad844d51c36",
+      "trainingSuccess": 0,
+      "heldOutSuccess": 0,
+      "matchedGap": 0,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:1384546260:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            1156159088,
+            1003578058,
+            572687283,
+            4178885180,
+            1218131490
+          ],
+          "successRate": 0,
+          "meanFitness": -16.59557836226983
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:168053986:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            4136143023,
+            1063034130,
+            3400272909,
+            626745631,
+            436900356
+          ],
+          "successRate": 0,
+          "meanFitness": 5.517890393949707
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:594863467:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            3382184038,
+            3069488045,
+            2687258324,
+            2255707843,
+            2538198306
+          ],
+          "successRate": 0,
+          "meanFitness": 11.04631795625733
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:2813029451",
+          "actionSeeds": [
+            2092797148,
+            2700007095,
+            4262738889,
+            4017460914,
+            1649049428
+          ],
+          "successRate": 0,
+          "meanFitness": 3.5571609983889587
+        }
+      ]
+    },
+    {
+      "seed": 120,
+      "scientificHash": "7953a39c39264720283dbc3f3fc822892b6650efbd2c91696f52d465449cc4c4",
+      "trainingSuccess": 0,
+      "heldOutSuccess": 0,
+      "matchedGap": 0,
+      "narrowPassagesSuccess": 0,
+      "randomByLayout": [
+        {
+          "environmentId": "slalom-v1:slalom:medium:3961532472:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            1693256342,
+            1797940915,
+            4133908871,
+            2812491762,
+            3154308942
+          ],
+          "successRate": 0,
+          "meanFitness": 18.34919651339578
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:555752648:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            2864591854,
+            4148696072,
+            3972006695,
+            2681461096,
+            4113594938
+          ],
+          "successRate": 0,
+          "meanFitness": 12.361264555052577
+        },
+        {
+          "environmentId": "slalom-v1:slalom:medium:4105987248:w960:h600:r9:m4:g12:a32",
+          "actionSeeds": [
+            411945360,
+            1626422065,
+            1277522075,
+            2531246548,
+            3785837222
+          ],
+          "successRate": 0,
+          "meanFitness": -16.62596757997519
+        },
+        {
+          "environmentId": "builtin-v1:narrow-passages:2552973970",
+          "actionSeeds": [
+            4003057268,
+            496801985,
+            1520765234,
+            2215987546,
+            4098969669
+          ],
+          "successRate": 0,
+          "meanFitness": 3.793269904495718
+        }
+      ]
+    }
+  ]
+}

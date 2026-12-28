@@ -15,7 +15,8 @@ export class NeuralController implements RobotController {
     if (this.architecture.inputs !== scanner.lidarCount + 4) throw new Error('Neural controller inputs do not match the configured scanner.');
   }
   act(observation: RobotObservation): RobotAction {
-    const [leftWheel, rightWheel] = forward(this.genome, this.architecture, observationVector(observation));
+    // Output 0 drives the right wheel and output 1 drives the left wheel.
+    const [rightWheel, leftWheel] = forward(this.genome, this.architecture, observationVector(observation));
     return { leftWheel, rightWheel };
   }
 }

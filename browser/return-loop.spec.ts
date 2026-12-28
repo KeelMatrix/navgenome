@@ -66,6 +66,10 @@ test('a first gate run stays watchable, survives a Garage detour, and reopens on
 
   await page.setViewportSize({width:390,height:844});
   await page.reload();
+  const progress = page.getByRole('region', {name:'Your progress'});
+  await expect(progress).toContainText('Resume Fit through the route');
+  await expect(progress).toContainText('Try Thread the barrier');
+  await fitsPage(page);
   await page.getByRole('button', {name:'Garage', exact:true}).click();
   const home = page.getByRole('region',{name:'Continue your work'});
   await expect(home).toContainText('Gate Scout');
