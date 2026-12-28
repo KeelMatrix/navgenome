@@ -2,7 +2,7 @@
 
 **Can a robot that learned one course find its way through another?** NavGenome is an experimental robotics playground. Breed a better driver in your browser, then put it to the test.
 
-[Play NavGenome locally](#run-locally) · [Field guide](docs/GUIDE.md) · [Validation](docs/VALIDATION.md)
+**[Play NavGenome](https://keelmatrix.github.io/navgenome/)** · [Run locally](#run-locally) · [Field guide](docs/GUIDE.md) · [Validation](docs/VALIDATION.md)
 
 ![Slalom training and a transfer attempt on Narrow Passages, recorded at roughly three times normal speed](docs/images/discover.gif)
 
@@ -13,7 +13,7 @@
 3. **Test on a new course.** The winner gets one attempt with its steering rules frozen.
 4. **Train to beat this course.** Choose how often the network weights should mutate. The original winner joins 23 random drivers for six generations on your chosen course. Can the new driver beat the original on the same track?
 
-Each run happens locally. Discover uses seed 7 for evolution and starting pose so you can repeat the challenge. For measured results, including the hand-written driver, see [the comparison](docs/VALIDATION.md#discover). For a broader test, see [20 independent training runs](docs/ROBUST_TRAINING.md#transfer-across-training-seeds).
+The simulation runs in your browser. Discover uses seed 7 for evolution and starting pose so you can repeat the challenge. For measured results, including the hand-written driver, see [the comparison](docs/VALIDATION.md#discover). For a broader test, see [20 independent training runs](docs/ROBUST_TRAINING.md#transfer-across-training-seeds).
 
 ## Build a robot or take a rescue assignment
 
